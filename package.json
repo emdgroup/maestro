@@ -90,7 +90,7 @@
   },
   "devDependencies": {
     "@commitlint/cli": "21.2.4",
-    "@commitlint/config-conventional": "21.2.4",
+    "@commitlint/config-conventional": "21.3.0",
     "@rolldown/plugin-babel": "^0.2.4",
     "@shikijs/themes": "4.6.0",
     "@tailwindcss/vite": "4.3.5",
