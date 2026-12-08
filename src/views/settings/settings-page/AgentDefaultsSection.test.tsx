@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { AgentDefaultsSection } from "./AgentDefaultsSection";
 import type { AgentAuthInfo, DiscoveredAgent } from "@/types/bindings";
 
-let authInfo: Partial<AgentAuthInfo> = { authenticated: false, supportsLogout: false };
+let authInfo: Partial<AgentAuthInfo> | null = { authenticated: false, supportsLogout: false };
 vi.mock("@/services/acp-auth.service", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/services/acp-auth.service")>()),
   useAgentAuthInfoQuery: () => ({ data: authInfo }),
@@ -113,6 +113,15 @@ describe("AgentDefaultsSection", () => {
    * Sign-in is offered here too, not only when a task asks. The dialog is a portal, so a click in
    * it bubbles through the React tree: inside the row it would make the agent the default.
    */
+  /** An agent Maestro has not started has told it nothing, so there is nothing to offer yet. */
+  it("offers no sign-in for an agent Maestro has not started", () => {
+    authInfo = null;
+    renderSection({ defaultAgent: "claude-acp" });
+
+    expect(screen.queryByRole("button", { name: /sign in/i })).toBeNull();
+    authInfo = { authenticated: false, supportsLogout: false };
+  });
+
   it("signs in from the row without making the agent the default", async () => {
     authInfo = {
       authenticated: false,

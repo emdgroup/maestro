@@ -82,7 +82,8 @@ function AgentAuthRow({ agent, isDefault, onSetDefault, connection }: AgentAuthR
         </span>
 
         {!isDefault && (
-          <span className="text-[11px] text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+          // Not while a button in the row is hovered: clicking that does not set the default.
+          <span className="text-[11px] text-muted-foreground opacity-0 group-hover:opacity-100 group-has-[button:hover]:opacity-0! transition-opacity pointer-events-none">
             Click to set as default
           </span>
         )}
@@ -103,9 +104,10 @@ function AgentAuthRow({ agent, isDefault, onSetDefault, connection }: AgentAuthR
           </Button>
         )}
 
-        {/* Always offered when the agent says it is signed out. Otherwise on hover, since an agent
-          Maestro has not started yet, or one that does not report it, may still need it. */}
-        {!isAuthenticated && (
+        {/* Only for an agent Maestro has started, which is the only one it knows anything about.
+          Always shown when the agent says it is signed out, on hover otherwise, since an agent that
+          does not report its sign-in may still need one. */}
+        {authInfo && !isAuthenticated && (
           <Button
             variant="outline"
             size="sm"
