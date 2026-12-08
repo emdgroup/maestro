@@ -1,12 +1,15 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AgentDefaultsSection } from "./AgentDefaultsSection";
-import type { DiscoveredAgent } from "@/types/bindings";
+import type { AgentAuthInfo, DiscoveredAgent } from "@/types/bindings";
 
-vi.mock("@/services/acp-auth.service", () => ({
-  useAgentAuthInfoQuery: () => ({ data: { authenticated: false, supportsLogout: false } }),
+let authInfo: Partial<AgentAuthInfo> | null = { authenticated: false, supportsLogout: false };
+vi.mock("@/services/acp-auth.service", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/services/acp-auth.service")>()),
+  useAgentAuthInfoQuery: () => ({ data: authInfo }),
   useAcpLogoutMutation: () => ({ mutate: vi.fn(), isPending: false }),
+  useAcpAuthenticateMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 const agents = [
@@ -76,5 +79,63 @@ describe("AgentDefaultsSection", () => {
     renderSection({ defaultAgent: null });
 
     expect(screen.getByText(/no agent is installed on this project's connection/i)).toBeTruthy();
+  });
+
+  /**
+   * Agents that answer ACP `auth/status` name the account they use. Only the one in use shows, so
+   * an agent with an API key and a subscription configured is not read as signed in to both.
+   */
+  it("names the account in use, and says when the agent reports a sign-out", () => {
+    authInfo = {
+      authenticated: true,
+      supportsLogout: false,
+      status: {
+        state: "authenticated",
+        accounts: [{ label: "Claude Max", active: true }, { label: "Vertex AI" }],
+      },
+    };
+    renderSection({ defaultAgent: "claude-acp" });
+    expect(screen.getAllByText("Claude Max")).toHaveLength(2);
+    expect(screen.queryByText("Vertex AI")).toBeNull();
+    cleanup();
+
+    authInfo = {
+      authenticated: false,
+      supportsLogout: false,
+      status: { state: "unauthenticated", accounts: [] },
+    };
+    renderSection({ defaultAgent: "claude-acp" });
+    expect(screen.getAllByText("Signed out")).toHaveLength(2);
+    authInfo = { authenticated: false, supportsLogout: false };
+  });
+
+  /**
+   * Sign-in is offered here too, not only when a task asks. The dialog is a portal, so a click in
+   * it bubbles through the React tree: inside the row it would make the agent the default.
+   */
+  /** An agent Maestro has not started has told it nothing, so there is nothing to offer yet. */
+  it("offers no sign-in for an agent Maestro has not started", () => {
+    authInfo = null;
+    renderSection({ defaultAgent: "claude-acp" });
+
+    expect(screen.queryByRole("button", { name: /sign in/i })).toBeNull();
+    authInfo = { authenticated: false, supportsLogout: false };
+  });
+
+  it("signs in from the row without making the agent the default", async () => {
+    authInfo = {
+      authenticated: false,
+      supportsLogout: false,
+      authMethods: [],
+      status: { state: "unauthenticated", accounts: [] },
+    };
+    const onChange = renderSection({ defaultAgent: "claude-acp" });
+
+    await userEvent.click(screen.getAllByRole("button", { name: /sign in/i })[1]);
+
+    expect(screen.getByText("Sign in to codex")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onChange).not.toHaveBeenCalled();
+    authInfo = { authenticated: false, supportsLogout: false };
   });
 });

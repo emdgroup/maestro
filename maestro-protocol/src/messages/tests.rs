@@ -239,6 +239,21 @@ fn session_messages() -> Vec<AnyMessage> {
             supports_session_delete: false,
             auth_methods: vec![],
             supports_auth_logout: false,
+            auth_status: Some(AgentAuthStatus {
+                state: AgentAuthState::Authenticated,
+                accounts: vec![AgentAccount {
+                    label: "Claude Max".to_string(),
+                    description: None,
+                    active: true,
+                }],
+            }),
+        })),
+        AnyMessage::Response(ServerResponse::AuthStatusChanged(AuthStatusChanged {
+            agent_id: "claude-acp".to_string(),
+            status: AgentAuthStatus {
+                state: AgentAuthState::NotRequired,
+                accounts: vec![],
+            },
         })),
         AnyMessage::Request(ServerRequest::DetectInstalledAgents(
             DetectInstalledAgentsRequest {},

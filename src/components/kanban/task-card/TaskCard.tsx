@@ -12,7 +12,7 @@ import { useTaskHold } from "@/hooks/useTaskHold";
 import { ProposalGate } from "./ProposalGate";
 import { PlanGate } from "./PlanGate";
 import { TaskProfilesDialog } from "./TaskProfilesDialog";
-import { FooterCTAs } from "./FooterCTAs";
+import { FooterCTAs, startsOnItsOwn } from "./FooterCTAs";
 import { TaskCardDialogs, type CardDialog } from "./TaskCardDialogs";
 import {
   PHASE_LABELS,
@@ -465,6 +465,7 @@ function TaskCardImpl({ task, index, dndGroup }: TaskCardProps) {
   useEffect(() => {
     if (pendingAuthRetry !== task.id) return;
     clearPendingAuthRetry();
+    if (startsOnItsOwn(task)) return;
     if (activeSession) {
       void discardFailedSpawn(activeSession.session_id);
     }
@@ -706,7 +707,7 @@ function TaskCardImpl({ task, index, dndGroup }: TaskCardProps) {
                 authRequired.lastPrompt as JsonValue,
               );
               navigate({ agentId: String(task.id) });
-            } else {
+            } else if (!startsOnItsOwn(task)) {
               void handleExecute(task, { canPickAgent: true });
             }
           },

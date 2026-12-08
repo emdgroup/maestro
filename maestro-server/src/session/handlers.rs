@@ -27,6 +27,7 @@ pub(crate) struct ConnectionHandlers {
     pub stdout: crate::ClientOut,
     pub elicit_counter: Arc<AtomicU64>,
     pub permission_counter: Arc<AtomicU64>,
+    pub auth_status: Arc<crate::auth::AuthStatusCell>,
 }
 
 macro_rules! configure_acp_builder {
@@ -55,6 +56,24 @@ macro_rules! configure_acp_builder {
                           _cx: acp::v1::ConnectionTo<acp::Agent>| {
                         let h = h.clone();
                         async move { h.handle_notification(notification).await }
+                    }
+                },
+                acp::on_receive_notification!(),
+            )
+            .on_receive_notification(
+                {
+                    let h = _h.clone();
+                    move |notification: acp::v1::schema::AuthStatusUpdateNotification,
+                          _cx: acp::v1::ConnectionTo<acp::Agent>| {
+                        let h = h.clone();
+                        async move {
+                            let status = crate::auth::status_from_acp(
+                                &notification.state,
+                                &notification.accounts,
+                            );
+                            h.auth_status.set(status, &h.stdout).await;
+                            Ok(())
+                        }
                     }
                 },
                 acp::on_receive_notification!(),
@@ -219,7 +238,7 @@ fn outcome(option_id: Option<String>) -> RequestPermissionOutcome {
 }
 
 impl ConnectionHandlers {
-    pub fn new(stdout: crate::ClientOut) -> (Self, Arc<SessionRouter>) {
+    pub fn new(stdout: crate::ClientOut, agent_id: &str) -> (Self, Arc<SessionRouter>) {
         let router = Arc::new(SessionRouter::default());
         let handlers = Self {
             router: Arc::clone(&router),
@@ -228,6 +247,7 @@ impl ConnectionHandlers {
             stdout,
             elicit_counter: Arc::new(AtomicU64::new(0)),
             permission_counter: Arc::new(AtomicU64::new(0)),
+            auth_status: crate::auth::AuthStatusCell::new(agent_id),
         };
         (handlers, router)
     }

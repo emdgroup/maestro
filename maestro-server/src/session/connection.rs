@@ -296,8 +296,12 @@ pub(crate) async fn create_session_on_connection(
         conn.capabilities.supports_additional_directories,
     )
     .await;
-    let session_response = match cx
-        .send_request(
+    // An agent that reports the user signed out is not asked for a session it would refuse: the
+    // same `auth_required` comes back at once, and the window offers sign-in.
+    let answer = if conn.auth_status.signed_out(&cx, &stdout).await {
+        Err(AUTH_REQUIRED_ERROR.to_string())
+    } else {
+        cx.send_request(
             NewSessionRequest::new(std::path::PathBuf::from(cwd))
                 .mcp_servers(mcp_servers)
                 .additional_directories(roots)
@@ -308,14 +312,25 @@ pub(crate) async fn create_session_on_connection(
         )
         .block_task()
         .await
-    {
-        Ok(r) => r,
-        Err(e) => {
-            let message = if e.code == acp::ErrorCode::AUTH_REQUIRED {
+        .map_err(|e| {
+            if e.code == acp::ErrorCode::AUTH_REQUIRED {
                 AUTH_REQUIRED_ERROR.to_string()
             } else {
                 format!("ACP new_session failed: {}", e)
-            };
+            }
+        })
+    };
+    // The agent refused on its own though the last report did not say signed out: ask, so a
+    // start that waits for the sign-in knows to.
+    if answer.as_ref().is_err_and(|m| m == AUTH_REQUIRED_ERROR)
+        && conn.capabilities.supports_auth_status
+        && !crate::auth::waits_for_sign_in(agent_id)
+    {
+        crate::auth::refresh_status(&cx, &conn.auth_status, &stdout).await;
+    }
+    let session_response = match answer {
+        Ok(r) => r,
+        Err(message) => {
             let _ = send_response(
                 &stdout,
                 &ServerResponse::Error(ErrorResponse {
@@ -612,6 +627,7 @@ pub(crate) async fn load_session_on_connection(
 /// The returned `AgentConnection` holds a live `ConnectionTo<Agent>` that can
 /// serve N sessions via `session/new` calls.
 pub(crate) async fn pre_initialize_agent(
+    agent_id: &str,
     spawn_cmd: &str,
     spawn_args: &[String],
     spawn_env: &HashMap<String, String>,
@@ -651,8 +667,11 @@ pub(crate) async fn pre_initialize_agent(
     let incoming = child_stdout.compat();
     let transport = acp::ByteStreams::new(outgoing, incoming);
 
-    let (handlers, router) = ConnectionHandlers::new(Arc::clone(&stdout));
+    let (handlers, router) = ConnectionHandlers::new(Arc::clone(&stdout), agent_id);
     let terms = Arc::clone(&handlers.terminals);
+    let auth_status = Arc::clone(&handlers.auth_status);
+    let auth_status_task = Arc::clone(&auth_status);
+    let stdout_task = Arc::clone(&stdout);
 
     // Channels: ready signal carries capabilities + cloned connection handle
     type ReadyPayload = Result<(AgentCapabilities, acp::v1::ConnectionTo<acp::Agent>), String>;
@@ -750,6 +769,7 @@ pub(crate) async fn pre_initialize_agent(
                     })
                     .collect();
                 let supports_auth_logout = init_response.agent_capabilities.auth.logout.is_some();
+                let supports_auth_status = init_response.agent_capabilities.auth.status.is_some();
                 let caps = AgentCapabilities {
                     prompt_capabilities: Some(extract_prompt_capabilities(&init_response)),
                     supports_session_list: init_response.agent_capabilities.session_capabilities.list.is_some(),
@@ -758,6 +778,7 @@ pub(crate) async fn pre_initialize_agent(
                     supports_session_delete: init_response.agent_capabilities.session_capabilities.delete.is_some(),
                     auth_methods,
                     supports_auth_logout,
+                    supports_auth_status,
                     mcp_transports: McpTransportSupport {
                         http: init_response.agent_capabilities.mcp_capabilities.http,
                         sse: init_response.agent_capabilities.mcp_capabilities.sse,
@@ -774,11 +795,16 @@ pub(crate) async fn pre_initialize_agent(
                         .is_some(),
                 };
                 crate::send_diag("info", format!(
-                    "[agent] initialize ok session_list={} session_load={} session_close={} session_delete={} auth_methods={} auth_logout={} mcp_http={} mcp_sse={} system_prompt={}",
+                    "[agent] initialize ok session_list={} session_load={} session_close={} session_delete={} auth_methods={} auth_logout={} auth_status={} mcp_http={} mcp_sse={} system_prompt={}",
                     caps.supports_session_list, caps.supports_session_load, caps.supports_session_close, caps.supports_session_delete,
-                    caps.auth_methods.len(), caps.supports_auth_logout,
+                    caps.auth_methods.len(), caps.supports_auth_logout, caps.supports_auth_status,
                     caps.mcp_transports.http, caps.mcp_transports.sse, caps.supports_system_prompt
                 ));
+                // Before the handle goes out, so the `PreInitializeOk` it answers already says
+                // whether the user has to sign in.
+                if caps.supports_auth_status {
+                    crate::auth::refresh_status(&cx, &auth_status_task, &stdout_task).await;
+                }
                 // Send the live connection handle out — caller uses it to create sessions.
                 let _ = ready_tx.send(Ok((caps, cx)));
                 // Hold the connection open until shutdown is requested or the child exits.
@@ -813,6 +839,7 @@ pub(crate) async fn pre_initialize_agent(
             connection,
             router,
             capabilities,
+            auth_status,
             shutdown_tx,
             connection_task,
         )),

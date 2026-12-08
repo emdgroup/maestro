@@ -3080,9 +3080,41 @@ task_role: SessionRole | null; branch_name: string | null; acp_session_id: strin
 cwd: string; supports_session_list: boolean; supports_session_load: boolean; supports_session_close: boolean; supports_session_delete: boolean; project_id: number | null }
 export type ActivityVisibility = "auto" | "show" | "collapse" | "hide"
 /**
+ * An account or credential an agent holds, for display only.
+ * 
+ * Only the label, description and active flag cross the wire. ACP also carries the user's name,
+ * email and organization, which the spec asks clients not to log or pass on, and Maestro has no
+ * use for them.
+ */
+export type AgentAccount = { 
+/**
+ * "Claude Max", "OpenAI API key", "Vertex AI".
+ */
+label: string; description?: string | null; 
+/**
+ * The agent uses it by default. Several can be, one per provider.
+ */
+active?: boolean }
+/**
  * Authentication state for a pre-initialized agent connection.
  */
-export type AgentAuthInfo = { authMethods: AuthMethodDto[]; supportsLogout: boolean; authenticated: boolean }
+export type AgentAuthInfo = { authMethods: AuthMethodDto[]; supportsLogout: boolean; authenticated: boolean; 
+/**
+ * What the agent itself reports, where it answers ACP `auth/status`. Without it,
+ * `authenticated` is inferred from a sign-in or a turn that did not ask for one.
+ */
+status: AgentAuthStatus | null }
+/**
+ * Whether an agent can start a session without the user signing in, from ACP `auth/status`.
+ * 
+ * `authenticated` means credentials are configured, not that they are valid. A state ACP adds
+ * later arrives as `unknown`, which is what the spec says a client must read it as.
+ */
+export type AgentAuthState = "authenticated" | "unauthenticated" | "not_required" | "unknown"
+/**
+ * An agent's whole sign-in status. Each report replaces the last.
+ */
+export type AgentAuthStatus = { state: AgentAuthState; accounts: AgentAccount[] }
 /**
  * Unified discovery result returned to the frontend via IPC.
  * Works for both local (`connection_id = None`) and remote (`connection_id = Some(id)`).

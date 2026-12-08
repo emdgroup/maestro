@@ -106,7 +106,8 @@ pub(crate) async fn handle_agent_restart(
     else {
         return;
     };
-    let Some(new_conn) = pre_initialize_agent(&cmd, &args, &env, cwd, Arc::clone(stdout)).await
+    let Some(new_conn) =
+        pre_initialize_agent(&dead_agent_id, &cmd, &args, &env, cwd, Arc::clone(stdout)).await
     else {
         return;
     };

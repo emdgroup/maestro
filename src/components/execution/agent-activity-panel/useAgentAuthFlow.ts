@@ -122,9 +122,32 @@ export function useConnectionAuthEvents(connection: ConnectionKey, sessions: Act
     }
   });
 
-  useTauriEvent<{ agentId: string }>(`acp://auth-state-changed/${connId}`, (payload) => {
-    void queryClient.invalidateQueries({
-      queryKey: authQueryKeys.info(payload.agentId, connection),
-    });
-  });
+  useTauriEvent<{ agentId: string; signedIn?: boolean }>(
+    `acp://auth-state-changed/${connId}`,
+    (payload) => {
+      void queryClient.invalidateQueries({
+        queryKey: authQueryKeys.info(payload.agentId, connection),
+      });
+      if (!payload.signedIn) return;
+      // The agent says the user signed in, wherever they did, so what waited on it goes ahead as
+      // after a sign-in here. A prompt refused inside a task's session is left to its Login button:
+      // replaying it means discarding that session.
+      const tasks = useBoardStore.getState().authRequiredTasks;
+      for (const [authKey, entry] of Object.entries(tasks)) {
+        if (
+          entry.agentId !== payload.agentId ||
+          entry.terminalState !== "idle" ||
+          connectionChannelId(entry.connection) !== connId
+        )
+          continue;
+        if (sessions.some((s) => s.session_id === authKey && !s.task_id)) {
+          clearAuthRequired(authKey);
+          setPendingSessionRetry({ sessionId: authKey, lastPrompt: entry.lastPrompt ?? null });
+        } else if (entry.lastPrompt == null) {
+          clearAuthRequired(authKey);
+          setPendingAuthRetry(Number(authKey));
+        }
+      }
+    },
+  );
 }

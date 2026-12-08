@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/tauri-utils";
 import { createErrorToastHandler } from "@/lib/error-utils";
-import type { ConnectionKey } from "@/types/bindings";
+import type { AgentAuthStatus, ConnectionKey } from "@/types/bindings";
 
 export const authQueryKeys = {
   base: ["agentAuth"] as const,
@@ -26,6 +26,17 @@ export function useAgentAuthInfoQuery(
     enabled: !!agentId,
     staleTime: 30_000,
   });
+}
+
+/**
+ * The account an agent says it signs in with: the ones it marks in use, else its only one. Agents
+ * that do not answer ACP `auth/status` have none.
+ */
+export function accountLabel(status: AgentAuthStatus | null | undefined): string | null {
+  const accounts = status?.accounts ?? [];
+  const active = accounts.filter((account) => account.active);
+  const shown = active.length > 0 ? active : accounts.length === 1 ? accounts : [];
+  return shown.length > 0 ? shown.map((account) => account.label).join(", ") : null;
 }
 
 /**

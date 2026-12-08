@@ -9,9 +9,10 @@
 //! awaited an agent's reply inline would stop answering the very messages the user needs to
 //! complete the sign-in.
 
-use std::sync::Arc;
+use std::collections::HashSet;
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
-use maestro_protocol::{AuthTerminalExitResponse, ErrorResponse, ServerResponse};
+use maestro_protocol::{AgentAuthState, AuthTerminalExitResponse, ErrorResponse, ServerResponse};
 
 use crate::agent;
 use crate::helpers::{resolve_agent_spawn_params, send_diag, send_response};
@@ -32,6 +33,168 @@ pub(crate) type AuthTerminals =
 
 use crate::ClientOut as Stdout;
 
+/// How long `auth/status` may take. The spec asks agents to answer quickly, with `unknown` and an
+/// update later when a check is slow, so this only guards against one that does not.
+const AUTH_STATUS_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Agents whose last report said the user must sign in. Unattended starts with one wait for the
+/// sign-in rather than fail, and the queue drains again the moment it is lifted. In memory, so a
+/// daemon restart forgets it and the first start asks the agent again.
+static SIGNED_OUT: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Default::default);
+
+fn signed_out_agents() -> std::sync::MutexGuard<'static, HashSet<String>> {
+    SIGNED_OUT.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Whether the agent reported a sign-out that nothing has lifted since.
+pub(crate) fn waits_for_sign_in(agent_id: &str) -> bool {
+    signed_out_agents().contains(agent_id)
+}
+
+#[cfg(test)]
+pub(crate) fn mark_signed_out(agent_id: &str) {
+    signed_out_agents().insert(agent_id.to_string());
+}
+
+/// The user signed in to the agent: what waited on it starts.
+pub(crate) fn signed_in(agent_id: &str) {
+    crate::task_runner::forget_sign_in_notes(agent_id);
+    if signed_out_agents().remove(agent_id) {
+        crate::scheduler::request_all();
+    }
+}
+
+/// What an agent last reported about its sign-in, for the life of its connection.
+///
+/// Filled by `auth/status` after `initialize` and replaced by every `auth/status_update`, so the
+/// windows learn a sign-out in another terminal without Maestro doing anything. Stays empty for an
+/// agent that does not advertise `auth.status`.
+pub(crate) struct AuthStatusCell {
+    agent_id: String,
+    status: Mutex<Option<maestro_protocol::AgentAuthStatus>>,
+}
+
+impl AuthStatusCell {
+    pub(crate) fn new(agent_id: &str) -> Arc<Self> {
+        Arc::new(Self {
+            agent_id: agent_id.to_string(),
+            status: Mutex::new(None),
+        })
+    }
+
+    pub(crate) fn get(&self) -> Option<maestro_protocol::AgentAuthStatus> {
+        self.status
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Store a report, and tell every window when it differs from the one before.
+    pub(crate) async fn set(&self, status: maestro_protocol::AgentAuthStatus, stdout: &Stdout) {
+        // Before the comparison: a sign-in through Maestro lifts the wait without a new report, so
+        // the same report again has to put it back.
+        match status.state {
+            AgentAuthState::Unauthenticated => {
+                signed_out_agents().insert(self.agent_id.clone());
+            }
+            AgentAuthState::Authenticated | AgentAuthState::NotRequired => {
+                signed_in(&self.agent_id)
+            }
+            AgentAuthState::Unknown => {}
+        }
+        {
+            let mut held = self.status.lock().unwrap_or_else(PoisonError::into_inner);
+            if held.as_ref() == Some(&status) {
+                return;
+            }
+            *held = Some(status.clone());
+        }
+        crate::helpers::broadcast(
+            stdout,
+            ServerResponse::AuthStatusChanged(maestro_protocol::AuthStatusChanged {
+                agent_id: self.agent_id.clone(),
+                status,
+            }),
+        )
+        .await;
+    }
+
+    /// True only when the agent has said the user must sign in, and says so again when asked now.
+    ///
+    /// Asked again because the held report may be stale: an agent that missed sending an update
+    /// after the user signed in elsewhere must not lock them out of every new session.
+    pub(crate) async fn signed_out(
+        &self,
+        cx: &agent_client_protocol::v1::ConnectionTo<agent_client_protocol::Agent>,
+        stdout: &Stdout,
+    ) -> bool {
+        use AgentAuthState::Unauthenticated;
+        if self
+            .get()
+            .is_none_or(|status| status.state != Unauthenticated)
+        {
+            return false;
+        }
+        refresh_status(cx, self, stdout)
+            .await
+            .is_some_and(|status| status.state == Unauthenticated)
+    }
+}
+
+/// The agent's report as the windows see it: accounts reduced to what Maestro shows.
+pub(crate) fn status_from_acp(
+    state: &agent_client_protocol::v1::schema::AuthState,
+    accounts: &[agent_client_protocol::v1::schema::AuthAccount],
+) -> maestro_protocol::AgentAuthStatus {
+    use agent_client_protocol::v1::schema::AuthState;
+    maestro_protocol::AgentAuthStatus {
+        state: match state {
+            AuthState::Authenticated => AgentAuthState::Authenticated,
+            AuthState::Unauthenticated => AgentAuthState::Unauthenticated,
+            AuthState::NotRequired => AgentAuthState::NotRequired,
+            // The spec: a state the client does not recognise is read as `unknown`.
+            _ => AgentAuthState::Unknown,
+        },
+        accounts: accounts
+            .iter()
+            .map(|account| maestro_protocol::AgentAccount {
+                label: account.label.clone(),
+                description: account.description.clone(),
+                active: account.active.unwrap_or(false),
+            })
+            .collect(),
+    }
+}
+
+/// Ask the agent for its sign-in status now, and store the answer. `None` when it did not answer.
+pub(crate) async fn refresh_status(
+    cx: &agent_client_protocol::v1::ConnectionTo<agent_client_protocol::Agent>,
+    cell: &AuthStatusCell,
+    stdout: &Stdout,
+) -> Option<maestro_protocol::AgentAuthStatus> {
+    use agent_client_protocol::v1::schema::AuthStatusRequest;
+    let answer = tokio::time::timeout(
+        AUTH_STATUS_TIMEOUT,
+        cx.send_request(AuthStatusRequest::new()).block_task(),
+    )
+    .await;
+    match answer {
+        Ok(Ok(response)) => {
+            let status = status_from_acp(&response.state, &response.accounts);
+            cell.set(status.clone(), stdout).await;
+            Some(status)
+        }
+        Ok(Err(e)) => {
+            send_diag("warn", format!("[agent] auth/status failed: {e}"));
+            None
+        }
+        Err(_) => {
+            send_diag("warn", "[agent] auth/status did not answer in time");
+            None
+        }
+    }
+}
+
 fn error_response(message: String) -> ServerResponse {
     ServerResponse::Error(ErrorResponse {
         message,
@@ -48,14 +211,17 @@ pub(crate) async fn authenticate(
     agents_with_spawn: &[agent::registry::DiscoveredAgentWithSpawn],
     stdout: &Stdout,
 ) -> bool {
-    let (conn_opt, auth_methods) = {
+    let (conn_opt, auth_methods, status_cell) = {
         let conns = agent_connections.lock().await;
         match conns.get(&req.agent_id) {
             Some(c) => (
                 Some(c.connection.clone()),
                 c.capabilities.auth_methods.clone(),
+                c.capabilities
+                    .supports_auth_status
+                    .then(|| Arc::clone(&c.auth_status)),
             ),
-            None => (None, Vec::new()),
+            None => (None, Vec::new(), None),
         }
     };
     let Some(conn) = conn_opt else {
@@ -130,7 +296,10 @@ pub(crate) async fn authenticate(
                 });
             }
             let response = match tokio::time::timeout(AUTH_TIMEOUT, child.wait()).await {
-                Ok(Ok(status)) if status.success() => ServerResponse::AuthenticateOk,
+                Ok(Ok(status)) if status.success() => {
+                    signed_in(&req.agent_id);
+                    ServerResponse::AuthenticateOk
+                }
                 Ok(Ok(status)) => {
                     error_response(format!("auth command exited with {:?}", status.code()))
                 }
@@ -155,7 +324,14 @@ pub(crate) async fn authenticate(
             )
             .await;
             let response = match result {
-                Ok(Ok(_)) => ServerResponse::AuthenticateOk,
+                Ok(Ok(_)) => {
+                    signed_in(&req.agent_id);
+                    // So the windows show the account now rather than at the next report.
+                    if let Some(cell) = &status_cell {
+                        refresh_status(&conn, cell, &stdout_task).await;
+                    }
+                    ServerResponse::AuthenticateOk
+                }
                 Ok(Err(e)) => error_response(format!("authenticate failed: {}", e)),
                 Err(_) => error_response("authentication timed out".to_string()),
             };
@@ -280,6 +456,7 @@ pub(crate) async fn spawn_auth_terminal(
         // starts a fresh process that reads the newly written credentials from disk.
         if exit_code == Some(0) {
             agent_connections_task.lock().await.remove(&agent_id);
+            signed_in(&agent_id);
         }
         send_response(
             &stdout_task,
@@ -384,4 +561,37 @@ pub(crate) async fn logout(
         send_response(&stdout_task, &response).await.ok();
     });
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::status_from_acp;
+    use agent_client_protocol::v1::schema::{AuthAccount, AuthState};
+    use maestro_protocol::{AgentAccount, AgentAuthState};
+
+    #[test]
+    fn a_state_acp_adds_later_reads_as_unknown_and_accounts_keep_only_what_is_shown() {
+        let state: AuthState = serde_json::from_value(serde_json::json!("expired_soon")).unwrap();
+        let account: AuthAccount = serde_json::from_value(serde_json::json!({
+            "label": "Claude Max",
+            "email": "user@example.com",
+        }))
+        .unwrap();
+        let status = status_from_acp(&state, &[account]);
+        assert_eq!(status.state, AgentAuthState::Unknown);
+        assert_eq!(
+            status.accounts,
+            vec![AgentAccount {
+                label: "Claude Max".to_string(),
+                description: None,
+                active: false,
+            }]
+        );
+        let signed_out: AuthState =
+            serde_json::from_value(serde_json::json!("unauthenticated")).unwrap();
+        assert_eq!(
+            status_from_acp(&signed_out, &[]).state,
+            AgentAuthState::Unauthenticated
+        );
+    }
 }

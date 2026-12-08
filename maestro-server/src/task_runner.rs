@@ -288,6 +288,11 @@ pub(crate) fn begin(
     {
         return Ok(Begun::Gated);
     }
+    // Waits for the sign-in rather than fail: lifting it drains the queue again.
+    if request.unattended && crate::auth::waits_for_sign_in(&agent_id) {
+        note_sign_in_wait(conn, &project_path, task.id, &agent_id, role, pushes);
+        return Ok(Begun::Gated);
+    }
 
     // A retry of a failed spawn is still the start of the phase the first claim took it from.
     let prior_phase = match task.phase {
@@ -344,6 +349,38 @@ pub(crate) fn begin(
     })))
 }
 
+/// Tasks told they wait for a sign-in, by agent, so the drain files it once per sign-out.
+static SIGN_IN_NOTED: LazyLock<Mutex<std::collections::HashSet<(String, String, i32)>>> =
+    LazyLock::new(Default::default);
+
+fn sign_in_noted(
+) -> std::sync::MutexGuard<'static, std::collections::HashSet<(String, String, i32)>> {
+    SIGN_IN_NOTED.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The user signed in to `agent_id`: a later sign-out is news again.
+pub(crate) fn forget_sign_in_notes(agent_id: &str) {
+    sign_in_noted().retain(|(agent, _, _)| agent != agent_id);
+}
+
+fn note_sign_in_wait(
+    conn: &mut Connection,
+    project_path: &str,
+    task_id: i32,
+    agent_id: &str,
+    role: AgentRole,
+    pushes: &mut Vec<ServerResponse>,
+) {
+    let key = (agent_id.to_string(), project_path.to_string(), task_id);
+    if sign_in_noted().insert(key) {
+        let body = format!(
+            "'{agent_id}' needs you to sign in. The {} stage starts on its own once you do.",
+            stage(role)
+        );
+        add_note(conn, project_path, task_id, body, pushes);
+    }
+}
+
 /// Why `begin` claimed nothing.
 #[derive(Debug)]
 pub(crate) enum NotBegun {
@@ -370,6 +407,8 @@ impl std::fmt::Display for NotBegun {
 /// Why a claimed start did not finish.
 enum Failure {
     Failed(String),
+    /// The agent refused for want of a sign-in. When it reported the user signed out, the task
+    /// waits for the sign-in and starts then; otherwise there is nothing to wait for.
     AuthRequired,
     /// The task stopped being the one claimed: a user moved or stopped it. Their action wins.
     Moved,
@@ -461,7 +500,16 @@ pub(crate) async fn launch(launcher: Launcher, mut claimed: Box<Claimed>) {
         Err(failure) => failure,
     };
 
+    let waits =
+        matches!(failure, Failure::AuthRequired) && crate::auth::waits_for_sign_in(&agent_id);
     let (event, comment, message) = match failure {
+        // Back where it waits for its agent, and a queue start stays marked to start, so the drain
+        // starts it once the user signs in. The window still offers the sign-in for a user's start.
+        Failure::AuthRequired if waits => (
+            TaskTransition::SpawnInterrupted,
+            None,
+            maestro_protocol::auth_required_for(&agent_id),
+        ),
         Failure::Failed(message) => (
             TaskTransition::PhaseFailed,
             unattended.then(|| {
@@ -499,7 +547,7 @@ pub(crate) async fn launch(launcher: Launcher, mut claimed: Box<Claimed>) {
     let mut pushes = Vec::new();
     {
         let mut conn = launcher.store.lock().await;
-        if let Err(e) = transition(
+        match transition(
             &mut conn,
             &project_path,
             task_id,
@@ -508,10 +556,38 @@ pub(crate) async fn launch(launcher: Launcher, mut claimed: Box<Claimed>) {
             comment,
             &mut pushes,
         ) {
-            send_diag(
+            Ok(Some(task)) if waits => {
+                if unattended {
+                    note_sign_in_wait(
+                        &mut conn,
+                        &project_path,
+                        task_id,
+                        &agent_id,
+                        role,
+                        &mut pushes,
+                    );
+                }
+                // The queue starts every task as its coder, so only a coder's start is put there.
+                let queue_start = matches!(
+                    role,
+                    AgentRole::Coder | AgentRole::Planner | AgentRole::Worker
+                );
+                if task.phase.is_none() && queue_start {
+                    if let Err(e) =
+                        requests::request_execution(&mut conn, &project_path, task_id, &mut pushes)
+                    {
+                        send_diag(
+                            "warn",
+                            format!("[task] could not queue task {task_id}: {e}"),
+                        );
+                    }
+                }
+            }
+            Ok(_) => {}
+            Err(e) => send_diag(
                 "warn",
                 format!("[task] could not release task {task_id}: {e}"),
-            );
+            ),
         }
     }
     for push in pushes {
@@ -1305,6 +1381,35 @@ mod tests {
         assert!(matches!(begun, Begun::Gated));
         start.unattended = false;
         let begun = begin(&mut conn, &start, 0, &[agent("fake")], &mut pushes).unwrap();
+        assert!(matches!(begun, Begun::Claimed(_)));
+    }
+
+    #[test]
+    fn an_unattended_start_waits_for_a_sign_in_and_says_so_once() {
+        let (_dir, project, mut conn, task) = setup(Some("fake"));
+        let agents = [agent("signed-out")];
+        crate::auth::mark_signed_out("signed-out");
+        let mut start = request(&project, &task);
+        start.agent_id = Some("signed-out".to_string());
+        start.unattended = true;
+        let notes = |pushes: &[ServerResponse]| {
+            pushes
+                .iter()
+                .filter(|p| matches!(p, ServerResponse::TaskCommentsChanged(_)))
+                .count()
+        };
+
+        let mut pushes = Vec::new();
+        let begun = begin(&mut conn, &start, 0, &agents, &mut pushes).unwrap();
+        assert!(matches!(begun, Begun::Gated));
+        assert_eq!(notes(&pushes), 1);
+        pushes.clear();
+        let begun = begin(&mut conn, &start, 0, &agents, &mut pushes).unwrap();
+        assert!(matches!(begun, Begun::Gated));
+        assert_eq!(notes(&pushes), 0, "the drain retries every minute");
+
+        crate::auth::signed_in("signed-out");
+        let begun = begin(&mut conn, &start, 0, &agents, &mut pushes).unwrap();
         assert!(matches!(begun, Begun::Claimed(_)));
     }
 

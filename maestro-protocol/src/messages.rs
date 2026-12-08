@@ -295,6 +295,7 @@ pub enum ServerResponse {
     AuthenticateOk,
     LogoutOk,
     AuthTerminalExit(AuthTerminalExitResponse),
+    AuthStatusChanged(AuthStatusChanged),
     CheckToolsOk(CheckToolsResponse),
     SetToolPathOk(ToolCheckResult),
     InstallSkillsOk(InstallSkillsResponse),
@@ -407,6 +408,7 @@ impl ServerResponse {
             | Self::TurnStarted(_)
             | Self::TurnEnded(_)
             | Self::AuthTerminalExit(_)
+            | Self::AuthStatusChanged(_)
             | Self::HostToolCall(_)
             | Self::ProjectLocksChanged
             | Self::TakeoverRequested(_)

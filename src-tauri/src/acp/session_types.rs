@@ -35,6 +35,25 @@ pub struct AgentAuthInfo {
     pub auth_methods: Vec<AuthMethodDto>,
     pub supports_logout: bool,
     pub authenticated: bool,
+    /// What the agent itself reports, where it answers ACP `auth/status`. Without it,
+    /// `authenticated` is inferred from a sign-in or a turn that did not ask for one.
+    pub status: Option<maestro_protocol::AgentAuthStatus>,
+}
+
+impl AgentAuthInfo {
+    /// Take the agent's own report, which overrides whatever was inferred.
+    pub fn apply_status(&mut self, status: maestro_protocol::AgentAuthStatus) {
+        use maestro_protocol::AgentAuthState;
+        match status.state {
+            AgentAuthState::Authenticated => self.authenticated = true,
+            AgentAuthState::Unauthenticated | AgentAuthState::NotRequired => {
+                self.authenticated = false
+            }
+            // Not known right now is no reason to forget what was learned.
+            AgentAuthState::Unknown => {}
+        }
+        self.status = Some(status);
+    }
 }
 
 /// A session that was active when an SSH connection's server was lost, parked until the

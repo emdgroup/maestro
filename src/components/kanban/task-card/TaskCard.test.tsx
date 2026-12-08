@@ -1601,6 +1601,21 @@ describe("TaskCard when the agent needs credentials", () => {
     expect(clearAuthRequired).toHaveBeenCalledWith("7");
     expect(screen.queryByRole("button", { name: /finish auth/i })).not.toBeInTheDocument();
   });
+
+  /**
+   * A refused queue start stays marked to start, and the daemon's queue starts it once the agent
+   * is signed in. A second start from the card would only race that one, and lose with an error.
+   */
+  it("leaves a start that waits for the sign-in to the queue", async () => {
+    requireAuth();
+    renderCard({ status: "Queue", execute_requested_at: "2026-12-08T10:00:00Z" });
+    expect(screen.getByText("Starts once signed in")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /login/i }));
+    await userEvent.click(screen.getByRole("button", { name: /finish auth/i }));
+
+    expect(execute).not.toHaveBeenCalled();
+  });
 });
 
 describe("TaskCard as a loop", () => {
