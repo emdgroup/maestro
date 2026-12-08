@@ -3,7 +3,11 @@ import { Label } from "@/ui/label";
 import { Button } from "@/ui/button";
 import { Bot, Check, LogOut } from "lucide-react";
 import type { ConnectionKey, DiscoveredAgent, ProjectConfigRequest } from "@/types/bindings";
-import { useAgentAuthInfoQuery, useAcpLogoutMutation } from "@/services/acp-auth.service";
+import {
+  accountLabel,
+  useAgentAuthInfoQuery,
+  useAcpLogoutMutation,
+} from "@/services/acp-auth.service";
 import { cn } from "@/lib/utils";
 import { Spinner } from "@/ui/spinner";
 
@@ -29,6 +33,8 @@ function AgentAuthRow({ agent, isDefault, onSetDefault, connection }: AgentAuthR
 
   const isAuthenticated = authInfo?.authenticated ?? false;
   const supportsLogout = authInfo?.supportsLogout ?? false;
+  const account = accountLabel(authInfo?.status);
+  const signedOut = authInfo?.status?.state === "unauthenticated";
 
   return (
     <div
@@ -64,7 +70,11 @@ function AgentAuthRow({ agent, isDefault, onSetDefault, connection }: AgentAuthR
         )}
       </div>
 
-      <span className="flex-1 text-sm font-medium truncate">{agent.name}</span>
+      <span className="flex-1 min-w-0 flex items-baseline gap-2">
+        <span className="text-sm font-medium truncate">{agent.name}</span>
+        {account && <span className="text-[11px] text-muted-foreground truncate">{account}</span>}
+        {signedOut && <span className="text-[11px] text-warning shrink-0">Signed out</span>}
+      </span>
 
       {!isDefault && (
         <span className="text-[11px] text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">

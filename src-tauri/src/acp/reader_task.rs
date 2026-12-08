@@ -628,12 +628,7 @@ pub(crate) async fn handle_shared_server_message(
                         }
                     };
                     if needs_auth_event {
-                        let conn_key_id = match connection_key {
-                            crate::acp::ConnectionKey::Local => "local".to_string(),
-                            crate::acp::ConnectionKey::Ssh { id } => format!("ssh-{id}"),
-                            crate::acp::ConnectionKey::Wsl { id } => format!("wsl-{id}"),
-                            crate::acp::ConnectionKey::Docker { id } => format!("docker-{id}"),
-                        };
+                        let conn_key_id = connection_key.event_id();
                         crate::core::emit_or_log(
                             app_handle,
                             &format!("acp://auth-state-changed/{}", conn_key_id),
@@ -855,12 +850,7 @@ pub(crate) async fn handle_shared_server_message(
             );
         }
         ServerResponse::AuthTerminalExit(exit) => {
-            let conn_key_id = match connection_key {
-                crate::acp::ConnectionKey::Local => "local".to_string(),
-                crate::acp::ConnectionKey::Ssh { id } => format!("ssh-{id}"),
-                crate::acp::ConnectionKey::Wsl { id } => format!("wsl-{id}"),
-                crate::acp::ConnectionKey::Docker { id } => format!("docker-{id}"),
-            };
+            let conn_key_id = connection_key.event_id();
             crate::core::emit_or_log(
                 app_handle,
                 &format!("acp://auth-pty-exit/{}", conn_key_id),
@@ -879,6 +869,19 @@ pub(crate) async fn handle_shared_server_message(
                     &serde_json::json!({ "agentId": exit.agent_id }),
                 );
             }
+        }
+        ServerResponse::AuthStatusChanged(changed) => {
+            {
+                let mut map = app_state.acp.agent_auth_info.lock().await;
+                if let Some(info) = map.get_mut(&(connection_key, changed.agent_id.clone())) {
+                    info.apply_status(changed.status);
+                }
+            }
+            crate::core::emit_or_log(
+                app_handle,
+                &format!("acp://auth-state-changed/{}", connection_key.event_id()),
+                &serde_json::json!({ "agentId": changed.agent_id }),
+            );
         }
         ServerResponse::Diagnostic(diag) => {
             log_server_diagnostic(&diag.level, &diag.message);
@@ -943,7 +946,7 @@ async fn deliver_reply(
             .get(&key)
             .map(|info| info.authenticated)
             .unwrap_or(false);
-        let auth_info = crate::acp::session_types::AgentAuthInfo {
+        let mut auth_info = crate::acp::session_types::AgentAuthInfo {
             auth_methods: resp
                 .auth_methods
                 .iter()
@@ -957,7 +960,11 @@ async fn deliver_reply(
                 .collect(),
             supports_logout: resp.supports_auth_logout,
             authenticated: prev_authenticated,
+            status: None,
         };
+        if let Some(status) = resp.auth_status.clone() {
+            auth_info.apply_status(status);
+        }
         auth_map.insert(key, auth_info);
         log::debug!(
             "[acp] pre-initialize-ok agent_id={} session_list={} session_load={} session_close={} session_delete={}",

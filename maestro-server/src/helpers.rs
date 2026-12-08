@@ -158,7 +158,7 @@ pub(crate) async fn ensure_and_get_connection(
     if let Some(conn) = agent_connections.lock().await.get(agent_id) {
         return Some(AgentConnectionHandle::from(conn));
     }
-    let new_conn = pre_initialize_agent(cmd, args, env, cwd, Arc::clone(stdout)).await?;
+    let new_conn = pre_initialize_agent(agent_id, cmd, args, env, cwd, Arc::clone(stdout)).await?;
     let mut connections = agent_connections.lock().await;
     // Re-check: a concurrent task may have won the race and inserted first.
     if let Some(existing) = connections.get(agent_id) {

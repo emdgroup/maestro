@@ -994,6 +994,7 @@ pub(crate) async fn dispatch_message(
                     supports_session_delete: handle.capabilities.supports_session_delete,
                     auth_methods: handle.capabilities.auth_methods.clone(),
                     supports_auth_logout: handle.capabilities.supports_auth_logout,
+                    auth_status: handle.auth_status.get(),
                 };
                 reply(&stdout, &ServerResponse::PreInitializeOk(response)).await;
             });

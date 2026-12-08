@@ -221,6 +221,8 @@ pub struct AgentCapabilities {
     pub supports_session_delete: bool,
     pub auth_methods: Vec<AuthMethodInfo>,
     pub supports_auth_logout: bool,
+    /// Whether the agent answers `auth/status` and sends `auth/status_update`.
+    pub supports_auth_status: bool,
     /// Which MCP transports this agent can connect to, for gating `.mcp.json` entries.
     pub mcp_transports: crate::mcp_config::McpTransportSupport,
     pub supports_additional_directories: bool,
@@ -234,6 +236,7 @@ pub struct AgentConnectionHandle {
     pub connection: acp::v1::ConnectionTo<acp::Agent>,
     pub router: Arc<SessionRouter>,
     pub capabilities: AgentCapabilities,
+    pub auth_status: Arc<crate::auth::AuthStatusCell>,
 }
 
 impl From<&AgentConnection> for AgentConnectionHandle {
@@ -242,6 +245,7 @@ impl From<&AgentConnection> for AgentConnectionHandle {
             connection: conn.connection.clone(),
             router: Arc::clone(&conn.router),
             capabilities: conn.capabilities.clone(),
+            auth_status: Arc::clone(&conn.auth_status),
         }
     }
 }
@@ -251,6 +255,7 @@ pub struct AgentConnection {
     pub connection: acp::v1::ConnectionTo<acp::Agent>,
     pub router: Arc<SessionRouter>,
     pub capabilities: AgentCapabilities,
+    pub auth_status: Arc<crate::auth::AuthStatusCell>,
     /// Dropping this signals the background task to exit and kill the child process.
     _shutdown_tx: oneshot::Sender<()>,
     /// JoinHandle for the background ACP transport task. `is_finished()` = agent process died.
@@ -262,6 +267,7 @@ impl AgentConnection {
         connection: acp::v1::ConnectionTo<acp::Agent>,
         router: Arc<SessionRouter>,
         capabilities: AgentCapabilities,
+        auth_status: Arc<crate::auth::AuthStatusCell>,
         shutdown_tx: oneshot::Sender<()>,
         connection_task: tokio::task::JoinHandle<()>,
     ) -> Self {
@@ -269,6 +275,7 @@ impl AgentConnection {
             connection,
             router,
             capabilities,
+            auth_status,
             _shutdown_tx: shutdown_tx,
             connection_task,
         }

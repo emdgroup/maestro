@@ -25,6 +25,53 @@ pub struct AuthMethodInfo {
     pub terminal_cmd: Option<String>,
 }
 
+/// Whether an agent can start a session without the user signing in, from ACP `auth/status`.
+///
+/// `authenticated` means credentials are configured, not that they are valid. A state ACP adds
+/// later arrives as `unknown`, which is what the spec says a client must read it as.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum AgentAuthState {
+    Authenticated,
+    Unauthenticated,
+    NotRequired,
+    Unknown,
+}
+
+/// An account or credential an agent holds, for display only.
+///
+/// Only the label, description and active flag cross the wire. ACP also carries the user's name,
+/// email and organization, which the spec asks clients not to log or pass on, and Maestro has no
+/// use for them.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct AgentAccount {
+    /// "Claude Max", "OpenAI API key", "Vertex AI".
+    pub label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// The agent uses it by default. Several can be, one per provider.
+    #[serde(default)]
+    pub active: bool,
+}
+
+/// An agent's whole sign-in status. Each report replaces the last.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct AgentAuthStatus {
+    pub state: AgentAuthState,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub accounts: Vec<AgentAccount>,
+}
+
+/// Pushed to every window when an agent's sign-in status changes on its connection.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AuthStatusChanged {
+    pub agent_id: String,
+    pub status: AgentAuthStatus,
+}
+
 /// A tool an agent invoked on Maestro's own MCP server, on its way to the host.
 ///
 /// The same struct travels all three hops — MCP shim to the running server over the loopback
@@ -541,6 +588,9 @@ pub struct PreInitializeResponse {
     pub auth_methods: Vec<AuthMethodInfo>,
     #[serde(default)]
     pub supports_auth_logout: bool,
+    /// `None` where the agent does not report a status, or did not answer in time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth_status: Option<AgentAuthStatus>,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq)]
