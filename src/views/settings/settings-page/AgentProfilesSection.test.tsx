@@ -134,6 +134,16 @@ describe("AgentProfilesSection", () => {
    * anything" the case worth pinning down. Adopting the project's own document must not write it
    * straight back, or every visit to Settings would touch a file the whole team shares.
    */
+  /** GitHub Copilot's mode ids are URLs; the closed row has no probe to name them. */
+  it("shortens a URL mode id on the profile's summary line", () => {
+    stored.current = oneCoder(
+      "gpt-6-luna",
+      "https://agentclientprotocol.com/protocol/session-modes#agent",
+    );
+    renderSection();
+    expect(screen.getByText("Claude · gpt-6-luna · agent")).toBeTruthy();
+  });
+
   it("writes nothing when the user changes nothing", async () => {
     stored.current = oneCoder("opus");
     // Confirmed by the probe, so none of the reset effects have anything to do — an unconfirmable
