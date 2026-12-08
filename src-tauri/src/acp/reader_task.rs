@@ -871,6 +871,8 @@ pub(crate) async fn handle_shared_server_message(
             }
         }
         ServerResponse::AuthStatusChanged(changed) => {
+            // What lets a window stop offering the sign-in it was waiting on.
+            let signed_in = changed.status.state == maestro_protocol::AgentAuthState::Authenticated;
             {
                 let mut map = app_state.acp.agent_auth_info.lock().await;
                 if let Some(info) = map.get_mut(&(connection_key, changed.agent_id.clone())) {
@@ -880,7 +882,7 @@ pub(crate) async fn handle_shared_server_message(
             crate::core::emit_or_log(
                 app_handle,
                 &format!("acp://auth-state-changed/{}", connection_key.event_id()),
-                &serde_json::json!({ "agentId": changed.agent_id }),
+                &serde_json::json!({ "agentId": changed.agent_id, "signedIn": signed_in }),
             );
         }
         ServerResponse::Diagnostic(diag) => {

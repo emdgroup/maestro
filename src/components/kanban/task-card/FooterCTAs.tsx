@@ -60,6 +60,18 @@ export function failedStartRole(task: Task): AgentRole | null {
 }
 
 /**
+ * Whether the daemon's queue starts the task on its own once it can: a queued task marked to start,
+ * or a stage waiting on its agent. A sign-in that a refused start was waiting on then needs no
+ * second start from the card, which would only race the drain's.
+ */
+export function startsOnItsOwn(task: Task) {
+  return (
+    (task.status === "Queue" && task.phase == null && task.execute_requested_at != null) ||
+    (task.phase_status === "Waiting" && task.ball === "Agent")
+  );
+}
+
+/**
  * Whether there is work to send on. Two conditions, and both matter:
  *
  * The pipeline has to have stopped for a reason the user can act on — waiting, blocked or failed.
@@ -176,6 +188,25 @@ export function FooterCTAs({
           : "Try starting the coding agent again"}
       </TooltipContent>
     </Tooltip>
+  );
+
+  const loginRow = (
+    <div className="flex gap-1 mt-1.5">
+      <Button
+        onClick={(e) => {
+          e.stopPropagation();
+          onLogin();
+        }}
+        variant="ghost"
+        className={cn(base, "h-auto border-warning/50 text-warning hover:bg-warning/10")}
+      >
+        <LockKeyhole className="w-2.5 h-2.5" />
+        Login
+      </Button>
+      {startsOnItsOwn(task) && (
+        <span className="self-center text-[10px] text-muted-foreground">Starts once signed in</span>
+      )}
+    </div>
   );
 
   // A claimed task is InProgress with no session for the whole spawn — seconds, longer on a cold
@@ -363,6 +394,8 @@ export function FooterCTAs({
   }
 
   if (task.status === "Queue") {
+    // A refused start goes back to Queue, so the sign-in it asked for is offered here too.
+    if (isAuthRequired) return loginRow;
     // Offering Execute again while `starting` would be a second click the backend refuses —
     // visible to the user only as a button that does nothing.
     //
@@ -504,23 +537,7 @@ export function FooterCTAs({
         </div>
       );
     }
-    if (isAuthRequired) {
-      return (
-        <div className="flex gap-1 mt-1.5">
-          <Button
-            onClick={(e) => {
-              e.stopPropagation();
-              onLogin();
-            }}
-            variant="ghost"
-            className={cn(base, "h-auto border-warning/50 text-warning hover:bg-warning/10")}
-          >
-            <LockKeyhole className="w-2.5 h-2.5" />
-            Login
-          </Button>
-        </div>
-      );
-    }
+    if (isAuthRequired) return loginRow;
     // After the auth check, not before it: on the `auth_required` path the claim is released an
     // IPC round-trip later, so for that moment the row is still `Spawning` and an earlier gate
     // would hide the Login button behind a disabled one.

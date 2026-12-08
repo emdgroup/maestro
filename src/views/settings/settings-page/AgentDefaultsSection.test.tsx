@@ -9,6 +9,7 @@ vi.mock("@/services/acp-auth.service", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/services/acp-auth.service")>()),
   useAgentAuthInfoQuery: () => ({ data: authInfo }),
   useAcpLogoutMutation: () => ({ mutate: vi.fn(), isPending: false }),
+  useAcpAuthenticateMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 const agents = [
@@ -105,6 +106,27 @@ describe("AgentDefaultsSection", () => {
     };
     renderSection({ defaultAgent: "claude-acp" });
     expect(screen.getAllByText("Signed out")).toHaveLength(2);
+    authInfo = { authenticated: false, supportsLogout: false };
+  });
+
+  /**
+   * Sign-in is offered here too, not only when a task asks. The dialog is a portal, so a click in
+   * it bubbles through the React tree: inside the row it would make the agent the default.
+   */
+  it("signs in from the row without making the agent the default", async () => {
+    authInfo = {
+      authenticated: false,
+      supportsLogout: false,
+      authMethods: [],
+      status: { state: "unauthenticated", accounts: [] },
+    };
+    const onChange = renderSection({ defaultAgent: "claude-acp" });
+
+    await userEvent.click(screen.getAllByRole("button", { name: /sign in/i })[1]);
+
+    expect(screen.getByText("Sign in to codex")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onChange).not.toHaveBeenCalled();
     authInfo = { authenticated: false, supportsLogout: false };
   });
 });

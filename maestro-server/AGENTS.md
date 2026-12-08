@@ -286,7 +286,8 @@ on session close, hold release and a one-minute tick.
 **A guarded step is still one request.** The turn end classifies the turn, runs the diff gate with
 local `git` (the daemon is on the repository's machine), and writes the outcome as one
 `requests::end_turn` under the store's lock. A start that cannot go ahead with nobody
-watching, for want of an agent or a sign-in, fails with a note in the thread rather than retrying.
+watching, for want of an agent, fails with a note in the thread rather than retrying. One whose
+agent reported the user signed out waits instead; see "A sign-in refusal names its agent" below.
 The claim overwrites the phase with `Spawning`, so it keeps the one it took in `claimed_from`: a start
 that does not come up goes back to that phase, failed, where the stage it hands to can claim it again,
 and a retry's prompt still knows it is reworking or fixing CI. `claimed_from` stays equal to the phase
@@ -352,6 +353,17 @@ task, and waits for `TaskSessionStarted`. It is deliberately not prefixed with
 (`auth_required_for`), because the daemon picks the stage's agent and the window cannot know which
 one to sign in to. The picker's choice travels as the request's one-shot `agent_id`, which wins over
 the task's and is never written to it. The picker also makes it the project's default agent.
+
+**A start refused for a sign-in waits for it** when the agent answers ACP `auth/status`.
+`auth::SIGNED_OUT` holds the agents whose last report said signed out. An unattended start with one
+is `Begun::Gated`, as a usage limit gates it, with one note per task and sign-out. A claimed start
+the agent refuses is released with `SpawnInterrupted`, so a hand-off waits on its agent again, and a
+queue start is stamped with `execute_requested_at`, so the drain starts it even in manual mode. A
+report of signed in, a sign-in through Maestro or a sign-in terminal exiting 0 lifts the mark and
+drains every project. The set is in memory: a restarted daemon learns it again from the first start.
+An agent without `auth/status` keeps the old behaviour, a failure with a note, since nothing would
+say when to try again. The window offers sign-in on a user's start as before, and leaves the start to
+the drain once the agent reports the sign-in.
 
 ## Automations live in the daemon
 

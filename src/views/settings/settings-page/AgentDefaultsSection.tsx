@@ -1,7 +1,8 @@
 import { BrandIcon, hasBrandIcon } from "@/components/common/brand-icon/BrandIcon";
 import { Label } from "@/ui/label";
 import { Button } from "@/ui/button";
-import { Bot, Check, LogOut } from "lucide-react";
+import { useState } from "react";
+import { Bot, Check, LogIn, LogOut } from "lucide-react";
 import type { ConnectionKey, DiscoveredAgent, ProjectConfigRequest } from "@/types/bindings";
 import {
   accountLabel,
@@ -10,6 +11,7 @@ import {
 } from "@/services/acp-auth.service";
 import { cn } from "@/lib/utils";
 import { Spinner } from "@/ui/spinner";
+import { AgentAuthModal } from "@/components/common/AgentAuthModal";
 
 interface AgentDefaultsSectionProps {
   defaultAgent: string | null;
@@ -30,76 +32,114 @@ interface AgentAuthRowProps {
 function AgentAuthRow({ agent, isDefault, onSetDefault, connection }: AgentAuthRowProps) {
   const { data: authInfo } = useAgentAuthInfoQuery(agent.id, connection);
   const logout = useAcpLogoutMutation();
+  const [signingIn, setSigningIn] = useState(false);
 
   const isAuthenticated = authInfo?.authenticated ?? false;
   const supportsLogout = authInfo?.supportsLogout ?? false;
   const account = accountLabel(authInfo?.status);
-  const signedOut = authInfo?.status?.state === "unauthenticated";
+  // A sign-in through Maestro marks the agent signed in before its next report arrives.
+  const signedOut = authInfo?.status?.state === "unauthenticated" && !isAuthenticated;
 
   return (
-    <div
-      className={cn(
-        "group flex items-center gap-2 py-2 px-3 rounded-xl border transition-colors",
-        // The same accent treatment `AgentProfilesSection`'s default profile card uses, so the two
-        // cards on this page mark "this is the one in force" the same way.
-        isDefault
-          ? "cursor-default border-accent/60 bg-accent/5"
-          : "cursor-pointer border-foreground/7 bg-background/50 hover:bg-background/84 hover:border-foreground/14",
-      )}
-      onClick={() => {
-        if (!isDefault) onSetDefault();
-      }}
-    >
-      <div className="relative shrink-0">
-        {hasBrandIcon(agent.id) ? (
-          <BrandIcon slug={agent.id} className="w-5 h-5" />
-        ) : agent.icon ? (
-          <img
-            src={agent.icon}
-            className="w-5 h-5 rounded-sm dark:filter-[invert(1)]"
-            onError={(e) => {
-              (e.currentTarget as HTMLImageElement).style.display = "none";
+    <>
+      <div
+        className={cn(
+          "group flex items-center gap-2 py-2 px-3 rounded-xl border transition-colors",
+          // The same accent treatment `AgentProfilesSection`'s default profile card uses, so the two
+          // cards on this page mark "this is the one in force" the same way.
+          isDefault
+            ? "cursor-default border-accent/60 bg-accent/5"
+            : "cursor-pointer border-foreground/7 bg-background/50 hover:bg-background/84 hover:border-foreground/14",
+        )}
+        onClick={() => {
+          if (!isDefault) onSetDefault();
+        }}
+      >
+        <div className="relative shrink-0">
+          {hasBrandIcon(agent.id) ? (
+            <BrandIcon slug={agent.id} className="w-5 h-5" />
+          ) : agent.icon ? (
+            <img
+              src={agent.icon}
+              className="w-5 h-5 rounded-sm dark:filter-[invert(1)]"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).style.display = "none";
+              }}
+              alt={agent.name}
+            />
+          ) : (
+            <Bot className="w-5 h-5 text-muted-foreground" />
+          )}
+          {isAuthenticated && (
+            <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-success border-2 border-card" />
+          )}
+        </div>
+
+        <span className="flex-1 min-w-0 flex items-baseline gap-2">
+          <span className="text-sm font-medium truncate">{agent.name}</span>
+          {account && <span className="text-[11px] text-muted-foreground truncate">{account}</span>}
+          {signedOut && <span className="text-[11px] text-warning shrink-0">Signed out</span>}
+        </span>
+
+        {!isDefault && (
+          <span className="text-[11px] text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+            Click to set as default
+          </span>
+        )}
+
+        {isAuthenticated && supportsLogout && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="opacity-0 group-hover:opacity-100 h-6 text-[11px] px-2 text-destructive border-destructive/40 hover:bg-destructive/10 hover:border-destructive/70 hover:text-destructive transition-opacity"
+            disabled={logout.isPending}
+            onClick={(e) => {
+              e.stopPropagation();
+              logout.mutate({ agentId: agent.id, connection });
             }}
-            alt={agent.name}
-          />
-        ) : (
-          <Bot className="w-5 h-5 text-muted-foreground" />
+          >
+            {logout.isPending ? <Spinner className="size-3" /> : <LogOut className="w-3 h-3" />}
+            Logout
+          </Button>
         )}
-        {isAuthenticated && (
-          <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-success border-2 border-card" />
+
+        {/* Always offered when the agent says it is signed out. Otherwise on hover, since an agent
+          Maestro has not started yet, or one that does not report it, may still need it. */}
+        {!isAuthenticated && (
+          <Button
+            variant="outline"
+            size="sm"
+            className={cn(
+              "h-6 text-[11px] px-2",
+              signedOut
+                ? "text-warning border-warning/50 hover:bg-warning/10 hover:text-warning"
+                : "opacity-0 group-hover:opacity-100 transition-opacity",
+            )}
+            onClick={(e) => {
+              e.stopPropagation();
+              setSigningIn(true);
+            }}
+          >
+            <LogIn className="w-3 h-3" />
+            Sign in
+          </Button>
         )}
+
+        {isDefault && <Check className="w-3.5 h-3.5 text-accent shrink-0" />}
       </div>
 
-      <span className="flex-1 min-w-0 flex items-baseline gap-2">
-        <span className="text-sm font-medium truncate">{agent.name}</span>
-        {account && <span className="text-[11px] text-muted-foreground truncate">{account}</span>}
-        {signedOut && <span className="text-[11px] text-warning shrink-0">Signed out</span>}
-      </span>
-
-      {!isDefault && (
-        <span className="text-[11px] text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
-          Click to set as default
-        </span>
+      {/* Beside the row, not in it: a click in the dialog would bubble to the row through the
+        portal and make this agent the default. */}
+      {signingIn && (
+        <AgentAuthModal
+          agentId={agent.id}
+          connection={connection}
+          open
+          onAuthSuccess={() => setSigningIn(false)}
+          onClose={() => setSigningIn(false)}
+        />
       )}
-
-      {isAuthenticated && supportsLogout && (
-        <Button
-          variant="outline"
-          size="sm"
-          className="opacity-0 group-hover:opacity-100 h-6 text-[11px] px-2 text-destructive border-destructive/40 hover:bg-destructive/10 hover:border-destructive/70 hover:text-destructive transition-opacity"
-          disabled={logout.isPending}
-          onClick={(e) => {
-            e.stopPropagation();
-            logout.mutate({ agentId: agent.id, connection });
-          }}
-        >
-          {logout.isPending ? <Spinner className="size-3" /> : <LogOut className="w-3 h-3" />}
-          Logout
-        </Button>
-      )}
-
-      {isDefault && <Check className="w-3.5 h-3.5 text-accent shrink-0" />}
-    </div>
+    </>
   );
 }
 

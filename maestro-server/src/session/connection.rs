@@ -320,6 +320,14 @@ pub(crate) async fn create_session_on_connection(
             }
         })
     };
+    // The agent refused on its own though the last report did not say signed out: ask, so a
+    // start that waits for the sign-in knows to.
+    if answer.as_ref().is_err_and(|m| m == AUTH_REQUIRED_ERROR)
+        && conn.capabilities.supports_auth_status
+        && !crate::auth::waits_for_sign_in(agent_id)
+    {
+        crate::auth::refresh_status(&cx, &conn.auth_status, &stdout).await;
+    }
     let session_response = match answer {
         Ok(r) => r,
         Err(message) => {

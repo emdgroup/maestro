@@ -22,6 +22,7 @@ import {
   type WindowTone,
 } from "@/components/execution/activity/planLimits";
 import { useSessionUsageQuery } from "@/services/execution.service";
+import { accountLabel, useAgentAuthInfoQuery } from "@/services/acp-auth.service";
 import type { ConnectionKey, UsageTurn } from "@/types/bindings";
 
 /** The context window popover's colours, so both popups speak one language. */
@@ -132,6 +133,9 @@ export function SessionUsageMeters({
     agentId ? s.byAgent[planLimitsKey(connectionId, agentId)] : undefined,
   );
   const { data: turns } = useSessionUsageQuery(connection, agentId, acpSessionId, sessionId);
+  // The limits are the account's, so the card names the account they belong to.
+  const { data: authInfo } = useAgentAuthInfoQuery(agentId, connection);
+  const account = accountLabel(authInfo?.status);
   // A turn the agent reported no tokens for still happened, but has nothing to add up.
   const measured = (turns ?? []).filter((t) => t.total_tokens != null);
   const total = measured.reduce((sum, t) => sum + (t.total_tokens ?? 0), 0);
@@ -218,7 +222,10 @@ export function SessionUsageMeters({
             <WindowMeter limits={limits} id="fiveHour" now={now} />
           </HoverCardTrigger>
           <HoverCardContent align="end" className={CARD}>
-            <span className="text-xs font-semibold">Usage limits</span>
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-xs font-semibold">Usage limits</span>
+              {account && <span className="truncate text-muted-foreground">{account}</span>}
+            </div>
             <PlanDetails limits={limits} windows={windows} now={now} />
           </HoverCardContent>
         </HoverCard>

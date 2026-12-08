@@ -46,7 +46,6 @@ import { useAutomationRunsQuery } from "@/services/automation.service";
 import { ACTIVITY_DOT } from "@/components/execution/shared/activityStatus";
 import { ElapsedTime } from "@/components/execution/shared/ElapsedTime";
 import { AgentIcon } from "@/components/common/AgentIcon";
-import { accountLabel, useAgentAuthInfoQuery } from "@/services/acp-auth.service";
 import { activityRank, groupSessions } from "./sessionGroups";
 
 const STATUS_FALLBACK: Record<SessionActivityStatus, string> = {
@@ -441,13 +440,6 @@ interface AgentMonitorProps {
   connection: ConnectionKey;
 }
 
-/** The account the agent says it uses, under its name in the header's tooltip. */
-function AgentAccount({ agentId, connection }: { agentId: string; connection: ConnectionKey }) {
-  const { data } = useAgentAuthInfoQuery(agentId, connection);
-  const account = accountLabel(data?.status);
-  return account ? <div className="text-muted-foreground">{account}</div> : null;
-}
-
 export function AgentMonitor({
   sessions,
   selectedSessionId,
@@ -604,10 +596,7 @@ export function AgentMonitor({
                 className="size-10 rounded-sm"
               />
             </TooltipTrigger>
-            <TooltipContent>
-              {agentNames?.[session.agent_id] ?? session.agent_id}
-              <AgentAccount agentId={session.agent_id} connection={connection} />
-            </TooltipContent>
+            <TooltipContent>{agentNames?.[session.agent_id] ?? session.agent_id}</TooltipContent>
           </Tooltip>
         ) : (
           <Tooltip>
