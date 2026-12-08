@@ -576,9 +576,10 @@ export function ConnectionPanel({
             <>
               {status}
               {up && <ToolIssues connection={connection} />}
-              {menu}
             </>
           )}
+          {/* In every phase, so a host that is gone for good can be removed without connecting. */}
+          {menu}
         </div>
       </div>
       {body}

@@ -117,15 +117,15 @@ the panel again expands it. Each connection remembers its state.
 
 Status by state:
 
-| State          | Right side of the header                       | Body                                                                                   |
-| -------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Connected      | muted text, then `⋯` (see "Header note" below) | project tiles, then the "Add project" tile                                             |
-| Not connected  | a `Connect` pill only, no status and no `⋯`    | none: the panel is the header row alone                                                |
-| Host down      | a `Refresh` pill, panel at 75% opacity         | none: SSH only, see "Unreachable host" below                                           |
-| Signing in     | `Not connected`, muted                         | inline password form (below)                                                           |
-| Connecting     | `Connecting…`                                  | three inline steps with spinner and check marks                                        |
-| Server stopped | `Server stopped`, panel at 75% opacity         | `The Maestro server is stopped. Nothing runs here until it starts.` and a `Start` pill |
-| Unreachable    | `Unreachable` in rose, panel at 75% opacity    | `Not answering. Its projects keep their state and come back when it does.`             |
+| State          | Right side of the header                         | Body                                                                                   |
+| -------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| Connected      | muted text, then `⋯` (see "Header note" below)   | project tiles, then the "Add project" tile                                             |
+| Not connected  | a `Connect` pill, then `⋯`, no status            | none: the panel is the header row alone                                                |
+| Host down      | a `Refresh` pill, then `⋯`, panel at 75% opacity | none: SSH only, see "Unreachable host" below                                           |
+| Signing in     | `Not connected`, muted                           | inline password form (below)                                                           |
+| Connecting     | `Connecting…`                                    | three inline steps with spinner and check marks                                        |
+| Server stopped | `Server stopped`, panel at 75% opacity           | `The Maestro server is stopped. Nothing runs here until it starts.` and a `Start` pill |
+| Unreachable    | `Unreachable` in rose, panel at 75% opacity      | `Not answering. Its projects keep their state and come back when it does.`             |
 
 **Unreachable host** (not-connected SSH panels only). Home probes each one every 15 s: a live
 session counts as up, else a TCP connection to the host's port with a 3 s timeout. Nothing shows

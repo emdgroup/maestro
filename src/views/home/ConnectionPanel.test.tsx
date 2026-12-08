@@ -9,7 +9,7 @@ vi.mock("@/lib/tauri-utils", () => ({ api: { getSshConnectionStatus } }));
 
 const ssh = { id: 3, host: "10.0.4.22", port: 22 } as SshConnection;
 
-function renderPanel() {
+function renderPanel(menu: React.ReactNode = null) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
@@ -30,7 +30,7 @@ function renderPanel() {
         onOpenProject={() => {}}
         onRemoveProject={() => {}}
         onAddProject={() => {}}
-        menu={null}
+        menu={menu}
       />
     </QueryClientProvider>,
   );
@@ -64,5 +64,14 @@ describe("a not-connected SSH panel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
     await screen.findByRole("button", { name: "Connect" });
     expect(screen.queryByRole("img", { name: "Unreachable" })).toBeNull();
+  });
+
+  // The menu holds Remove connection, which must not need a host that may be gone for good.
+  it("keeps the connection menu beside Connect and Refresh", async () => {
+    getSshConnectionStatus.mockResolvedValue({ connected: false });
+    renderPanel(<button type="button">gpu-runner-02 actions</button>);
+    expect(screen.getByRole("button", { name: "gpu-runner-02 actions" })).toBeTruthy();
+    await screen.findByRole("button", { name: "Refresh" });
+    expect(screen.getByRole("button", { name: "gpu-runner-02 actions" })).toBeTruthy();
   });
 });

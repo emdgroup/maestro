@@ -1638,18 +1638,18 @@
                     '" onclick="connectTo(\'' +
                     c.id +
                     '\')" class="pill rounded-full px-3 py-1.5 text-foreground cursor-pointer hover:bg-foreground/10">Connect</button>'
-                  : status +
-                    '<span class="menu-wrap relative"><button id="menu-' +
-                    c.id +
-                    '" onclick="toggleMenu(\'' +
-                    c.id +
-                    '\')" class="h-7 w-7 rounded-full grid place-items-center cursor-pointer ' +
-                    (menuOpen === c.id
-                      ? "bg-foreground/10 text-foreground"
-                      : "hover:bg-foreground/10") +
-                    '">⋯</button>' +
-                    (menuOpen === c.id ? menuFor(c) : "") +
-                    "</span>") +
+                  : status) +
+              ('<span class="menu-wrap relative"><button id="menu-' +
+                c.id +
+                '" onclick="toggleMenu(\'' +
+                c.id +
+                '\')" class="h-7 w-7 rounded-full grid place-items-center cursor-pointer ' +
+                (menuOpen === c.id
+                  ? "bg-foreground/10 text-foreground"
+                  : "hover:bg-foreground/10") +
+                '">⋯</button>' +
+                (menuOpen === c.id ? menuFor(c) : "") +
+                "</span>") +
               "</div></div>";
             return (
               '<section id="conn-' +
