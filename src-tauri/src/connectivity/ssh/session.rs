@@ -325,31 +325,29 @@ impl RemoteSshSession {
         *self.state.lock().await
     }
 
-    /// Whether the transport still answers, by opening a channel and closing it again.
+    /// Whether the transport still answers: a keepalive request the host must reply to.
     ///
-    /// Runs nothing, so the answer means the same whatever shell the host has: a command such as
-    /// `true` fails on every probe against cmd.exe or PowerShell. It never reconnects either, unlike
-    /// [`Self::execute_command_direct`], because a reconnect the heartbeat does not see leaves the
-    /// agent sessions on the old transport without anything to restore them. Every failure is a
-    /// `ConnectionError`.
+    /// Opens nothing on the host and runs nothing, so the answer means the same whatever shell it
+    /// has. It never reconnects either, unlike [`Self::execute_command_direct`], because a
+    /// reconnect the heartbeat does not see leaves the agent sessions on the old transport without
+    /// anything to restore them. Every failure is a `ConnectionError`.
+    ///
+    /// russh answers `Ok` when the transport closes while the reply is awaited. The next probe then
+    /// fails to send, so a drop is noticed one heartbeat later at worst.
     pub(crate) async fn probe(&self) -> Result<(), SshError> {
-        let open = async {
+        let ping = async {
             let guard = self.handle.lock().await;
             let handle = guard
                 .as_ref()
                 .ok_or_else(|| SshError::ConnectionError("No active SSH session".to_string()))?;
             handle
-                .channel_open_session()
+                .send_ping()
                 .await
-                .map_err(|e| SshError::ConnectionError(format!("SSH channel open failed: {e}")))
+                .map_err(|e| SshError::ConnectionError(format!("SSH keepalive failed: {e}")))
         };
-        let channel = tokio::time::timeout(Duration::from_secs(8), open)
+        tokio::time::timeout(Duration::from_secs(8), ping)
             .await
-            .map_err(|_| SshError::ConnectionError("SSH host did not answer".to_string()))??;
-        if let Err(e) = channel.close().await {
-            log::debug!("closing an SSH probe channel failed: {e}");
-        }
-        Ok(())
+            .map_err(|_| SshError::ConnectionError("SSH host did not answer".to_string()))?
     }
 
     /// Execute a command on the remote host.
