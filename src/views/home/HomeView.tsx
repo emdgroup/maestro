@@ -18,7 +18,6 @@ import {
   connect,
   connectionQueryKeys,
   signInWith,
-  useConnectionLossEvents,
   useDeleteConnectionMutation,
 } from "@/services/connection.service";
 import { getErrorMessage } from "@/lib/error-utils";
@@ -66,8 +65,6 @@ export function HomeView() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState({ up: false, down: false });
   const [usageOpen, setUsageOpen] = useState(false);
-
-  useConnectionLossEvents();
 
   // Which edges of the page have more past them: those fade out and get a chevron.
   useEffect(() => {
@@ -146,8 +143,20 @@ export function HomeView() {
     toReview: allCards.reduce((sum, card) => sum + card.review, 0),
   };
 
+  /** Connect again, as the panel's Reconnect would, and say whether that brought it back up. */
+  const reconnect = async (connection: HomeConnection) => {
+    await connect(connection.key);
+    return useHomeStore.getState().phases[connection.id]?.kind === "up";
+  };
+
   const openCard = (connection: HomeConnection, card: ProjectCard) =>
-    card.projectId !== null ? openProject(card.projectId) : openPath(card.path, connection.key);
+    card.projectId !== null
+      ? openProject(
+          card.projectId,
+          undefined,
+          connection.key.type === "local" ? undefined : () => reconnect(connection),
+        )
+      : openPath(card.path, connection.key);
 
   const removeConnection = async (connection: HomeConnection) => {
     await deleteConnection.mutateAsync(connection.key);

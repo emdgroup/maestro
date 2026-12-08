@@ -484,8 +484,15 @@ export function ConnectionPanel({
     );
   } else if (phase.kind === "unreachable") {
     body = (
-      <div className="mt-4 text-xs text-muted-foreground">
-        Not answering. Its projects keep their state and come back when it does.
+      <div className="mt-4 flex items-center gap-3 text-xs text-muted-foreground">
+        <span>Not answering. Its projects keep their state and come back when it does.</span>
+        <button
+          type="button"
+          onClick={() => void connect(connection.key)}
+          className="home-pill cursor-pointer rounded-full px-3 py-1.5 text-foreground hover:bg-foreground/10"
+        >
+          Reconnect
+        </button>
       </div>
     );
   }

@@ -42,8 +42,3 @@ impl fmt::Display for SshError {
 }
 
 impl std::error::Error for SshError {}
-
-/// Check if an SSH error is transient (can be retried)
-pub fn is_transient_error(error: &SshError) -> bool {
-    matches!(error, SshError::ConnectionError(_))
-}

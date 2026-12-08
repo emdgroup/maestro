@@ -3,7 +3,24 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::session::{ReconnectingPayload, RemoteSshSession, SshConnectionState};
-use crate::connectivity::ssh::error::{is_transient_error, SshError};
+use crate::connectivity::ssh::error::SshError;
+
+/// Whether `session` is still the one registered for `connection_id`. A connect from the UI
+/// registers a new session under the same id and starts its own heartbeat, so the old heartbeat
+/// has to step aside rather than probe, and reconnect, a session nothing uses any more.
+async fn still_registered(
+    app_state: &crate::core::AppState,
+    connection_id: i32,
+    session: &RemoteSshSession,
+) -> bool {
+    app_state
+        .ssh
+        .sessions
+        .lock()
+        .await
+        .get(&connection_id)
+        .is_some_and(|registered| Arc::ptr_eq(&registered.state, &session.state))
+}
 
 /// Clean up all SSH PTY sessions associated with a given connection_id.
 async fn cleanup_pty_sessions_for_connection(
@@ -59,11 +76,8 @@ pub fn spawn_heartbeat_task(
         loop {
             interval.tick().await;
 
-            {
-                let sessions = app_state.ssh.sessions.lock().await;
-                if !sessions.contains_key(&connection_id) {
-                    break;
-                }
+            if !still_registered(&app_state, connection_id, &session).await {
+                break;
             }
 
             let state = session.get_state().await;
@@ -71,16 +85,11 @@ pub fn spawn_heartbeat_task(
                 break;
             }
 
-            let probe =
-                tokio::time::timeout(Duration::from_secs(8), session.execute_command("true")).await;
-            match probe {
-                Ok(Ok(_)) => {
+            match session.probe().await {
+                Ok(()) => {
                     session.reconnect_attempts.store(0, Ordering::SeqCst);
                 }
-                Ok(Err(ref e)) if !is_transient_error(e) => {
-                    break;
-                }
-                _ => {
+                Err(_) => {
                     crate::core::emit_or_log(&app_handle, "ssh-connection-lost", connection_id);
                     cleanup_pty_sessions_for_connection(&app_state, connection_id).await;
                     *session.state.lock().await = SshConnectionState::Reconnecting;
@@ -103,11 +112,8 @@ pub fn spawn_heartbeat_task(
                         let delay = Duration::from_secs(RETRY_DELAYS_SECS[attempt - 1]);
                         tokio::time::sleep(delay).await;
 
-                        {
-                            let sessions = app_state.ssh.sessions.lock().await;
-                            if !sessions.contains_key(&connection_id) {
-                                return;
-                            }
+                        if !still_registered(&app_state, connection_id, &session).await {
+                            return;
                         }
 
                         let password = session
