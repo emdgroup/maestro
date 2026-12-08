@@ -252,47 +252,47 @@ fn workspace_files(root: &str, include_hidden: bool) -> Result<Vec<String>, Stri
     if !root.is_dir() {
         return Err(format!("Not a directory: {}", root.display()));
     }
+    // Breadth first, so a cap that is reached gives up the deepest files rather than every folder
+    // that sorts after one large one: depth first, a single `bin/` or `packages/` used the whole
+    // budget and the filter found nothing below the folders that came after it.
     let mut output = Vec::new();
-    walk(root, root, 0, include_hidden, &mut output)
-        .map_err(|e| format!("Failed to list {}: {e}", root.display()))?;
+    let mut queue = std::collections::VecDeque::from([(root.to_path_buf(), 0u8)]);
+    while let Some((dir, depth)) = queue.pop_front() {
+        if output.len() >= MAX_WORKSPACE_FILES {
+            break;
+        }
+        let entries = match fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(e) if dir == root => return Err(format!("Failed to list {}: {e}", root.display())),
+            // A folder this user cannot read hides its own files, not the whole workspace's.
+            Err(_) => continue,
+        };
+        let mut entries: Vec<_> = entries.flatten().collect();
+        entries.sort_by_key(|entry| entry.file_name());
+        for entry in entries {
+            let Ok(name) = entry.file_name().into_string() else {
+                continue;
+            };
+            if name.starts_with('.') && !include_hidden {
+                continue;
+            }
+            // `file_type` does not follow symlinks, so a link cannot loop the walk.
+            let Ok(file_type) = entry.file_type() else {
+                continue;
+            };
+            if file_type.is_dir() {
+                if depth < MAX_WORKSPACE_DEPTH && !SKIPPED_DIRS.contains(&name.as_str()) {
+                    queue.push_back((entry.path(), depth + 1));
+                }
+            } else if file_type.is_file() && output.len() < MAX_WORKSPACE_FILES {
+                if let Ok(relative) = entry.path().strip_prefix(root) {
+                    output.push(relative.to_string_lossy().replace('\\', "/"));
+                }
+            }
+        }
+    }
     output.sort();
     Ok(output)
-}
-
-fn walk(
-    root: &Path,
-    dir: &Path,
-    depth: u8,
-    include_hidden: bool,
-    output: &mut Vec<String>,
-) -> std::io::Result<()> {
-    if depth > MAX_WORKSPACE_DEPTH || output.len() >= MAX_WORKSPACE_FILES {
-        return Ok(());
-    }
-    let mut entries: Vec<_> = fs::read_dir(dir)?.flatten().collect();
-    entries.sort_by_key(|entry| entry.file_name());
-    for entry in entries {
-        let Ok(name) = entry.file_name().into_string() else {
-            continue;
-        };
-        if name.starts_with('.') && !include_hidden {
-            continue;
-        }
-        // `file_type` does not follow symlinks, so a link cannot loop the walk.
-        let Ok(file_type) = entry.file_type() else {
-            continue;
-        };
-        if file_type.is_dir() {
-            if !SKIPPED_DIRS.contains(&name.as_str()) {
-                walk(root, &entry.path(), depth + 1, include_hidden, output)?;
-            }
-        } else if file_type.is_file() && output.len() < MAX_WORKSPACE_FILES {
-            if let Ok(relative) = entry.path().strip_prefix(root) {
-                output.push(relative.to_string_lossy().replace('\\', "/"));
-            }
-        }
-    }
-    Ok(())
 }
 
 fn artifact_files(root: &str, dirs: &[String], since_ms: f64) -> Vec<FsArtifact> {
@@ -499,6 +499,27 @@ mod tests {
             }),
             Ok(FsReply::Names(vec!["src/inner/main.rs".into()]))
         );
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_full_workspace_listing_gives_up_the_deepest_files_first() {
+        let dir = temp_dir("cap");
+        fs::create_dir_all(dir.join("a/deep")).unwrap();
+        fs::create_dir_all(dir.join("z")).unwrap();
+        for index in 0..MAX_WORKSPACE_FILES {
+            fs::write(dir.join(format!("a/deep/{index}")), "").unwrap();
+        }
+        fs::write(dir.join("z/shallow.rs"), "").unwrap();
+
+        let Ok(FsReply::Names(names)) = apply(FsOp::WorkspaceFiles {
+            path: dir.to_string_lossy().into_owned(),
+            include_hidden: false,
+        }) else {
+            panic!("listing failed");
+        };
+        assert_eq!(names.len(), MAX_WORKSPACE_FILES);
+        assert!(names.contains(&"z/shallow.rs".to_string()));
         fs::remove_dir_all(dir).ok();
     }
 
