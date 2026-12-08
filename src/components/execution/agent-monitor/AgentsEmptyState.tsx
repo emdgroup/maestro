@@ -1,4 +1,4 @@
-import { ArrowRight, History, Plus } from "lucide-react";
+import { ArrowRight, Plus } from "lucide-react";
 import { BrandIcon, hasBrandIcon } from "@/components/common/brand-icon/BrandIcon";
 import { formatTimeAgoCompact } from "@/lib/format-utils";
 import { Button } from "@/ui/button";
@@ -51,24 +51,12 @@ export function AgentsEmptyState({
         <p className="mt-1.5 max-w-xs text-sm text-muted-foreground">
           Start a session to work with an agent in this project, or pick up where you left off.
         </p>
-        <div className="mt-5 flex gap-2">
+        <div className="mt-5">
           <Button size="sm" className="h-8 gap-1.5 rounded-xl px-4 text-xs" onClick={onNewSession}>
             <Plus className="size-3.5" />
             New session
             <ShortcutKbd id="agents-new" />
           </Button>
-          {agents.length > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="home-pane h-8 gap-1.5 rounded-xl px-3.5 text-xs font-medium"
-              onClick={onOpenHistory}
-            >
-              <History className="size-3.5" />
-              Browse history
-              <ShortcutKbd id="agents-history" />
-            </Button>
-          )}
         </div>
 
         {agent && recent.length > 0 && (
