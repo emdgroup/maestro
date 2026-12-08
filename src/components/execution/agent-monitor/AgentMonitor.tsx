@@ -438,6 +438,8 @@ interface AgentMonitorProps {
     cwd?: string | null,
   ) => Promise<string | null>;
   connection: ConnectionKey;
+  /** Shown in place of a conversation when no session is selected. */
+  emptyState?: ReactNode;
 }
 
 export function AgentMonitor({
@@ -452,6 +454,7 @@ export function AgentMonitor({
   newSessionId,
   onSpawnShell,
   connection,
+  emptyState,
 }: AgentMonitorProps) {
   const { state } = useSidebar();
   const [railExpanded, setRailExpanded] = useState(false);
@@ -910,9 +913,11 @@ export function AgentMonitor({
           <div className="flex-1 flex flex-col min-h-0">
             <div className="flex flex-col flex-1 min-h-0">
               <div className="flex flex-col flex-1 min-h-0 rounded-t-xl border-t border-l border-r inner-glass overflow-hidden">
-                <Empty>
-                  <EmptyDescription>Select a session to view its activity</EmptyDescription>
-                </Empty>
+                {emptyState ?? (
+                  <Empty>
+                    <EmptyDescription>Select a session to view its activity</EmptyDescription>
+                  </Empty>
+                )}
               </div>
             </div>
           </div>

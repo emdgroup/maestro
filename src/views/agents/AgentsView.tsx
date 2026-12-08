@@ -9,7 +9,10 @@ import { SessionHistoryModal } from "@/components/execution/session-history/Sess
 import {
   SpawnSessionDialog,
   type CreatedWorktree,
+  type SpawnSeed,
 } from "@/components/execution/spawn-session-dialog/SpawnSessionDialog";
+import { AgentsEmptyState } from "@/components/execution/agent-monitor/AgentsEmptyState";
+import { resumeWorkspace } from "@/components/execution/session-history/useSessionHistory";
 import {
   usePendingAgentId,
   usePendingSessionKey,
@@ -77,6 +80,12 @@ export const AgentsView: React.FC<AgentsViewProps> = ({ projectId, repoPath, con
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [showSpawnDialog, setShowSpawnDialog] = useState(false);
   const [lastSpawnedSessionId, setLastSpawnedSessionId] = useState<string | null>(null);
+  // A past session picked from the empty state, reopened through the spawn dialog like History does.
+  const [resumeTarget, setResumeTarget] = useState<{
+    agentId: string;
+    acpSessionId: string;
+    seed: SpawnSeed;
+  } | null>(null);
   // Worktrees this view created for a session, removed again on close when nothing was done in
   // them. Deliberately in-memory: after a reload the worktree is indistinguishable from one the
   // user made themselves, and deleting it then would be a surprise.
@@ -218,7 +227,9 @@ export const AgentsView: React.FC<AgentsViewProps> = ({ projectId, repoPath, con
     selectedSessionId == null && visibleSessions.length > 0 ? visibleSessions[0].session_id : null;
   const targetSessionId = deepLinkedSessionKey ?? defaultSessionKey;
 
-  const [appliedSessionId, setAppliedSessionId] = useState<string | null>(targetSessionId);
+  // Starts empty rather than at the target: sessions already loaded at mount would otherwise
+  // count as applied and never be selected.
+  const [appliedSessionId, setAppliedSessionId] = useState<string | null>(null);
   if (appliedSessionId !== targetSessionId) {
     setAppliedSessionId(targetSessionId);
     if (targetSessionId != null) setSelectedSessionId(targetSessionId);
@@ -461,6 +472,28 @@ export const AgentsView: React.FC<AgentsViewProps> = ({ projectId, repoPath, con
           projectId={projectId}
           onSpawnShell={spawnShell}
           connection={connection}
+          emptyState={
+            projectId != null && repoPath != null ? (
+              <AgentsEmptyState
+                agents={visibleAgents}
+                projectId={projectId}
+                repoPath={repoPath}
+                connection={connection}
+                onNewSession={() => setShowSpawnDialog(true)}
+                onOpenHistory={() => setShowHistory(true)}
+                onResume={(agentId, entry) =>
+                  setResumeTarget({
+                    agentId,
+                    acpSessionId: entry.session_id,
+                    seed: {
+                      ...resumeWorkspace(entry.folder, repoPath, worktrees),
+                      sessionName: entry.title ?? "",
+                    },
+                  })
+                }
+              />
+            ) : undefined
+          }
         />
         <SessionHistoryModal
           open={showHistory && visibleAgents.length > 0}
@@ -480,8 +513,17 @@ export const AgentsView: React.FC<AgentsViewProps> = ({ projectId, repoPath, con
       </div>
 
       <SpawnSessionDialog
-        open={showSpawnDialog}
-        onOpenChange={setShowSpawnDialog}
+        open={showSpawnDialog || resumeTarget !== null}
+        onOpenChange={(open) => {
+          setShowSpawnDialog(open);
+          if (!open) setResumeTarget(null);
+        }}
+        seed={resumeTarget?.seed}
+        resume={
+          resumeTarget
+            ? { agentId: resumeTarget.agentId, acpSessionId: resumeTarget.acpSessionId }
+            : null
+        }
         projectId={projectId ?? 0}
         repoPath={repoPath ?? ""}
         connection={connection}
