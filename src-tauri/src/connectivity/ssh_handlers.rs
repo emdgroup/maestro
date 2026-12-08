@@ -179,9 +179,11 @@ pub async fn connect_ssh_without_credentials(
     app_state: State<'_, Arc<AppState>>,
     connection_id: i32,
 ) -> Result<i32, String> {
-    // Check if session already exists and is still alive
+    // Check if session already exists and is still alive. The state alone is not enough: a
+    // transport that dropped while idle can still read as connected, and reusing it would leave
+    // Connect doing nothing until the app restarts.
     if let Some(existing_session) = app_state.ssh.get_session(connection_id).await {
-        if existing_session.is_connected().await {
+        if existing_session.is_connected().await && existing_session.probe().await.is_ok() {
             // Reuse live session — update last_used_at
             let conn = app_state.db()?;
             let now = Utc::now().to_rfc3339();

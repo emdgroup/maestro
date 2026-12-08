@@ -325,6 +325,31 @@ impl RemoteSshSession {
         *self.state.lock().await
     }
 
+    /// Whether the transport still answers: a keepalive request the host must reply to.
+    ///
+    /// Opens nothing on the host and runs nothing, so the answer means the same whatever shell it
+    /// has. It never reconnects either, unlike [`Self::execute_command_direct`], because a
+    /// reconnect the heartbeat does not see leaves the agent sessions on the old transport without
+    /// anything to restore them. Every failure is a `ConnectionError`.
+    ///
+    /// russh answers `Ok` when the transport closes while the reply is awaited. The next probe then
+    /// fails to send, so a drop is noticed one heartbeat later at worst.
+    pub(crate) async fn probe(&self) -> Result<(), SshError> {
+        let ping = async {
+            let guard = self.handle.lock().await;
+            let handle = guard
+                .as_ref()
+                .ok_or_else(|| SshError::ConnectionError("No active SSH session".to_string()))?;
+            handle
+                .send_ping()
+                .await
+                .map_err(|e| SshError::ConnectionError(format!("SSH keepalive failed: {e}")))
+        };
+        tokio::time::timeout(Duration::from_secs(8), ping)
+            .await
+            .map_err(|_| SshError::ConnectionError("SSH host did not answer".to_string()))?
+    }
+
     /// Execute a command on the remote host.
     ///
     /// Goes through the connection's exec channel, which runs it on an already-open pipe rather

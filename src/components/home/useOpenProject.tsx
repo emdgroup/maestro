@@ -112,7 +112,16 @@ export function useOpenProject(options: OpenProjectOptions = {}) {
     });
   };
 
-  const openProject = async (projectId: number, knownGitRepo?: boolean) => {
+  /**
+   * `reconnect` is tried once when the open fails for any reason but a lock or a failed import: a
+   * remote whose transport dropped while idle can still look connected, and connecting again is
+   * what the user would otherwise have to find out to do. It resolves whether the connection is up.
+   */
+  const openProject = async (
+    projectId: number,
+    knownGitRepo?: boolean,
+    reconnect?: () => Promise<boolean>,
+  ): Promise<void> => {
     setOpening(projectId);
     try {
       const project = await openProjectById(projectId);
@@ -134,6 +143,14 @@ export function useOpenProject(options: OpenProjectOptions = {}) {
       const show = () => setSelectedProject(project, isGitRepo);
       await (options.switchTo ? options.switchTo(project, show) : show());
     } catch (error) {
+      if (
+        reconnect &&
+        !isProjectLockedError(error) &&
+        importFailure(error) === null &&
+        (await reconnect())
+      ) {
+        return openProject(projectId, knownGitRepo);
+      }
       options.onAbandon?.();
       if (isProjectLockedError(error)) {
         setTakeover({ projectId, holder: projectLockHolder(error) });

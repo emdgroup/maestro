@@ -125,6 +125,16 @@ interface AgentProfilesSectionProps {
 }
 
 /**
+ * A mode id as a word. Some agents, GitHub Copilot among them, use a URL as the id
+ * (`https://agentclientprotocol.com/protocol/session-modes#agent`), and the summary line has no
+ * probe to look up the mode's name, so a URL is shortened to its last segment.
+ */
+function modeLabel(id: string): string {
+  if (!/^https?:\/\//.test(id)) return id;
+  return id.split(/[#/]/).filter(Boolean).pop() ?? id;
+}
+
+/**
  * One profile: a line naming what it runs, and its editor below it when open.
  *
  * The editor is its own mount so each open profile probes its own agent: the probe costs a real
@@ -165,7 +175,7 @@ function ProfileRow({
   const summary = [
     agents.find((a) => a.id === profile.agent_id)?.name ?? profile.agent_id,
     profile.model,
-    profile.permission_mode,
+    profile.permission_mode && modeLabel(profile.permission_mode),
   ]
     .filter(Boolean)
     .join(" · ");
