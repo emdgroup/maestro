@@ -178,7 +178,6 @@ pub(crate) async fn push_secrets(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn list_mcp_servers(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -193,7 +192,6 @@ pub async fn list_mcp_servers(
 
 /// Create a server, or replace the one called `previous_name` (the same name when not renamed).
 #[tauri::command]
-#[specta::specta]
 pub async fn save_mcp_server(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -306,7 +304,6 @@ pub async fn save_mcp_server(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_mcp_server(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -327,7 +324,6 @@ pub async fn delete_mcp_server(
 
 /// Connect to a server from the connection's machine, where the agents run, and list its tools.
 #[tauri::command]
-#[specta::specta]
 pub async fn test_mcp_server(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -371,7 +367,6 @@ pub async fn test_mcp_server(
 /// most the registry pages by. Searched in the webview. Each entry carries the server the editor
 /// should open with.
 #[tauri::command]
-#[specta::specta]
 pub async fn mcp_catalog() -> Result<Vec<McpCatalogEntry>, String> {
     let client = crate::integration::providers::http_client()?;
     let mut entries = Vec::new();

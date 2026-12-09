@@ -14,7 +14,6 @@ use maestro_protocol::{ServerRequest, ServerResponse};
 
 /// Read a task's thread, oldest first.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_task_comments(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -41,7 +40,6 @@ pub async fn list_task_comments(
 /// the record of what an agent concluded — letting a user post one by hand would make "the plan
 /// the gate approved" something anybody could forge after the fact.
 #[tauri::command]
-#[specta::specta]
 pub async fn add_task_note(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,

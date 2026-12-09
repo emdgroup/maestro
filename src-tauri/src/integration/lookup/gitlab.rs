@@ -7,7 +7,6 @@ use crate::integration::issue_tracking_models::GitLabProjectOption;
 
 /// List GitLab projects the authenticated user is a member of.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_gitlab_projects(
     app_state: State<'_, Arc<AppState>>,
 ) -> Result<Vec<GitLabProjectOption>, String> {

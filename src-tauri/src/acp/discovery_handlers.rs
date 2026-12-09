@@ -218,7 +218,6 @@ pub async fn ensure_connection_server(
 /// `replace` is the user choosing to update a server from another build of Maestro that is in use
 /// on that machine, which is otherwise refused with `SERVER_BUSY_ERROR`.
 #[tauri::command]
-#[specta::specta]
 pub async fn preflight_connection(
     app_state: State<'_, Arc<AppState>>,
     connection: crate::acp::ConnectionKey,
@@ -500,7 +499,6 @@ pub async fn prefetch_agent_discovery(
 /// Point the connection at a tool it did not detect. `Err` carries why the path was refused; on
 /// success the caller runs preflight again to see the tool as available.
 #[tauri::command]
-#[specta::specta]
 pub async fn set_tool_path(
     app_state: State<'_, Arc<AppState>>,
     connection: crate::acp::ConnectionKey,
@@ -521,7 +519,6 @@ pub async fn set_tool_path(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn discover_agents(
     app_state: State<'_, Arc<AppState>>,
     connection: crate::acp::ConnectionKey,

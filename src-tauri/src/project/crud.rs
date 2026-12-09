@@ -123,7 +123,6 @@ pub(crate) fn fetch_projects_from_db(
 
 /// Get list of all projects
 #[tauri::command]
-#[specta::specta]
 pub fn get_projects(app_state: State<Arc<AppState>>) -> Result<Vec<Project>, String> {
     let conn = app_state.db()?;
 
@@ -164,7 +163,6 @@ pub fn get_project(
 /// resident server of the project's connection: if another window holds the project, it returns
 /// an error of the form "PROJECT_LOCKED:<holder label>", which the frontend offers a takeover for.
 #[tauri::command]
-#[specta::specta]
 pub async fn open_project(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -219,7 +217,6 @@ pub async fn open_project(
 /// [`crate::project::lock::acquire`] drops them here when this window comes back. One the server
 /// closed meanwhile is dropped when the project's sessions are attached again.
 #[tauri::command]
-#[specta::specta]
 pub async fn release_active_project_lock(
     app_state: State<'_, Arc<AppState>>,
 ) -> Result<(), String> {
@@ -252,7 +249,6 @@ pub(crate) fn remove_projects_on(
 
 /// Create a new project
 #[tauri::command]
-#[specta::specta]
 pub async fn create_project(
     app_state: State<'_, Arc<AppState>>,
     path: String,

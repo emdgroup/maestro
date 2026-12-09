@@ -34,7 +34,6 @@ use crate::task::{PullRequestCi, Task, TaskBall};
 /// dropped connection means "ask again in a few minutes", and turning that into a red card would
 /// make the network's health look like the task's.
 #[tauri::command]
-#[specta::specta]
 pub async fn reconcile_pull_requests(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,

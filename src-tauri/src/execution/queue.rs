@@ -15,7 +15,6 @@ pub struct QueueCapacity {
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn get_queue_capacity(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,

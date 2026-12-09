@@ -98,14 +98,14 @@ function RetentionPopover({
             id="retention-keep-last"
             before="Keep the last"
             after="runs of each automation"
-            value={draft.keep_last}
+            value={draft.keep_last ?? null}
             onChange={(keep_last) => setDraft({ ...draft, keep_last })}
           />
           <LimitField
             id="retention-max-age"
             before="Keep anything newer than"
             after="days"
-            value={draft.max_age_days}
+            value={draft.max_age_days ?? null}
             onChange={(max_age_days) => setDraft({ ...draft, max_age_days })}
           />
         </div>

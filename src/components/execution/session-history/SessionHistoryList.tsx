@@ -8,8 +8,8 @@ import { Checkbox } from "@/ui/checkbox";
 
 interface Entry {
   session_id: string;
-  title: string | null;
-  updated_at: string | null;
+  title?: string | null;
+  updated_at?: string | null;
 }
 
 interface Props {
@@ -165,10 +165,10 @@ export function SessionHistoryList({
                 <div
                   role="button"
                   tabIndex={0}
-                  onClick={() => onRowClick(entry.session_id, entry.title)}
+                  onClick={() => onRowClick(entry.session_id, entry.title ?? null)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ")
-                      onRowClick(entry.session_id, entry.title);
+                      onRowClick(entry.session_id, entry.title ?? null);
                   }}
                   className={cn(
                     "group flex items-center gap-2.5 w-full px-2 py-2 rounded-md cursor-pointer transition-colors",
@@ -197,7 +197,7 @@ export function SessionHistoryList({
                           variant="ghost"
                           size="icon-xs"
                           className="opacity-0 group-hover:opacity-100 p-0.5 transition-opacity hover:bg-foreground/7"
-                          onClick={(e) => onStartRename(entry.session_id, entry.title, e)}
+                          onClick={(e) => onStartRename(entry.session_id, entry.title ?? null, e)}
                         />
                       }
                     >

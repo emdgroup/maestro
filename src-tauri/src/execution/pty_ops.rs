@@ -28,7 +28,6 @@ use crate::core::AppState;
 /// - Ctrl+C: "\x03" → converted to SIGINT by PTY layer
 /// - Ctrl+Z: "\x1a" → converted to SIGTSTP by PTY layer
 #[tauri::command]
-#[specta::specta]
 pub async fn send_terminal_input(
     app_state: State<'_, Arc<AppState>>,
     session_id: String,
@@ -75,7 +74,6 @@ pub async fn send_terminal_input(
 /// # Returns
 /// `Result<(), String>` - Ok if resized, Err if session not found or resize failed
 #[tauri::command]
-#[specta::specta]
 pub async fn resize_terminal(
     app_state: State<'_, Arc<AppState>>,
     session_id: String,
@@ -113,7 +111,6 @@ pub async fn resize_terminal(
 /// AtomicBool cancel flag. This stops the spawn_blocking reader on the next iteration,
 /// preventing a stale reader from racing with a new attach_terminal call.
 #[tauri::command]
-#[specta::specta]
 pub async fn detach_terminal(
     app_state: State<'_, Arc<AppState>>,
     session_id: String,
@@ -131,7 +128,6 @@ pub async fn detach_terminal(
 /// (remote SSH), removes all session state, and emits `sessions-changed` so the frontend
 /// removes it from the list.
 #[tauri::command]
-#[specta::specta]
 pub async fn close_pty_session(
     app_state: State<'_, Arc<AppState>>,
     session_id: String,

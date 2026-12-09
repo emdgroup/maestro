@@ -181,7 +181,6 @@ async fn resolve_pull_request_checkout(
 /// see [`crate::git::create_pull_request_worktree`]. `base_branch` is still recorded on the row, so
 /// pass the pull request's own base: it is what the card counts commits against.
 #[tauri::command]
-#[specta::specta]
 // Argument list is the IPC contract: collapsing it into a struct would change the
 // generated bindings and every frontend call site.
 #[allow(clippy::too_many_arguments)]
@@ -352,7 +351,6 @@ pub async fn create_worktree(
 // ============================================================================
 
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_worktree(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -453,7 +451,6 @@ async fn reason_to_keep(
 /// Remove a worktree and its branch only when nothing would be lost. Returns `None` when removed,
 /// or the reason it was kept.
 #[tauri::command]
-#[specta::specta]
 pub async fn cleanup_worktree_if_clean(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -614,7 +611,6 @@ async fn sweep_leftover_worktree_dirs(
 // ============================================================================
 
 #[tauri::command]
-#[specta::specta]
 pub async fn cleanup_zombie_worktrees(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -995,7 +991,6 @@ async fn fill_unmerged_branch_stats(
 /// `prune_remote_refs` calls that already follow every worktree deletion clear those refs at the
 /// point a Maestro branch actually becomes orphaned.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_prunable_branches(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -1052,7 +1047,6 @@ pub async fn list_prunable_branches(
 /// Every name is re-checked here rather than trusted: the caller sends a selection, not an
 /// authorisation, and `-D` on an arbitrary branch name would be unrecoverable.
 #[tauri::command]
-#[specta::specta]
 pub async fn prune_branches(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,

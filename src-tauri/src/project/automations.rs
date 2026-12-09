@@ -32,7 +32,6 @@ pub use maestro_protocol::{
 };
 
 #[tauri::command]
-#[specta::specta]
 pub async fn list_automations(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -46,7 +45,6 @@ pub async fn list_automations(
 /// One at a time rather than a whole document, because the store is a set of rows now: a
 /// whole-document write would have two windows overwriting each other with whatever each last read.
 #[tauri::command]
-#[specta::specta]
 pub async fn save_automation(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -57,7 +55,6 @@ pub async fn save_automation(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_automation(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -73,7 +70,6 @@ pub async fn delete_automation(
 /// `automation-run-changed`, the same way a scheduled run does — there is deliberately no second
 /// path for a run somebody asked for by hand.
 #[tauri::command]
-#[specta::specta]
 pub async fn run_automation(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -89,7 +85,6 @@ pub async fn run_automation(
 /// daemon is what decides when a run happens, and a second implementation in the editor would be
 /// a second answer to that question.
 #[tauri::command]
-#[specta::specta]
 pub async fn preview_schedule(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -118,7 +113,6 @@ pub async fn preview_schedule(
 /// server's messages for it were dropped for want of a session to route them to, elicitations
 /// included. Returns whether it was adopted; `false` for one this window already holds.
 #[tauri::command]
-#[specta::specta]
 pub async fn adopt_automation_session(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -136,7 +130,6 @@ pub async fn adopt_automation_session(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn list_automation_runs(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -151,7 +144,6 @@ pub async fn list_automation_runs(
 /// Forget one run, removing the worktree and branch it made if they are still there, whatever
 /// they hold. Refused for a run still going, or one whose session is still open.
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_automation_run(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -171,7 +163,6 @@ pub async fn delete_automation_run(
 
 /// Set how much run history this project keeps. Applied straight away.
 #[tauri::command]
-#[specta::specta]
 pub async fn set_run_retention(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -194,7 +185,6 @@ pub async fn set_run_retention(
 
 /// This machine's webhook listener, for the connection's Settings page.
 #[tauri::command]
-#[specta::specta]
 pub async fn get_webhook_settings(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -205,7 +195,6 @@ pub async fn get_webhook_settings(
 /// Change the listener. The server rebinds before answering, so the status says whether the new
 /// address works.
 #[tauri::command]
-#[specta::specta]
 pub async fn set_webhook_settings(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -216,7 +205,6 @@ pub async fn set_webhook_settings(
 
 /// Replace an automation's webhook secret. Every sender using the old one stops working.
 #[tauri::command]
-#[specta::specta]
 pub async fn roll_webhook_secret(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -233,7 +221,6 @@ pub async fn roll_webhook_secret(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn list_webhook_deliveries(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,

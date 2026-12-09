@@ -102,7 +102,6 @@ pub struct CodeHostingStatus {
 
 /// Choose how approved work leaves Review for this project.
 #[tauri::command]
-#[specta::specta]
 pub async fn save_project_landing_mode(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -147,7 +146,6 @@ fn hosting_from_remote(provider: &str, remote: &ParsedRemote) -> ProjectCodeHost
 /// Idempotent on the write: a project that already has `code_hosting`, or that opted out, is
 /// left alone and reports `applied: false`.
 #[tauri::command]
-#[specta::specta]
 pub async fn get_project_code_hosting_status(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,

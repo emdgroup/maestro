@@ -36,7 +36,6 @@ async fn session_file_rpc<T>(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn search_session_files(
     app_state: State<'_, Arc<AppState>>,
     session_id: &str,
@@ -59,7 +58,6 @@ pub async fn search_session_files(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn read_session_file(
     app_state: State<'_, Arc<AppState>>,
     session_id: &str,
@@ -80,7 +78,6 @@ pub async fn read_session_file(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn read_session_file_binary(
     app_state: State<'_, Arc<AppState>>,
     session_id: &str,

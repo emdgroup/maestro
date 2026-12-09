@@ -71,7 +71,7 @@ export function plural(count: number, word: string, pluralWord = `${word}s`): st
  * between a remote host and this one) floors to the same place rather than reading "in 3 minutes"
  * about work that has already happened.
  */
-export function relativeAge(iso: string | null, now: number): string | null {
+export function relativeAge(iso: string | null | undefined, now: number): string | null {
   if (!iso) return null;
   const then = Date.parse(iso);
   if (Number.isNaN(then)) return null;

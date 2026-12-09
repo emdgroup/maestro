@@ -298,7 +298,7 @@ export function parseDiffString(diffString: string): DiffFileWithName[] {
  * looks like.
  */
 export function parseDiffStat(
-  raw: string | null,
+  raw: string | null | undefined,
 ): { files: number; insertions: number; deletions: number } | null {
   if (!raw) return null;
   const filesMatch = raw.match(/(\d+) files? changed/);

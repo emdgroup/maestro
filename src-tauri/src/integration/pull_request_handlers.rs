@@ -249,7 +249,6 @@ fn to_project_pull_request(entry: ListedPullRequest) -> ProjectPullRequest {
 /// project that never connected one should show no pull requests, not an error strip over a view
 /// that works perfectly well without them.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_project_pull_requests(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -307,7 +306,6 @@ pub async fn list_project_pull_requests(
 /// DevOps, whose rows arrive with an empty answer rather than an absent one precisely so that
 /// nothing asks.
 #[tauri::command]
-#[specta::specta]
 pub async fn fetch_pull_request_row_detail(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -340,7 +338,6 @@ pub async fn fetch_pull_request_row_detail(
 /// `Ok(None)` for a project with no forge or no credential, and for a forge that cannot be asked:
 /// a session that never connected one should show no card, not an error strip on a 30-second timer.
 #[tauri::command]
-#[specta::specta]
 pub async fn fetch_branch_pull_request(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -393,7 +390,6 @@ pub async fn fetch_branch_pull_request(
 /// upstream, so a push would be a no-op — and pushing from a command that says it opens a pull
 /// request would be a surprise on the one path where the caller was wrong about that.
 #[tauri::command]
-#[specta::specta]
 pub async fn open_pull_request_for_branch(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,

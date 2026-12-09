@@ -203,7 +203,6 @@ async fn git_info_for(
 // ============================================================================
 
 #[tauri::command]
-#[specta::specta]
 pub async fn list_worktrees_with_status(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -623,7 +622,6 @@ async fn untracked_files_for(
 // ============================================================================
 
 #[tauri::command]
-#[specta::specta]
 pub async fn get_worktree_diff(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -726,7 +724,6 @@ pub async fn get_worktree_diff(
 // ============================================================================
 
 #[tauri::command]
-#[specta::specta]
 pub async fn get_worktree_diff_stats(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -815,7 +812,6 @@ impl WorktreeDiffStats {
 // ============================================================================
 
 #[tauri::command]
-#[specta::specta]
 pub async fn check_worktree_dirty(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -848,7 +844,6 @@ pub async fn check_worktree_dirty(
 // ============================================================================
 
 #[tauri::command]
-#[specta::specta]
 pub async fn get_worktree_commits(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -907,7 +902,6 @@ fn parse_commit_log(log_output: &str) -> Vec<CommitInfo> {
 // ============================================================================
 
 #[tauri::command]
-#[specta::specta]
 pub async fn get_untracked_file_content(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -945,7 +939,6 @@ const MAX_BLOB_BYTES: usize = 2 * 1024 * 1024;
 /// caller renders exactly what it renders today when there is no content, so a miss costs the
 /// expansion controls rather than the diff.
 #[tauri::command]
-#[specta::specta]
 pub async fn get_file_content_at_base(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -1010,7 +1003,6 @@ fn parse_bin_stat(stat_output: &str) -> (u32, u32) {
 /// on disk, and showing the wrong picture is worse than showing none. A read that fails — the file
 /// past the binary limit, or gone — costs the preview, not the sizes.
 #[tauri::command]
-#[specta::specta]
 pub async fn get_binary_file_info(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,

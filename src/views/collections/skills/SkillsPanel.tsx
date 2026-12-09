@@ -225,7 +225,7 @@ function CatalogCard({
       <div className="flex items-center gap-2">
         <BookOpen className="size-4 shrink-0 text-muted-foreground" />
         <CardTitle title={entry.name} href={skillPage(entry.source, entry.skill_id)} />
-        {entry.installs !== null && (
+        {entry.installs != null && (
           <span className="flex items-center gap-0.5 text-[10px] text-muted-foreground">
             <Download className="size-3" />
             {entry.installs.toLocaleString()}

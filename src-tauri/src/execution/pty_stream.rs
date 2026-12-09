@@ -21,7 +21,6 @@ use crate::core::AppState;
 /// # Returns
 /// `Result<(), String>` - Ok if streaming started, Err if session not found
 #[tauri::command]
-#[specta::specta]
 pub async fn attach_terminal(
     app_state: State<'_, Arc<AppState>>,
     session_id: String,

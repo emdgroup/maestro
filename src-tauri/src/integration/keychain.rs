@@ -21,6 +21,16 @@ pub enum KeychainOutcome<T> {
 
 const SERVICE: &str = "maestro.ticketing";
 
+/// keyring 4 reports a credential store that could not start (no Secret Service on a headless
+/// Linux host) from `Entry::new` as `NoDefaultStore`, where keyring 3 failed the read or write
+/// with `NoStorageAccess`. Folding it back in keeps every file fallback below reachable.
+fn open_entry(service: &str, account: &str) -> keyring::Result<Entry> {
+    Entry::new(service, account).map_err(|e| match e {
+        keyring::Error::NoDefaultStore => keyring::Error::NoStorageAccess(e.to_string().into()),
+        other => other,
+    })
+}
+
 /// UTF-16 units per keychain entry. Windows caps a credential at 2560 bytes and `keyring` stores
 /// it as UTF-16, so 1280 is the ceiling; an OAuth access token is often longer.
 const PART_UNITS: usize = 1200;
@@ -115,9 +125,9 @@ impl KeychainStore {
     ) -> Result<KeychainOutcome<()>, String> {
         let json =
             serde_json::to_string(creds).map_err(|e| format!("Serialization failed: {}", e))?;
-        let entry = Entry::new(SERVICE, &integration_key(provider, id))
-            .map_err(|e| format!("Keyring error: {}", e))?;
-        let outcome = match entry.set_password(&json) {
+        let stored = open_entry(SERVICE, &integration_key(provider, id))
+            .and_then(|entry| entry.set_password(&json));
+        let outcome = match stored {
             Ok(()) => KeychainOutcome::Keychain(()),
             Err(keyring::Error::NoStorageAccess(_)) | Err(keyring::Error::PlatformFailure(_)) => {
                 Self::write_integration_to_file_by_id(provider, id, creds, app_data_dir)?;
@@ -134,9 +144,9 @@ impl KeychainStore {
         id: &str,
         app_data_dir: &Path,
     ) -> Result<KeychainOutcome<Option<IntegrationCredentials>>, String> {
-        let entry = Entry::new(SERVICE, &integration_key(provider, id))
-            .map_err(|e| format!("Keyring error: {}", e))?;
-        match entry.get_password() {
+        match open_entry(SERVICE, &integration_key(provider, id))
+            .and_then(|entry| entry.get_password())
+        {
             Ok(json) => {
                 let creds = serde_json::from_str::<IntegrationCredentials>(&json)
                     .map_err(|e| format!("Integration deserialization failed: {}", e))?;
@@ -156,9 +166,8 @@ impl KeychainStore {
         id: &str,
         app_data_dir: &Path,
     ) -> Result<KeychainOutcome<()>, String> {
-        let entry = Entry::new(SERVICE, &integration_key(provider, id))
-            .map_err(|e| format!("Keyring error: {}", e))?;
-        let keyring_result = entry.delete_credential();
+        let keyring_result = open_entry(SERVICE, &integration_key(provider, id))
+            .and_then(|entry| entry.delete_credential());
         // Clean up file fallback regardless of keyring result. Logged rather than dropped: a
         // failure here leaves an encrypted credential on disk for an integration the user has
         // just disconnected, and nothing else reports that.
@@ -233,9 +242,9 @@ impl KeychainStore {
         provider: &str,
         app_data_dir: &Path,
     ) -> Result<Option<IntegrationCredentials>, String> {
-        let entry = Entry::new(SERVICE, &integration_key_legacy(provider))
-            .map_err(|e| format!("Keyring error: {}", e))?;
-        match entry.get_password() {
+        match open_entry(SERVICE, &integration_key_legacy(provider))
+            .and_then(|entry| entry.get_password())
+        {
             Ok(json) => {
                 let creds = serde_json::from_str::<IntegrationCredentials>(&json)
                     .map_err(|e| format!("Integration deserialization failed: {}", e))?;
@@ -260,7 +269,7 @@ impl KeychainStore {
 
     /// Deletes the old `maestro:integration:{provider}` key and legacy file.
     pub fn delete_legacy_integration(provider: &str, app_data_dir: &Path) {
-        if let Ok(entry) = Entry::new(SERVICE, &integration_key_legacy(provider)) {
+        if let Ok(entry) = open_entry(SERVICE, &integration_key_legacy(provider)) {
             let _ = entry.delete_credential();
         }
         let legacy_path = app_data_dir
@@ -343,9 +352,10 @@ impl KeychainStore {
     }
 
     pub fn delete_secret(service: &str, account: &str, app_data_dir: &Path) -> Result<(), String> {
-        let entry = Entry::new(service, account).map_err(|e| format!("Keyring error: {}", e))?;
-        Self::delete_parts(service, account, &entry);
-        let keyring_result = entry.delete_credential();
+        let keyring_result = open_entry(service, account).and_then(|entry| {
+            Self::delete_parts(service, account, &entry);
+            entry.delete_credential()
+        });
         let _ = std::fs::remove_file(Self::secret_file_path(service, account, app_data_dir));
         match keyring_result {
             Ok(())
@@ -359,26 +369,26 @@ impl KeychainStore {
     /// Store `value`, split across `<account>#1`, `<account>#2`… when it is too long for one
     /// entry, with `account` itself holding only how many parts there are.
     fn keychain_set(service: &str, account: &str, value: &str) -> keyring::Result<()> {
-        let entry = Entry::new(service, account)?;
+        let entry = open_entry(service, account)?;
         Self::delete_parts(service, account, &entry);
         let parts = split_secret(value);
         if parts.len() == 1 {
             return entry.set_password(value);
         }
         for (index, part) in parts.iter().enumerate() {
-            Entry::new(service, &format!("{account}#{}", index + 1))?.set_password(part)?;
+            open_entry(service, &format!("{account}#{}", index + 1))?.set_password(part)?;
         }
         entry.set_password(&format!("{PARTS_MARKER}{}", parts.len()))
     }
 
     fn keychain_get(service: &str, account: &str) -> keyring::Result<String> {
-        let stored = Entry::new(service, account)?.get_password()?;
+        let stored = open_entry(service, account)?.get_password()?;
         let Some(count) = parts_count(&stored) else {
             return Ok(stored);
         };
         let mut value = String::new();
         for index in 1..=count {
-            value.push_str(&Entry::new(service, &format!("{account}#{index}"))?.get_password()?);
+            value.push_str(&open_entry(service, &format!("{account}#{index}"))?.get_password()?);
         }
         Ok(value)
     }
@@ -390,7 +400,7 @@ impl KeychainStore {
         };
         for index in 1..=count {
             let part = format!("{account}#{index}");
-            match Entry::new(service, &part).and_then(|entry| entry.delete_credential()) {
+            match open_entry(service, &part).and_then(|entry| entry.delete_credential()) {
                 Ok(()) | Err(keyring::Error::NoEntry) => {}
                 Err(e) => log::warn!("Deleting {service}/{part} from the keychain failed: {e}"),
             }

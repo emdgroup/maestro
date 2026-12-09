@@ -4,7 +4,7 @@ import { useSettings } from "@/services/settings.service";
 import { ComposeBar } from "../activity/compose-bar/ComposeBar";
 import type { ComposeBarHandle } from "../activity/compose-bar/ComposeBar";
 import type { ConfigOption, UsageState, AvailableCommand } from "../activity/types";
-import type { JsonValue } from "@/types/bindings";
+import type { Value } from "@/types/bindings";
 import type { AcpPromptCapabilities } from "../activity/useAcpSessionLifecycle";
 
 interface AgentBottomBarProps {
@@ -21,7 +21,7 @@ interface AgentBottomBarProps {
   replacement?: React.ReactNode;
   composeBarWrapperRef: React.RefObject<HTMLDivElement | null>;
   composeBarRef: React.RefObject<ComposeBarHandle | null>;
-  onSend: (content: string, contentBlocks?: JsonValue) => void;
+  onSend: (content: string, contentBlocks?: Value) => void;
   onCancel: () => Promise<void>;
   isProcessing: boolean;
   /** Subagents still working after the turn ended: the session works on, the composer is free. */

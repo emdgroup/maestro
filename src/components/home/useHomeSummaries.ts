@@ -12,16 +12,16 @@ export interface ConnectionSummary {
 
 export function toCard(project: HomeProject): ProjectCard {
   return {
-    projectId: project.project_id,
+    projectId: project.project_id ?? null,
     path: project.path,
     name: project.name,
     working: project.working_agents,
     review: project.review,
     queued: project.queued,
     needsYou: project.needs_you > 0,
-    blockingPrompt: project.blocking_prompt,
+    blockingPrompt: project.blocking_prompt ?? null,
     runningAutomation: project.running_automations[0] ?? null,
-    holder: project.lock_yours ? null : project.lock_holder,
+    holder: project.lock_yours ? null : (project.lock_holder ?? null),
   };
 }
 
@@ -36,7 +36,7 @@ export function useHomeSummaries(connections: ConnectionKey[]): Map<string, Conn
       projects: data.projects.map(toCard),
       runningAutomations: data.running_runs,
       server: { version: data.version, startedAt: data.started_at },
-      hostname: data.hostname,
+      hostname: data.hostname ?? null,
     });
   });
   return summaries;

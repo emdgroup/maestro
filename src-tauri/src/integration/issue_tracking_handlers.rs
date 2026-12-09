@@ -15,7 +15,6 @@ use crate::project::settings::{mutate_project_config, SETTINGS_FILE};
 
 /// Read the ticketing field from .maestro/settings.json for the given project.
 #[tauri::command]
-#[specta::specta]
 pub async fn get_project_issue_tracking_config(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -27,7 +26,6 @@ pub async fn get_project_issue_tracking_config(
 
 /// Write the ticketing field into .maestro/settings.json for the given project.
 #[tauri::command]
-#[specta::specta]
 pub async fn save_project_issue_tracking_config(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -227,7 +225,6 @@ fn has_required_fields(provider: &str, config: &ProjectIssueTrackingConfig) -> b
 /// changes nothing. Returns `None` when the remote is missing or its host maps to no
 /// provider we can track issues with.
 #[tauri::command]
-#[specta::specta]
 pub async fn detect_project_issue_tracking(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -312,7 +309,6 @@ pub async fn detect_project_issue_tracking(
 /// Fetch remote issues using the global keychain for credentials and per-project
 /// ticketing config for provider-specific fields (repo, project_key, etc.).
 #[tauri::command]
-#[specta::specta]
 pub async fn list_remote_issues(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,

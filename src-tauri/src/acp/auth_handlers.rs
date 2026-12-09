@@ -12,7 +12,6 @@ use tauri::State;
 /// without sending a Cancel to maestro-server and without tearing down the connection server.
 /// This preserves the connection server so that Authenticate can be called afterward.
 #[tauri::command]
-#[specta::specta]
 pub async fn discard_failed_spawn(
     app_state: State<'_, Arc<AppState>>,
     session_id: &str,
@@ -22,7 +21,6 @@ pub async fn discard_failed_spawn(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn get_agent_auth_info(
     app_state: State<'_, Arc<AppState>>,
     agent_id: String,
@@ -56,7 +54,6 @@ pub async fn get_agent_auth_info(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn acp_authenticate(
     app_state: State<'_, Arc<AppState>>,
     agent_id: String,
@@ -88,7 +85,6 @@ pub async fn acp_authenticate(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn acp_logout(
     app_state: State<'_, Arc<AppState>>,
     agent_id: String,
@@ -112,7 +108,6 @@ pub async fn acp_logout(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn acp_start_auth_terminal(
     app_state: State<'_, Arc<AppState>>,
     agent_id: String,
@@ -141,7 +136,6 @@ pub async fn acp_start_auth_terminal(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn acp_send_auth_pty_input(
     app_state: State<'_, Arc<AppState>>,
     connection: crate::acp::ConnectionKey,
@@ -153,7 +147,6 @@ pub async fn acp_send_auth_pty_input(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn acp_abort_auth_terminal(
     app_state: State<'_, Arc<AppState>>,
     connection: crate::acp::ConnectionKey,

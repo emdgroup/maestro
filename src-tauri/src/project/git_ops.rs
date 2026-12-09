@@ -35,7 +35,6 @@ async fn git(conn: &GitConnection, args: &[&str], what: &str) -> Result<(), Stri
 
 /// Initialize git in an existing directory (no-op if already a git repo)
 #[tauri::command]
-#[specta::specta]
 pub async fn git_init_project(
     app_state: State<'_, Arc<AppState>>,
     path: String,
@@ -70,7 +69,6 @@ async fn inside_work_tree(conn: &GitConnection, path: &str) -> bool {
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn check_is_git_repo(
     app_state: State<'_, Arc<AppState>>,
     path: String,
@@ -160,7 +158,6 @@ async fn build_provider_auth_header(
 
 /// Clone a git repository and register it as a project
 #[tauri::command]
-#[specta::specta]
 pub async fn clone_project(
     app_state: State<'_, Arc<AppState>>,
     url: String,
@@ -209,7 +206,6 @@ pub async fn clone_project(
 
 /// Create a new project directory, git init it, and register as a project
 #[tauri::command]
-#[specta::specta]
 pub async fn create_new_project(
     app_state: State<'_, Arc<AppState>>,
     parent_dir: String,

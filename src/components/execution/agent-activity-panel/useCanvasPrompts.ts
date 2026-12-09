@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, type Dispatch, type RefObject } from "react";
 import { toast } from "sonner";
-import type { JsonValue } from "@/types/bindings";
+import type { Value } from "@/types/bindings";
 import { respondHostTool } from "@/services/execution.service";
 import { useSessionActivityActions } from "@/store/sessionActivityStore";
 import { useCanvasImport } from "@/components/execution/side-panel/useCanvasImport";
@@ -56,7 +56,7 @@ export function useCanvasPrompts({
   const handleCanvasEvent = useCallback(
     (requestId: string | null, event: unknown) => {
       if (requestId) {
-        void respondHostTool(sessionId, requestId, event as JsonValue).catch(() => {
+        void respondHostTool(sessionId, requestId, event as Value).catch(() => {
           toast.error("Could not send your answer to the agent");
         });
         setActivity(sessionId, "thinking");
@@ -86,7 +86,7 @@ export function useCanvasPrompts({
     const waiting = awaitForSurface(pendingCanvasAwaits, next.surfaceId);
     if (waiting) {
       queuedCanvasEventsRef.current = rest;
-      void respondHostTool(sessionId, waiting.requestId, next as unknown as JsonValue).catch(() =>
+      void respondHostTool(sessionId, waiting.requestId, next as unknown as Value).catch(() =>
         toast.error("Could not send your answer to the agent"),
       );
       setActivity(sessionId, "thinking");

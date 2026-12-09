@@ -9,7 +9,6 @@ use crate::project::models::ProjectConfig;
 const MAX_PROXY_IMAGE_SIZE: u64 = 10 * 1024 * 1024;
 
 #[tauri::command]
-#[specta::specta]
 pub async fn proxy_image(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,

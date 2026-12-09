@@ -37,7 +37,6 @@ pub struct AttachmentValidation {
 /// metadata. Lets the compose bar reject a file the moment it is picked instead of on send, without
 /// the limits having to be restated on the TypeScript side.
 #[tauri::command]
-#[specta::specta]
 pub async fn validate_attachment(
     path: String,
     is_image: bool,
@@ -148,7 +147,6 @@ async fn read_bytes(conn: &GitConnection, path: &str) -> Result<Vec<u8>, String>
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn prepare_external_attachments(
     app_state: State<'_, Arc<AppState>>,
     session_id: &str,
@@ -254,7 +252,6 @@ pub async fn prepare_external_attachments(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn save_clipboard_image(
     base64_data: String,
     mime_type: String,

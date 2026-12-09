@@ -214,7 +214,6 @@ async fn resolve_project_remote(app_state: &AppState, project_id: i32) -> String
 /// Returns a tuple of (branches, current_branch).
 /// Falls back to ([], "main") if the project is not a git repo or git is unavailable.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_project_branches(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -249,7 +248,6 @@ pub async fn list_project_branches(
 /// An empty list is the honest answer for a repository with no remote, and for one git could not
 /// be asked about — the picker offers only "Auto" in both cases.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_project_remotes(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,

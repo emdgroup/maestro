@@ -18,7 +18,6 @@ pub struct AcpSessionMeta {
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn get_acp_session_meta(
     app_state: State<'_, Arc<AppState>>,
     session_id: String,
@@ -78,7 +77,6 @@ fn branch_for_cwd(worktrees: &[crate::git::ParsedWorktree], cwd: &str) -> Option
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn get_active_sessions(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -176,7 +174,6 @@ pub async fn get_active_sessions(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn list_acp_sessions(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -248,7 +245,6 @@ pub async fn list_acp_sessions(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_acp_session(
     app_state: State<'_, Arc<AppState>>,
     agent_id: String,
@@ -271,7 +267,6 @@ pub async fn delete_acp_session(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn rename_acp_session(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -417,7 +412,6 @@ async fn emit_init_events_from_session(session_id: &str, app_state: &Arc<AppStat
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn drain_acp_replay(
     app_state: State<'_, Arc<AppState>>,
     session_id: &str,

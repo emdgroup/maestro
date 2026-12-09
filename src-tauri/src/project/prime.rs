@@ -9,7 +9,6 @@ use tauri::State;
 /// The frontend should call this fire-and-forget after a successful `open_project`.
 /// Failures are benign: a session spawn ensures the server itself.
 #[tauri::command]
-#[specta::specta]
 pub async fn prime_project_server(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,

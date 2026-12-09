@@ -70,7 +70,6 @@ fn connect_error(context: Option<&str>, error: SshError) -> String {
 
 /// Get all saved SSH connections
 #[tauri::command]
-#[specta::specta]
 pub fn list_ssh_connections(app_state: State<Arc<AppState>>) -> Result<Vec<SshConnection>, String> {
     let conn = app_state.db()?;
 
@@ -105,7 +104,6 @@ pub fn get_ssh_connection(
 
 /// Save a new SSH connection to the database
 #[tauri::command]
-#[specta::specta]
 pub fn create_ssh_connection(
     app_state: State<Arc<AppState>>,
     connection_string: String,
@@ -174,7 +172,6 @@ pub fn create_ssh_connection(
 
 /// Attempt to connect to SSH without requiring credentials (uses saved password, agent, or key file)
 #[tauri::command]
-#[specta::specta]
 pub async fn connect_ssh_without_credentials(
     app_state: State<'_, Arc<AppState>>,
     connection_id: i32,
@@ -226,7 +223,6 @@ pub async fn connect_ssh_without_credentials(
 
 /// Connect to SSH using a password (fallback when credential-less connection fails)
 #[tauri::command]
-#[specta::specta]
 pub async fn connect_ssh_with_password(
     app_state: State<'_, Arc<AppState>>,
     connection_id: i32,
@@ -280,7 +276,6 @@ pub async fn connect_ssh_with_password(
 
 /// Connect to SSH using the SSH agent
 #[tauri::command]
-#[specta::specta]
 pub async fn connect_ssh_with_agent(
     app_state: State<'_, Arc<AppState>>,
     connection_id: i32,
@@ -318,7 +313,6 @@ pub async fn connect_ssh_with_agent(
 
 /// Connect to SSH using a key file (with optional passphrase)
 #[tauri::command]
-#[specta::specta]
 pub async fn connect_ssh_with_key(
     app_state: State<'_, Arc<AppState>>,
     connection_id: i32,
@@ -379,7 +373,6 @@ pub async fn connect_ssh_with_key(
 
 /// Delete an SSH connection from the database
 #[tauri::command]
-#[specta::specta]
 pub fn delete_ssh_connection(
     app_state: State<Arc<AppState>>,
     connection_id: i32,
@@ -419,7 +412,6 @@ pub fn delete_ssh_connection(
 /// Forget the host key pinned for a connection's host, so the next connect pins whatever key the
 /// host presents. The pin belongs to the host and port, so it is gone for every connection to them.
 #[tauri::command]
-#[specta::specta]
 pub fn forget_ssh_host_key(
     app_state: State<Arc<AppState>>,
     connection_id: i32,
@@ -431,7 +423,6 @@ pub fn forget_ssh_host_key(
 
 /// Rename an SSH connection (set display name)
 #[tauri::command]
-#[specta::specta]
 pub fn rename_ssh_connection(
     app_state: State<Arc<AppState>>,
     connection_id: i32,
@@ -452,7 +443,6 @@ pub fn rename_ssh_connection(
 
 /// Get the current connection status for a connection
 #[tauri::command]
-#[specta::specta]
 pub async fn get_ssh_connection_status(
     connection_id: i32,
     state: State<'_, Arc<AppState>>,

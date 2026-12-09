@@ -50,7 +50,6 @@ async fn replace_review(
 ///
 /// Returns a typed ReviewResult with success flag and review_id.
 #[tauri::command]
-#[specta::specta]
 pub async fn save_task_review(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -83,7 +82,6 @@ pub async fn save_task_review(
 ///
 /// Returns a typed ReviewResult with success flag, review_id, and updated task_status.
 #[tauri::command]
-#[specta::specta]
 pub async fn request_changes(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -123,7 +121,6 @@ pub async fn request_changes(
 /// Clear the review and its comments for a task after feedback has been injected into the agent.
 /// Prevents stale comments from appearing in subsequent review cycles or being re-injected on cold starts.
 #[tauri::command]
-#[specta::specta]
 pub async fn clear_task_review(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -151,7 +148,6 @@ pub async fn clear_task_review(
 ///
 /// Returns the updated Task.
 #[tauri::command]
-#[specta::specta]
 pub async fn reject_review(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,

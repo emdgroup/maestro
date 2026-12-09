@@ -91,7 +91,7 @@ bun run format:rust          # rustfmt check; format:rust:fix to apply
 bun run tauri:gen            # Regenerate TypeScript bindings from Rust models
 bun run tauri build          # Production bundle
 
-cd src-tauri && cargo test   # Rust tests; on Windows: MAESTRO_TEST_MANIFEST=1 cargo test --lib
+cd src-tauri && cargo test   # Rust tests
 ```
 
 Use `bun run <script>`, not `bun <script>`: `bun test` and `bun build` are Bun's own commands, not this project's.

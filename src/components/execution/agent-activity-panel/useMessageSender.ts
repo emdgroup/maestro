@@ -9,7 +9,7 @@ import {
 } from "@/services/execution.service";
 import { isPlanPermission } from "../activity/PermissionPrompt";
 import type { ActivityAction } from "../activity/useAcpActivity";
-import type { JsonValue } from "@/types/bindings";
+import type { Value } from "@/types/bindings";
 import type { ComposeBarHandle } from "../activity/compose-bar/ComposeBar";
 import type { PendingCanvasAwait } from "../activity/canvas/await-matching";
 
@@ -74,9 +74,9 @@ export function useMessageSender({
   /** Open `canvas_await` calls, so a send can end them rather than be refused as "busy". */
   pendingCanvasAwaitsRef: React.RefObject<PendingCanvasAwait[]>;
 }): {
-  handleSend: (content: string, contentBlocks?: JsonValue) => Promise<void>;
+  handleSend: (content: string, contentBlocks?: Value) => Promise<void>;
   handleCancel: () => Promise<void>;
-  handleSendWithTransition: (content: string, contentBlocks?: JsonValue) => void;
+  handleSendWithTransition: (content: string, contentBlocks?: Value) => void;
 } {
   const { setActivity } = useSessionActivityActions();
   const cancelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -88,7 +88,7 @@ export function useMessageSender({
   }, []);
 
   const handleSend = useCallback(
-    async (content: string, contentBlocks?: JsonValue) => {
+    async (content: string, contentBlocks?: Value) => {
       if (isProcessing) {
         // An agent holding `canvas_await` open is "busy" for as long as the user leaves the
         // surface alone, which without this would mean never being able to type again. Ending
@@ -166,7 +166,7 @@ export function useMessageSender({
   }, [sessionId, setActivity, liveDispatch]);
 
   const handleSendWithTransition = useCallback(
-    (content: string, contentBlocks?: JsonValue) => {
+    (content: string, contentBlocks?: Value) => {
       if (isCenteredCompose) onCenteredTransition();
       void handleSend(content, contentBlocks);
     },
