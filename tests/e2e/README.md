@@ -61,18 +61,21 @@ Because the flag changes the binary, one left over from an ordinary build will n
 WebDriver connection. `test:e2e` rebuilds for that reason; `test:e2e:run` assumes you know the
 binary is current, and the version assertion in `smoke.spec.ts` is the backstop.
 
-## Your data is not touched — except on macOS
+## Your data is not touched
 
-The app opens whatever database lives in its app-data directory. Run naively, the suite would
+The app opens whatever database lives in its data directory. Run naively, the suite would
 migrate and write to your real Maestro install.
 
-`wdio.conf.ts` therefore points the OS data directory at a fresh temp directory per run and
-deletes it afterwards, so every run starts from an empty schema — which is also what makes the
-`get_projects` assertion meaningful.
+`wdio.conf.ts` therefore sets `MAESTRO_DATA_DIR` to a fresh temp directory per run and deletes it
+afterwards, so every run starts from an empty schema, which is also what makes the `get_projects`
+assertion meaningful, and gets its own daemon rather than attaching to the installed app's. It
+works on every platform. Overriding the OS variables alone does not: Windows ignores `APPDATA`
+and macOS derives the directory from `$HOME`.
 
-**On macOS this protection does not work.** Tauri derives the directory from `$HOME` there, and
-overriding `$HOME` breaks keychain access. Back up `~/Library/Application Support/com.maestro.app`
-before running the suite on a Mac, or accept that it runs against your real data.
+The downloaded `maestro-server` binary is still cached in the OS directory of
+`com.maestro.app`, shared with the installed app. A release build carries no server of its own, so
+while the source's protocol is ahead of the latest release, every run downloads that release again
+and swaps it into the cache. The bytes are the release's, so the installed app is unaffected.
 
 ## Scope
 
