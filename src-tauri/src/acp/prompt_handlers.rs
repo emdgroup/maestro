@@ -21,7 +21,6 @@ async fn send_prompt_impl(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn send_acp_prompt(
     app_state: State<'_, Arc<AppState>>,
     session_id: &str,
@@ -31,7 +30,6 @@ pub async fn send_acp_prompt(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn send_acp_prompt_structured(
     app_state: State<'_, Arc<AppState>>,
     session_id: &str,
@@ -41,7 +39,6 @@ pub async fn send_acp_prompt_structured(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn respond_acp_permission(
     app_state: State<'_, Arc<AppState>>,
     session_id: &str,
@@ -104,7 +101,6 @@ pub(crate) async fn clear_task_blocked(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn respond_acp_elicitation(
     app_state: State<'_, Arc<AppState>>,
     session_id: &str,
@@ -124,7 +120,6 @@ pub async fn respond_acp_elicitation(
 /// Silently does nothing when the request is no longer pending: the wait times out on its own
 /// schedule, and a click that lands as it expires is a race, not an error worth surfacing.
 #[tauri::command]
-#[specta::specta]
 pub async fn respond_host_tool(
     app_state: State<'_, Arc<AppState>>,
     session_id: &str,
@@ -144,7 +139,6 @@ pub async fn respond_host_tool(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn set_acp_config_option(
     app_state: State<'_, Arc<AppState>>,
     session_id: &str,

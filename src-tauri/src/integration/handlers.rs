@@ -62,7 +62,6 @@ fn migrate_legacy_integrations(app_data_dir: &std::path::Path) {
 /// For GitHub, also probes the gh CLI as a fallback credential source.
 /// Raw tokens are never returned — only IntegrationStatus (D-01 security constraint).
 #[tauri::command]
-#[specta::specta]
 pub async fn list_integrations(
     app_state: State<'_, Arc<AppState>>,
 ) -> Result<Vec<IntegrationStatus>, String> {
@@ -133,7 +132,6 @@ pub async fn list_integrations(
 /// Generates a new UUID for this account. Returns the display name from the provider.
 /// Raw tokens are never returned to the frontend (D-01).
 #[tauri::command]
-#[specta::specta]
 pub async fn save_integration(
     app_state: State<'_, Arc<AppState>>,
     provider: String,
@@ -175,7 +173,6 @@ pub async fn save_integration(
 
 /// Remove stored credentials for a specific account (provider + id).
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_integration(
     app_state: State<'_, Arc<AppState>>,
     provider: String,

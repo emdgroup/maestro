@@ -47,7 +47,6 @@ fn plain_file_name(name: &str) -> Result<&str, String> {
 /// `html` is the agent's own document plus the `<title>` and `<meta>` tags the frontend folds in;
 /// Maestro's injected head is deliberately absent, so the file opens in any browser.
 #[tauri::command]
-#[specta::specta]
 pub async fn save_canvas_surface(
     app_state: State<'_, Arc<AppState>>,
     session_id: &str,
@@ -61,7 +60,6 @@ pub async fn save_canvas_surface(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_canvas_surface(
     app_state: State<'_, Arc<AppState>>,
     session_id: &str,
@@ -77,7 +75,6 @@ pub async fn delete_canvas_surface(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn load_saved_canvases(
     app_state: State<'_, Arc<AppState>>,
     session_id: &str,
@@ -106,7 +103,6 @@ pub async fn load_saved_canvases(
 /// The path is built here rather than in the frontend for the same reason the canvas directory is:
 /// for a remote session it names a directory on the agent's machine, not on this one.
 #[tauri::command]
-#[specta::specta]
 pub async fn save_canvas_import(
     app_state: State<'_, Arc<AppState>>,
     session_id: &str,
@@ -127,7 +123,6 @@ pub async fn save_canvas_import(
 /// Capped per surface: a document whose script throws on every animation frame would otherwise
 /// grow this without bound, and the oldest few failures are the ones that explain the rest.
 #[tauri::command]
-#[specta::specta]
 pub async fn canvas_report_error(
     app_state: State<'_, Arc<AppState>>,
     session_id: &str,
@@ -165,7 +160,6 @@ const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
 const FETCH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
 #[tauri::command]
-#[specta::specta]
 pub async fn canvas_fetch(
     url: String,
     method: Option<String>,

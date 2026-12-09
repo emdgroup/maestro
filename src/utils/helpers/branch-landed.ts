@@ -16,7 +16,7 @@ import type { BranchPullRequestState, WorktreeWithStatus } from "@/types/binding
  * `SessionPullRequest`.
  */
 export function branchHasLanded(
-  pullRequest: { state: BranchPullRequestState; head_sha: string | null } | null | undefined,
+  pullRequest: { state: BranchPullRequestState; head_sha?: string | null } | null | undefined,
   worktree: Pick<WorktreeWithStatus, "head_sha" | "changed_files_count"> | null | undefined,
 ): boolean {
   if (!pullRequest || !worktree) return false;

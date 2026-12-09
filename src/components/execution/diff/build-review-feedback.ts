@@ -1,11 +1,11 @@
 import type { PendingComment } from "./DiffViewer";
 import { commentAnchor } from "./comment-anchor";
-import type { JsonValue } from "@/types/bindings";
+import type { Value } from "@/types/bindings";
 
 export function buildReviewFeedbackBlocks(data: {
   comments: PendingComment[];
   generalFeedback: string;
-}): JsonValue[] {
+}): Value[] {
   let feedbackText = "# Review Feedback: Changes Requested\n\n";
 
   if (data.comments.length > 0) {

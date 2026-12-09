@@ -164,7 +164,7 @@ function CatalogCard({ entry, onInstall }: { entry: McpCatalogEntry; onInstall: 
       <div className="flex items-center gap-2">
         <ServerIcon url={entry.icon_url} />
         <CardTitle title={entry.name} href={entry.repo_url} />
-        {entry.stars !== null && (
+        {entry.stars != null && (
           <span className="flex items-center gap-0.5 text-[10px] text-muted-foreground">
             <Star className="size-3" />
             {entry.stars.toLocaleString()}

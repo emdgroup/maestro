@@ -119,7 +119,7 @@ export function useExecuteTask(
         const entry = prepared[i];
         if (!entry || entry.content_block !== null) return [];
         return [
-          entry.rejection === null
+          entry.rejection == null
             ? { ...attachment, problem: "Not found in the project", missing: true }
             : { ...attachment, problem: entry.rejection, missing: false },
         ];

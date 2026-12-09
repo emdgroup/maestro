@@ -20,7 +20,6 @@ pub use maestro_protocol::{
 
 /// A loop's checks in list order, proposals included.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_loop_checks(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -44,7 +43,6 @@ pub async fn list_loop_checks(
 /// The user's whole list. A kept check whose spec changed is pending again; proposals waiting
 /// for an answer are left alone.
 #[tauri::command]
-#[specta::specta]
 pub async fn set_loop_checks(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -69,7 +67,6 @@ pub async fn set_loop_checks(
 
 /// Accept a proposed check as `accept`, sealing `seal`, or reject it with `None`.
 #[tauri::command]
-#[specta::specta]
 pub async fn answer_loop_proposal(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -98,7 +95,6 @@ pub async fn answer_loop_proposal(
 
 /// Tick or untick a manual check.
 #[tauri::command]
-#[specta::specta]
 pub async fn tick_loop_check(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -125,7 +121,6 @@ pub async fn tick_loop_check(
 
 /// Oldest first.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_loop_iterations(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -148,7 +143,6 @@ pub async fn list_loop_iterations(
 
 /// Take the sealed snapshot again and run the checks on the loop's commit. Not an iteration.
 #[tauri::command]
-#[specta::specta]
 pub async fn rerun_loop_checks(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -170,7 +164,6 @@ pub async fn rerun_loop_checks(
 
 /// The worker's `.maestro/loop/PROGRESS.md`, as it stands in the loop's worktree.
 #[tauri::command]
-#[specta::specta]
 pub async fn read_loop_notes(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -192,7 +185,6 @@ pub async fn read_loop_notes(
 
 /// Hold the loop for the user once the running iteration and its checks end.
 #[tauri::command]
-#[specta::specta]
 pub async fn pause_loop(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -214,7 +206,6 @@ pub async fn pause_loop(
 
 /// Halt the loop where it is. A running iteration is cut and its work kept, uncounted.
 #[tauri::command]
-#[specta::specta]
 pub async fn stop_loop(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -244,7 +235,6 @@ pub(crate) async fn stop_loop_on_server(
 
 /// A note for the next iteration. The one running is not interrupted.
 #[tauri::command]
-#[specta::specta]
 pub async fn add_loop_note(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -270,7 +260,6 @@ pub async fn add_loop_note(
 /// Let a stopped loop, or one at sign-off, go on, with an optional note for its next iteration.
 /// Its stall streak counts from here.
 #[tauri::command]
-#[specta::specta]
 pub async fn resume_loop(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -299,7 +288,6 @@ pub async fn resume_loop(
 
 /// Open an agent's usage-limit gate now, so its waiting tasks start ("Try now").
 #[tauri::command]
-#[specta::specta]
 pub async fn open_agent_gate(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -321,7 +309,6 @@ const MAX_BRANCH_FILES: usize = 20_000;
 /// Every file committed on `branch`, or the project's HEAD with none: what a loop's hidden-file
 /// tree shows, since the worker's sandbox is that branch less what the loop seals.
 #[tauri::command]
-#[specta::specta]
 pub async fn loop_branch_files(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,

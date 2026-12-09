@@ -21,7 +21,6 @@ pub(crate) async fn run_blocking<T: Send + 'static>(
 
 /// List running and stopped containers using the detected container CLI.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_docker_containers() -> Result<Vec<DockerContainer>, String> {
     run_blocking(|| {
         let cli = detect_cli()?;
@@ -32,7 +31,6 @@ pub async fn list_docker_containers() -> Result<Vec<DockerContainer>, String> {
 
 /// Get the home directory for the default user in a container.
 #[tauri::command]
-#[specta::specta]
 pub async fn get_docker_home(container_name: String) -> Result<String, String> {
     let cli = detect_cli()?;
     crate::connectivity::docker::get_home_dir(&cli, &container_name).await
@@ -40,7 +38,6 @@ pub async fn get_docker_home(container_name: String) -> Result<String, String> {
 
 /// List entries in a container directory.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_docker_directories(
     container_name: String,
     path: String,
@@ -54,7 +51,6 @@ pub async fn list_docker_directories(
 /// The container counterpart to [`crate::connectivity::sftp_handlers::sftp_download`], without the
 /// progress plumbing: `cp` is one opaque call with no byte-level reporting to forward.
 #[tauri::command]
-#[specta::specta]
 pub async fn docker_download_file(
     app_state: State<'_, Arc<AppState>>,
     connection_id: i32,
@@ -83,7 +79,6 @@ pub async fn docker_download_file(
 
 /// Upsert a container connection record and return the saved row.
 #[tauri::command]
-#[specta::specta]
 pub async fn save_docker_connection(
     app_state: State<'_, Arc<AppState>>,
     container_name: String,
@@ -109,7 +104,6 @@ pub async fn save_docker_connection(
 
 /// List all saved container connections from the database.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_docker_connections(
     app_state: State<'_, Arc<AppState>>,
 ) -> Result<Vec<DockerConnection>, String> {
@@ -127,7 +121,6 @@ pub async fn list_docker_connections(
 
 /// Delete a container connection and its associated project history.
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_docker_connection(
     app_state: State<'_, Arc<AppState>>,
     connection_id: i32,

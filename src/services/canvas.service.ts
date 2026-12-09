@@ -65,7 +65,7 @@ export function reportCanvasError(sessionId: string, surfaceId: string, message:
 export const canvasFetch = (
   url: string,
   method: string | null,
-  headers: Partial<Record<string, string>> | null,
+  headers: Record<string, string> | null,
   body: string | null,
 ) => api.canvasFetch(url, method, headers, body);
 

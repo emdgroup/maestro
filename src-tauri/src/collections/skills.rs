@@ -88,7 +88,6 @@ pub struct SkillCatalogPage {
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn list_skills(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -151,7 +150,6 @@ pub async fn list_skills(
 /// Create or rewrite a skill written in Maestro, and install it for the agents switched on.
 /// `skill_md` is stored as written, so frontmatter the editor does not know survives.
 #[tauri::command]
-#[specta::specta]
 pub async fn save_skill(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -191,7 +189,6 @@ pub async fn save_skill(
 
 /// Install or remove a skill per agent, leaving its files alone.
 #[tauri::command]
-#[specta::specta]
 pub async fn set_skill_agents(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -212,7 +209,6 @@ pub async fn set_skill_agents(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_skill(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -231,7 +227,6 @@ pub async fn delete_skill(
 /// Install a catalog skill into the connection's library and for `agents`. The daemon fetches it
 /// with the skills CLI, so the skill arrives whole, binary assets included.
 #[tauri::command]
-#[specta::specta]
 pub async fn install_catalog_skill(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -256,7 +251,6 @@ pub async fn install_catalog_skill(
 /// The most installed skills with no query, a page of 200 at a time; a skills.sh search with one
 /// of two characters or more. Both most installed first.
 #[tauri::command]
-#[specta::specta]
 pub async fn skills_catalog(
     query: Option<String>,
     page: Option<u32>,
@@ -355,7 +349,6 @@ fn catalog_entry(skill: &Value) -> Option<SkillCatalogEntry> {
 /// scrolls into view, since the listings carry none: the pages are served from a cache and are
 /// not held to the download endpoint's 60 requests an hour.
 #[tauri::command]
-#[specta::specta]
 pub async fn skill_summary(source: String, skill_id: String) -> Result<Option<String>, String> {
     let url = format!(
         "https://www.skills.sh/{source}/{}",
@@ -389,7 +382,6 @@ fn meta_description(html: &str) -> Option<String> {
 /// A catalog skill's whole description, read from its `SKILL.md`. Asked only when the pointer
 /// rests on a card, since it costs one of the download endpoint's 60 requests an hour.
 #[tauri::command]
-#[specta::specta]
 pub async fn skill_description(source: String, skill_id: String) -> Result<Option<String>, String> {
     let files = skills_sh_files(&source, &skill_id).await?;
     Ok(files

@@ -96,10 +96,9 @@ fn client_assertion(grant: &Grant) -> Result<String, String> {
             .client_secret
             .as_deref()
             .ok_or("client_secret_jwt needs a client secret")?;
-        (
-            Algorithm::HS256,
-            EncodingKey::from_secret(secret.as_bytes()),
-        )
+        let key = EncodingKey::from_secret(secret.as_bytes())
+            .map_err(|e| format!("The client secret could not be used: {e}"))?;
+        (Algorithm::HS256, key)
     };
     let mut header = Header::new(algorithm);
     header.kid = grant.key_id.clone();
@@ -409,7 +408,6 @@ async fn challenge(
 /// and publishes protected resource metadata, which the MCP spec requires of an OAuth server and a
 /// plain API key server has no reason to. Asked from this machine, not the connection's.
 #[tauri::command]
-#[specta::specta]
 pub async fn mcp_requires_oauth(url: String) -> Result<bool, String> {
     let server_url = Url::parse(url.trim()).map_err(|e| format!("Invalid URL: {e}"))?;
     let client = reqwest::Client::builder()
@@ -460,7 +458,6 @@ pub(crate) fn commit(
 
 /// Forget a sign-in the user did not save.
 #[tauri::command]
-#[specta::specta]
 pub fn discard_mcp_authorization(id: String) {
     if let Ok(mut pending) = PENDING.lock() {
         pending.remove(&id);
@@ -521,7 +518,6 @@ fn filled(value: &Option<String>) -> Option<String> {
 /// until `save_mcp_server` stores it or `discard_mcp_authorization` drops it. `stored_as` names
 /// the saved server being edited, whose client secret or key fills one left blank.
 #[tauri::command]
-#[specta::specta]
 pub async fn authorize_mcp_server(
     app: AppHandle,
     app_state: tauri::State<'_, Arc<AppState>>,
@@ -861,7 +857,7 @@ mod tests {
         validation.set_audience(&["https://auth.example.com/token"]);
         let decoded = jsonwebtoken::decode::<Value>(
             &token,
-            &jsonwebtoken::DecodingKey::from_secret(b"s3cret"),
+            &jsonwebtoken::DecodingKey::from_secret(b"s3cret").expect("non-empty secret"),
             &validation,
         )
         .expect("valid");

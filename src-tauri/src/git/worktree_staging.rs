@@ -8,7 +8,6 @@ use crate::core::AppState;
 // ============================================================================
 
 #[tauri::command]
-#[specta::specta]
 pub async fn stash_worktree(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -32,7 +31,6 @@ pub async fn stash_worktree(
 // ============================================================================
 
 #[tauri::command]
-#[specta::specta]
 pub async fn discard_all_worktree_changes(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,

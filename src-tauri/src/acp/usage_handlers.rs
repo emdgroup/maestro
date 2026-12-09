@@ -44,7 +44,6 @@ impl From<maestro_protocol::UsageTurn> for UsageTurn {
 
 /// A conversation's recorded turns, oldest first, across every load of it.
 #[tauri::command]
-#[specta::specta]
 pub async fn get_session_usage(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,

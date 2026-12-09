@@ -456,9 +456,9 @@ export async function addSshConnection(
   const id = await api.createSshConnection(address, authMethod);
   try {
     if (authMethod === "Agent") await api.connectSshWithAgent(id);
-    else if ("KeyFile" in authMethod)
+    else if (authMethod.KeyFile)
       await api.connectSshWithKey(id, authMethod.KeyFile.path, null, false);
-    else if ("Password" in authMethod)
+    else if (authMethod.Password)
       await api.connectSshWithPassword(id, password, authMethod.Password.save_password);
   } catch (error) {
     await api.deleteSshConnection(id).catch(console.error);

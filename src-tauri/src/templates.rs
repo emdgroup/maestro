@@ -190,14 +190,12 @@ pub fn builtins() -> &'static [BuiltinTemplate] {
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn list_templates(app_state: State<Arc<AppState>>) -> Result<Vec<Template>, String> {
     list(&*app_state.db()?)
 }
 
 /// Create a template, or replace the one `id` names.
 #[tauri::command]
-#[specta::specta]
 pub fn save_template(
     app_state: State<Arc<AppState>>,
     id: Option<i32>,
@@ -209,7 +207,6 @@ pub fn save_template(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn delete_template(app_state: State<Arc<AppState>>, id: i32) -> Result<(), String> {
     delete(&*app_state.db()?, id).map(|_| ())
 }

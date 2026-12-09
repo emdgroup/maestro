@@ -8,7 +8,6 @@ use crate::settings::models::{AppSettings, ConnectionCapacitySettings};
 use maestro_protocol::{ServerRequest, ServerResponse};
 
 #[tauri::command]
-#[specta::specta]
 pub fn get_linux_install_type() -> &'static str {
     #[cfg(target_os = "linux")]
     {
@@ -59,7 +58,6 @@ pub fn apply_window_frame(_app: &AppHandle, _native_frame: bool) {}
 
 /// Get current application settings from the database
 #[tauri::command]
-#[specta::specta]
 pub fn get_settings(app_state: State<Arc<AppState>>) -> Result<AppSettings, String> {
     let conn = app_state.db()?;
     crate::settings::store::load_settings(&conn).map_err(|e| e.to_string())
@@ -67,7 +65,6 @@ pub fn get_settings(app_state: State<Arc<AppState>>) -> Result<AppSettings, Stri
 
 /// Save application settings to the database
 #[tauri::command]
-#[specta::specta]
 pub fn save_settings(app_state: State<Arc<AppState>>, settings: AppSettings) -> Result<(), String> {
     {
         let mut conn = app_state.db()?;
@@ -89,7 +86,6 @@ pub fn save_settings(app_state: State<Arc<AppState>>, settings: AppSettings) -> 
 
 /// How many agents may run at once on one connection, as its daemon stores it.
 #[tauri::command]
-#[specta::specta]
 pub async fn get_connection_capacity(
     app_state: State<'_, Arc<AppState>>,
     connection: crate::acp::ConnectionKey,
@@ -110,7 +106,6 @@ pub async fn get_connection_capacity(
 /// The daemon answers with `PipelineSettingsChanged`, which every window turns into
 /// `settings-changed`, so raising a limit can start work at once.
 #[tauri::command]
-#[specta::specta]
 pub async fn save_connection_capacity(
     app_state: State<'_, Arc<AppState>>,
     connection: crate::acp::ConnectionKey,
@@ -176,7 +171,6 @@ pub(crate) async fn seed_connection_capacity(
 
 /// Whether the project's queued tasks start on their own. The project's, kept by its daemon.
 #[tauri::command]
-#[specta::specta]
 pub async fn get_auto_mode(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -192,7 +186,6 @@ pub async fn get_auto_mode(
 
 /// Answered by `PipelineSettingsChanged` like the capacity, so the queue drains at once.
 #[tauri::command]
-#[specta::specta]
 pub async fn set_auto_mode(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -215,7 +208,6 @@ pub async fn set_auto_mode(
 /// How many of the project's loops may wait on the user before the drain starts no more of its
 /// queued ones; 0 is no cap. The project's, kept by its daemon.
 #[tauri::command]
-#[specta::specta]
 pub async fn get_loop_wait_cap(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -230,7 +222,6 @@ pub async fn get_loop_wait_cap(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn set_loop_wait_cap(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -249,7 +240,6 @@ pub async fn set_loop_wait_cap(
 
 /// The levels the UI offers, quietest first.
 #[tauri::command]
-#[specta::specta]
 pub fn get_log_levels() -> Vec<String> {
     logging::LOG_LEVELS
         .iter()
@@ -262,7 +252,6 @@ pub fn get_log_levels() -> Vec<String> {
 /// This doubles as the answer to "where are my logs" — a user cannot attach a file they cannot
 /// find, and the path differs on every platform.
 #[tauri::command]
-#[specta::specta]
 pub fn get_log_directory(
     app: AppHandle,
     app_state: State<Arc<AppState>>,
@@ -284,7 +273,6 @@ pub fn get_log_directory(
 /// Get system accent color as RGB values
 /// Returns [r, g, b] where each value is 0-255
 #[tauri::command]
-#[specta::specta]
 pub fn get_system_accent_color() -> Result<Vec<u8>, String> {
     #[cfg(target_os = "linux")]
     {

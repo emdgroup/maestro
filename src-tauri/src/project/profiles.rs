@@ -50,7 +50,6 @@ pub(crate) async fn read_profiles(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn list_agent_profiles(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -64,7 +63,6 @@ pub async fn list_agent_profiles(
 /// partial update would have to reconcile with whatever a teammate's commit did to the rest of it,
 /// and the UI already holds the full list.
 #[tauri::command]
-#[specta::specta]
 pub async fn save_agent_profiles(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -91,7 +89,6 @@ pub async fn save_agent_profiles(
 /// that is a user who removed them, and a host that cannot say whether the file exists is an
 /// error rather than a "no", so a flaky connection never writes over the user's profiles.
 #[tauri::command]
-#[specta::specta]
 pub async fn seed_agent_profiles(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -114,7 +111,6 @@ async fn seed_profiles(conn: &GitConnection, document: &ProfilesDocument) -> Res
 /// Whether `role` resolves to a profile on this project, `profile_id` being the task's override
 /// for it. The test the daemon makes before it runs the planner ahead of the coder.
 #[tauri::command]
-#[specta::specta]
 pub async fn has_profile_for_role(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,

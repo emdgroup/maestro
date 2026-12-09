@@ -1,7 +1,7 @@
 import { prepareExternalAttachments } from "@/services/execution.service";
 import { commentAnchor } from "@/components/execution/diff/comment-anchor";
 import type { Annotation } from "@/store/annotationStore";
-import type { JsonValue } from "@/types/bindings";
+import type { Value } from "@/types/bindings";
 
 /** Past this the subtree stops being context and starts being the whole prompt. */
 export const MAX_SUBTREE_CHARS = 2000;
@@ -25,7 +25,7 @@ interface BuildOptions {
 export async function buildAnnotationBlocks(
   annotations: Annotation[],
   options: BuildOptions = { sessionId: null },
-): Promise<JsonValue[]> {
+): Promise<Value[]> {
   if (annotations.length === 0) return [];
 
   let text = "# Annotations: please answer\n\n";
@@ -57,7 +57,7 @@ export async function buildAnnotationBlocks(
     }
   }
 
-  const blocks: JsonValue[] = [{ type: "text", text }];
+  const blocks: Value[] = [{ type: "text", text }];
 
   // Canvas notes cannot be folded into the block above: each one may be followed by its capture,
   // and content blocks are a flat ordered list, so an image only reads as belonging to a note if
@@ -92,7 +92,7 @@ export async function buildAnnotationBlocks(
 async function imageBlock(
   shotPath: string | undefined,
   { sessionId, canSendImages }: BuildOptions,
-): Promise<JsonValue | null> {
+): Promise<Value | null> {
   if (!shotPath || !canSendImages || sessionId == null) return null;
   try {
     const prepared = await prepareExternalAttachments(
@@ -100,7 +100,7 @@ async function imageBlock(
       [{ path: shotPath, is_image: true }],
       false,
     );
-    return (prepared[0]?.content_block as JsonValue) ?? null;
+    return (prepared[0]?.content_block as Value) ?? null;
   } catch {
     return null;
   }

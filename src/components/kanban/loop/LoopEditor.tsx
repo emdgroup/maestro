@@ -18,7 +18,7 @@ import { Button } from "@/ui/button";
 import { Input } from "@/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { blankCheck, type CheckDraft, type LoopDraft } from "./loop-draft";
+import { blankCheck, LOOP_DEFAULTS, type CheckDraft, type LoopDraft } from "./loop-draft";
 import { orderPatterns, pathsInCommand, type CheckOutcome } from "./loop-state";
 import { plural } from "@/lib/format-utils";
 
@@ -132,13 +132,14 @@ export function LimitCards({
   summary: LoopSummary | null;
   readOnly: boolean;
 }) {
-  const started = summary !== null && config !== null;
+  const limits = config && { ...LOOP_DEFAULTS, ...config };
+  const started = summary !== null && limits !== null;
   return (
     <div className="flex gap-2">
       <LimitCard
         label="Iterations"
         used={started ? String(summary.counted) : null}
-        share={started ? summary.counted / config.max_iterations : 0}
+        share={started ? summary.counted / limits.max_iterations : 0}
         help="The loop stops when it has used them all."
       >
         <LimitInput
@@ -167,8 +168,8 @@ export function LimitCards({
         label="Iterations that change nothing"
         unit="in a row"
         used={started ? String(summary.no_change) : null}
-        share={started ? summary.no_change / config.stall_limit : 0}
-        warn={started && summary.no_change >= config.stall_limit}
+        share={started ? summary.no_change / limits.stall_limit : 0}
+        warn={started && summary.no_change >= limits.stall_limit}
         help="The loop stops when this many in a row leave the code as it was."
       >
         <LimitInput

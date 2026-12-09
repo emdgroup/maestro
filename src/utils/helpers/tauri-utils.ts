@@ -1,4 +1,7 @@
-import { commands, type Result } from "@/types/bindings";
+import { commands } from "@/types/bindings";
+
+/** What every generated command resolves to; the bindings no longer export it by name. */
+type Result<T, E> = { status: "ok"; data: T } | { status: "error"; error: E };
 
 /**
  * Type transformation: Convert commands returning Promise<Result<T, E>>

@@ -47,7 +47,6 @@ pub struct HomeProject {
 /// The connection's server status and every project it or this app knows of. Never starts a
 /// relay: a connection Home has not attached to answers "No connection server".
 #[tauri::command]
-#[specta::specta]
 pub async fn get_home_summary(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,

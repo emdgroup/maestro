@@ -29,7 +29,7 @@ import type {
   AvailableCommand,
   UserMessageItem,
 } from "../activity/types";
-import type { JsonValue } from "@/types/bindings";
+import type { Value } from "@/types/bindings";
 import { useSettings } from "@/services/settings.service";
 import type { AcpPromptCapabilities } from "../activity/useAcpSessionLifecycle";
 import {
@@ -130,7 +130,7 @@ interface AgentScrollOverlaysProps {
    */
   fabLift: number;
   composeBarRef: React.RefObject<ComposeBarHandle | null>;
-  onSend: (content: string, contentBlocks?: JsonValue) => void;
+  onSend: (content: string, contentBlocks?: Value) => void;
   onCancel: () => Promise<void>;
   isProcessing: boolean;
   /** Subagents still working after the turn ended; only the docked composer says so. */

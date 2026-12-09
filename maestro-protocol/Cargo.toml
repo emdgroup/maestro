@@ -13,7 +13,7 @@ image = { version = "0.25", default-features = false, features = [
   "jpeg",
   "webp",
 ], optional = true }
-specta = { version = "2.0.0-rc.20", features = ["serde_json"], optional = true }
+specta = { version = "=2.0.0-rc.29", features = ["derive", "serde_json1"], optional = true }
 
 [features]
 # Scaling an image attachment down before it is sent. Off by default, so the crate stays light for

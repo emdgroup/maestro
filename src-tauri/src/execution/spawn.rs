@@ -84,7 +84,6 @@ fn remote_shell_init(path: &str) -> String {
 /// # Returns
 /// The new session's id, which `attach_terminal` takes.
 #[tauri::command]
-#[specta::specta]
 #[allow(clippy::too_many_arguments)]
 pub async fn spawn_interactive_execution(
     app_state: State<'_, Arc<AppState>>,

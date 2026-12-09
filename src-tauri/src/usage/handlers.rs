@@ -50,7 +50,6 @@ fn with_db<T>(
 /// Bring the app's copy of a connection's usage up to date. Like Home's summary, this never starts
 /// a relay: a connection Home has not attached to answers "No connection server".
 #[tauri::command]
-#[specta::specta]
 pub async fn sync_usage(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -122,7 +121,6 @@ pub async fn sync_usage(
 /// What the Usage view shows for a range and its filters, from the mirror alone: connections
 /// that are not attached show what they last synced.
 #[tauri::command]
-#[specta::specta]
 pub fn get_usage_report(
     app_state: State<'_, Arc<AppState>>,
     query: crate::usage::report::UsageQuery,

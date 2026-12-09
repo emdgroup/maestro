@@ -7,8 +7,8 @@ import type { ConnectionKey } from "@/types/bindings";
 export interface AuthRequiredEntry {
   agentId: string;
   connection: ConnectionKey;
-  // Runtime value may be a string or a JsonValue array (structured content blocks).
-  // Typed as unknown to avoid Immer's Immutable<> hitting TS2589 on recursive JsonValue.
+  // Runtime value may be a string or a Value array (structured content blocks).
+  // Typed as unknown to avoid Immer's Immutable<> hitting TS2589 on recursive Value.
   lastPrompt: unknown;
   terminalState: "idle" | "running" | "interrupted";
   terminalId: string | null;

@@ -125,7 +125,7 @@ export function UsageView({ attached, onBack, onConnect }: UsageViewProps) {
       const index = buckets.indexOf(point.bucket);
       if (index < 0) continue;
       const values = byKey.get(point.key) ?? buckets.map(() => 0);
-      values[index] += valueOf(point.cost, point.tokens);
+      values[index] += valueOf(point.cost ?? null, point.tokens);
       byKey.set(point.key, values);
     }
     const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);

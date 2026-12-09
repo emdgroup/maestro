@@ -7,7 +7,6 @@ use crate::integration::issue_tracking_models::RepoOption;
 
 /// List Forgejo repositories for the authenticated user or a given owner.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_forgejo_repos(
     app_state: State<'_, Arc<AppState>>,
     owner: String,
@@ -58,7 +57,6 @@ pub async fn list_forgejo_repos(
 
 /// List Gitea repositories for the given owner.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_gitea_repos(
     app_state: State<'_, Arc<AppState>>,
     owner: String,

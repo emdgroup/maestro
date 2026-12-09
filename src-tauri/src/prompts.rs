@@ -343,7 +343,6 @@ async fn set_project_favorite(
 /// One collection: the app's shared one, or the project's from its daemon. Favorites first, then
 /// most recently edited.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_prompts(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -365,7 +364,6 @@ pub async fn list_prompts(
 /// Create a prompt in the collection `prompt.shared` names, or replace the one `prompt.id` names
 /// there.
 #[tauri::command]
-#[specta::specta]
 pub async fn save_prompt(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -401,7 +399,6 @@ pub async fn save_prompt(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn set_prompt_favorite(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -416,7 +413,6 @@ pub async fn set_prompt_favorite(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_prompt(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -443,7 +439,6 @@ pub async fn delete_prompt(
 /// Copy a prompt into the other collection: from the shared one (`shared`) into the project's, or
 /// back. The copy is a new, unstarred row; the original stays, and nothing links the two.
 #[tauri::command]
-#[specta::specta]
 pub async fn copy_prompt(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,

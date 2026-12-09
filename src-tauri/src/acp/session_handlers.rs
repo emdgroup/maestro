@@ -12,7 +12,6 @@ pub struct SpawnSessionResult {
 }
 
 #[tauri::command]
-#[specta::specta]
 // Argument list is the IPC contract: collapsing it into a struct would change the
 // generated bindings and every frontend call site.
 #[allow(clippy::too_many_arguments)]
@@ -173,7 +172,6 @@ async fn finish_spawn(
 
 /// Cancel a running ACP session — kills the maestro-server subprocess and cleans up.
 #[tauri::command]
-#[specta::specta]
 pub async fn cancel_acp_session(
     app_state: State<'_, Arc<AppState>>,
     session_id: &str,
@@ -314,7 +312,6 @@ pub(crate) async fn end_acp_session(app_state: &Arc<AppState>, session_id: &str)
 
 /// Interrupt the current ACP turn without killing the session.
 #[tauri::command]
-#[specta::specta]
 pub async fn interrupt_acp_turn(
     app_state: State<'_, Arc<AppState>>,
     session_id: &str,
@@ -330,7 +327,6 @@ pub async fn interrupt_acp_turn(
 
 /// Stop one subagent of a session (its ACP child session), leaving the turn running.
 #[tauri::command]
-#[specta::specta]
 pub async fn stop_acp_subagent(
     app_state: State<'_, Arc<AppState>>,
     session_id: &str,
@@ -399,7 +395,6 @@ pub async fn restore_acp_session(
 
 /// Load an existing ACP session — spawns a full session that resumes from a stored agent session.
 #[tauri::command]
-#[specta::specta]
 // Argument list is the IPC contract: collapsing it into a struct would change the
 // generated bindings and every frontend call site.
 #[allow(clippy::too_many_arguments)]
@@ -435,7 +430,6 @@ pub async fn load_acp_session(
 /// Goes through the same attach a project open does, because the daemon may still be running the
 /// session: loading it a second time would leave an agent nothing routes to.
 #[tauri::command]
-#[specta::specta]
 pub async fn recover_task_session(
     app_state: State<'_, Arc<AppState>>,
     task_id: i32,
@@ -464,7 +458,6 @@ pub async fn recover_task_session(
 /// session is closed on the agent and loaded back under a new id, with its whole transcript; one
 /// mid-turn is adopted as it stands, under the same id. Returns the id it ends up under.
 #[tauri::command]
-#[specta::specta]
 pub async fn reload_acp_session(
     app_state: State<'_, Arc<AppState>>,
     session_id: String,

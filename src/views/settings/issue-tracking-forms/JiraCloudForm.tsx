@@ -63,7 +63,7 @@ export function JiraCloudForm({ fields, onFieldsChange, showValidation }: Props)
                     key={p.key}
                     projectKey={p.key}
                     name={p.name}
-                    avatarUrl={p.avatar_url}
+                    avatarUrl={p.avatar_url ?? null}
                   />
                 ))}
               </ComboboxGroup>
@@ -77,7 +77,7 @@ export function JiraCloudForm({ fields, onFieldsChange, showValidation }: Props)
                     key={p.key}
                     projectKey={p.key}
                     name={p.name}
-                    avatarUrl={p.avatar_url}
+                    avatarUrl={p.avatar_url ?? null}
                   />
                 ))}
               </ComboboxGroup>

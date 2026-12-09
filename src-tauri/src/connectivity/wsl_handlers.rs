@@ -5,21 +5,18 @@ use tauri::State;
 
 /// List installed WSL distros. Returns empty vec on non-Windows.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_wsl_distros() -> Result<Vec<WslDistro>, String> {
     crate::connectivity::wsl::list_distros().await
 }
 
 /// List entries in a WSL distro directory.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_wsl_directories(distro: String, path: String) -> Result<Vec<String>, String> {
     crate::connectivity::wsl::list_directories(&distro, &path).await
 }
 
 /// Get the home directory for the default user in a WSL distro.
 #[tauri::command]
-#[specta::specta]
 pub async fn get_wsl_home(distro: String) -> Result<String, String> {
     crate::connectivity::wsl::get_home_dir(&distro).await
 }
@@ -27,7 +24,6 @@ pub async fn get_wsl_home(distro: String) -> Result<String, String> {
 /// Translate a path inside a WSL distro to the Windows path naming the same file, for handing to
 /// a Windows application.
 #[tauri::command]
-#[specta::specta]
 pub async fn wsl_to_windows_path(distro: String, path: String) -> Result<String, String> {
     crate::connectivity::wsl::to_windows_path(&distro, &path).await
 }
@@ -39,7 +35,6 @@ pub async fn wsl_to_windows_path(distro: String, path: String) -> Result<String,
 /// Unlike either of those nothing streams through a shell: the distro's files are already
 /// reachable under a Windows path, so this is an ordinary host-side copy.
 #[tauri::command]
-#[specta::specta]
 pub async fn wsl_download_file(
     app_state: State<'_, Arc<AppState>>,
     connection_id: i32,
@@ -73,7 +68,6 @@ pub async fn wsl_download_file(
 
 /// Upsert a WSL connection record and return the saved row.
 #[tauri::command]
-#[specta::specta]
 pub async fn save_wsl_connection(
     app_state: State<'_, Arc<AppState>>,
     distro_name: String,
@@ -104,7 +98,6 @@ pub async fn save_wsl_connection(
 
 /// Delete a WSL connection and its associated project history.
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_wsl_connection(
     app_state: State<'_, Arc<AppState>>,
     connection_id: i32,
@@ -125,7 +118,6 @@ pub async fn delete_wsl_connection(
 
 /// List all saved WSL connections from the database.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_wsl_connections(
     app_state: State<'_, Arc<AppState>>,
 ) -> Result<Vec<WslConnection>, String> {

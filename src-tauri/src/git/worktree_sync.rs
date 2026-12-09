@@ -62,7 +62,6 @@ async fn resolve_existing_remote(
 /// push therefore runs on the machine that owns the repository and with that machine's credentials,
 /// and cannot hang waiting for one.
 #[tauri::command]
-#[specta::specta]
 pub async fn push_worktree_branch(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -121,7 +120,6 @@ fn should_fetch(
 /// tab does not cost a network round trip every time. A project with no remote is not an error
 /// here — a local-only repository would otherwise report a failure on every refresh.
 #[tauri::command]
-#[specta::specta]
 pub async fn fetch_project_remote(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -183,7 +181,6 @@ pub async fn fetch_project_remote(
 /// The merge targets `@{u}` rather than `<remote>/<branch>` so it moves onto exactly the ref the
 /// card's ahead/behind counts were measured against.
 #[tauri::command]
-#[specta::specta]
 pub async fn pull_worktree_branch(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,

@@ -63,7 +63,6 @@ pub(crate) async fn apply_transition_writing(
 /// error: its session may have died on its own, and the worktree it left behind is exactly what
 /// still needs discarding.
 #[tauri::command]
-#[specta::specta]
 pub async fn interrupt_task(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -96,7 +95,6 @@ pub async fn interrupt_task(
 /// A loop at work is halted where it is, keeping its iterations and worktree, and the daemon cuts
 /// its session. A loop being prepared is no iteration, so its preparer stops as any agent does.
 #[tauri::command]
-#[specta::specta]
 pub async fn stop_task(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -133,7 +131,6 @@ pub async fn stop_task(
 /// Start a task that is not running over from scratch, parked in Planning or Queue. See the
 /// daemon's `start_over`.
 #[tauri::command]
-#[specta::specta]
 pub async fn restart_task(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -217,7 +214,6 @@ async fn tear_down_task_sessions(app_state: &Arc<AppState>, project_id: i32, tas
 /// Only a definite `Some(false)` blocks. `None` means the question could not be answered — a
 /// non-git project, a missing worktree — and is treated as no evidence, matching `classify_turn`.
 #[tauri::command]
-#[specta::specta]
 pub async fn send_task_to_review(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -281,7 +277,6 @@ pub async fn send_task_to_review(
 /// Returns `None` when the task has already left `SelfReview` — the verdict landed while the user
 /// was pressing the button, and it must not be dragged back to a gate it has passed.
 #[tauri::command]
-#[specta::specta]
 pub async fn end_self_review(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -304,7 +299,6 @@ pub async fn end_self_review(
 /// window or a killed renderer never sends one, and a task nothing can start is worse than one
 /// started a moment early.
 #[tauri::command]
-#[specta::specta]
 pub async fn hold_task(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -327,7 +321,6 @@ pub async fn hold_task(
 
 /// Release a hold. The daemon's scheduler looks at the queue again when one is released.
 #[tauri::command]
-#[specta::specta]
 pub async fn release_task_hold(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -357,7 +350,6 @@ pub async fn release_task_hold(
 /// The proposal stays in the thread either way. The thread is append-only and is the record of what
 /// was suggested; a rejected proposal is part of that history, not a mistake to erase.
 #[tauri::command]
-#[specta::specta]
 pub async fn close_refinement(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -388,7 +380,6 @@ pub async fn close_refinement(
 /// its sign-in prompt; the daemon has given the claim back by then. `agent_id` overrides the agent
 /// for this start only, and is written nowhere.
 #[tauri::command]
-#[specta::specta]
 #[allow(clippy::too_many_arguments)]
 pub async fn start_task(
     app_state: State<'_, Arc<AppState>>,

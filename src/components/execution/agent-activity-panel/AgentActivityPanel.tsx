@@ -36,7 +36,7 @@ import { opensExternally } from "../activity/fileTypeUtils";
 import { useSessionActivity, useSessionActivityActions } from "@/store/sessionActivityStore";
 import { useActiveTab } from "@/store/navigationStore";
 import { useTauriEvent } from "@/services/tauri-events";
-import type { ArtifactFile, JsonValue, ConnectionKey } from "@/types/bindings";
+import type { ArtifactFile, Value, ConnectionKey } from "@/types/bindings";
 import { ExecutionSidePanel } from "@/components/execution/side-panel/ExecutionSidePanel";
 import { SessionPanelContext } from "@/components/execution/side-panel/SessionPanelContext";
 import { useSidePanelTabs } from "@/components/execution/side-panel/useSidePanelTabs";
@@ -509,7 +509,7 @@ export function AgentActivityPanel({
   ) : null;
 
   const sharedComposeBarProps = {
-    onSend: handleSendWithTransition as (content: string, contentBlocks?: JsonValue) => void,
+    onSend: handleSendWithTransition as (content: string, contentBlocks?: Value) => void,
     onCancel: handleCancel,
     isProcessing: isProcessing && pendingCanvasAwaits.length === 0,
     workingSubagents: subagentsOnly ? workingSubagents : 0,

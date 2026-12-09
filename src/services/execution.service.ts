@@ -8,7 +8,7 @@ import { taskQueryKeys } from "@/services/task.service";
 import { findEffortOption } from "@/lib/effort-option";
 import { useAnnotationStore } from "@/store/annotationStore";
 import type { ConfigOption } from "@/components/execution/activity/types";
-import type { ConnectionKey, ExternalFileRequest, JsonValue, SessionRole } from "@/types/bindings";
+import type { ConnectionKey, ExternalFileRequest, Value, SessionRole } from "@/types/bindings";
 
 export const executionQueryKeys = {
   base: ["execution"] as const,
@@ -611,7 +611,7 @@ export function useSessionFileQuery(
  */
 export const sendAcpPrompt = (sessionId: string, content: string) =>
   api.sendAcpPrompt(sessionId, content);
-export const sendAcpPromptStructured = (sessionId: string, blocks: JsonValue) =>
+export const sendAcpPromptStructured = (sessionId: string, blocks: Value) =>
   api.sendAcpPromptStructured(sessionId, blocks);
 export const interruptAcpTurn = (sessionId: string) => api.interruptAcpTurn(sessionId);
 /** Stops one subagent of a session, leaving the turn and its other subagents running. */
@@ -622,9 +622,9 @@ export const respondAcpPermission = (
   requestId: string,
   optionId: string | null,
 ) => api.respondAcpPermission(sessionId, requestId, optionId);
-export const respondAcpElicitation = (sessionId: string, requestId: string, response: JsonValue) =>
+export const respondAcpElicitation = (sessionId: string, requestId: string, response: Value) =>
   api.respondAcpElicitation(sessionId, requestId, response);
-export const respondHostTool = (sessionId: string, requestId: string, result: JsonValue) =>
+export const respondHostTool = (sessionId: string, requestId: string, result: Value) =>
   api.respondHostTool(sessionId, requestId, result);
 export const setAcpConfigOption = (sessionId: string, optionId: string, value: string) =>
   api.setAcpConfigOption(sessionId, optionId, value);

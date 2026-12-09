@@ -68,7 +68,6 @@ pub(crate) async fn get_task_on_server(
 
 /// Get list of all tasks for a project
 #[tauri::command]
-#[specta::specta]
 pub async fn get_tasks(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -112,7 +111,6 @@ pub struct CreateTaskRequest {
 
 /// Create a new task with validation
 #[tauri::command]
-#[specta::specta]
 pub async fn create_task(
     app_state: State<'_, Arc<AppState>>,
     request: CreateTaskRequest,
@@ -183,7 +181,6 @@ pub struct UpdateTaskRequest {
 /// Update a task's status or other fields. A status is a manual move, which un-archives the task
 /// unless it is sent to `Cancelled`.
 #[tauri::command]
-#[specta::specta]
 pub async fn update_task(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -220,7 +217,6 @@ pub async fn update_task(
 
 /// Cancel a task: archives it and applies `Cancelled`.
 #[tauri::command]
-#[specta::specta]
 pub async fn cancel_task(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -243,7 +239,6 @@ pub async fn cancel_task(
 
 /// Archive a task by setting its archived_at timestamp
 #[tauri::command]
-#[specta::specta]
 pub async fn archive_task(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -266,7 +261,6 @@ pub async fn archive_task(
 
 /// Delete a task by id
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_task(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -301,7 +295,6 @@ pub async fn delete_task(
 /// falls back to the project default in `ProfilesDocument::resolve`, which is the behaviour we
 /// want anyway, and validating here would only move the same outcome earlier.
 #[tauri::command]
-#[specta::specta]
 pub async fn set_task_profile_overrides(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,

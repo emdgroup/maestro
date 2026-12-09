@@ -52,7 +52,7 @@ bun run tauri:gen     # Regenerate TypeScript bindings from Rust models
 ```bash
 cd src-tauri
 cargo build           # Build Rust backend
-cargo test            # Run Rust tests (see below on Windows)
+cargo test            # Run Rust tests
 cargo check           # Check compilation without building
 ```
 
@@ -78,23 +78,6 @@ parses the whole document and re-serializes it with `JSON.stringify(data, null, 
 release expanded two single-line arrays that way. Formatting any of the three lasts until the next
 release and then turns the release pull request red, which is why they are ignored rather than
 fixed. `src/types/bindings.ts` is on that list for the same reason: a generator owns it.
-
-**On Windows, `cargo test` does not work — use this instead:**
-
-```bash
-MAESTRO_TEST_MANIFEST=1 cargo test --lib
-```
-
-Both halves are required. Without the environment variable every test binary dies at load with
-`STATUS_ENTRYPOINT_NOT_FOUND` (0xC0000139) before a single test runs, because `tauri_build` links
-the Common-Controls v6 manifest into bin targets only and the dialog plugin's
-`TaskDialogIndirect` does not exist in the ComCtl32 5.82 the loader falls back to. Without `--lib`
-the bin's own harness is built too, gets the resource twice, and the link fails with LNK1123. The
-full reasoning, and why this cannot simply be always-on, is in `src-tauri/build.rs`.
-
-The same failure takes out `bun run tauri:gen`, which goes through
-`cargo test generate_typescript_bindings` — so on Windows regenerate bindings with
-`MAESTRO_TEST_MANIFEST=1 cargo test --lib generate_typescript_bindings` rather than the script.
 
 ## Architecture
 
@@ -216,9 +199,13 @@ optional `specta` feature, turned on only by `src-tauri`, and a type the app han
 derives `#[cfg_attr(feature = "specta", derive(specta::Type))]` where it is defined. Re-export it
 from the app's domain module rather than writing a twin. The feature must stay off in
 `maestro-server`, which is deployed to every remote host: `cargo tree -p maestro-server -e normal |
-grep -c specta` is 0. Two specta habits to know: a field with `#[serde(default)]` comes out optional
-(`?:`) even when it is not an `Option`, and a doc comment is copied into a TypeScript block comment,
-so it must never contain a star followed by a slash. The app keeps its own struct only where the
+grep -c specta` is 0. Three specta habits to know. Bindings are exported in unified serde mode
+(`disable_serde_phases`), so any field deserialization may omit comes out optional (`?:`): every
+`Option` and every `#[serde(default)]` field, though the app always sends them. Compare with
+`== null`, not `=== null`, and coalesce with `?? null` where a `T | null` is wanted. A float comes out
+`number | null` because serde writes NaN as `null`; a field that is never NaN takes
+`#[specta(type = specta_typescript::Number)]`. And a doc comment is copied into a TypeScript block
+comment, so it must never contain a star followed by a slash. The app keeps its own struct only where the
 shape differs: `Task` and `Worktree` carry `project_id` for the wire's `project_path`, `Prompt` adds
 `shared`, `McpServerConfig` types the `oauth` the wire carries as opaque JSON, and `UsageTurn`
 flattens the wire's nested token counts.

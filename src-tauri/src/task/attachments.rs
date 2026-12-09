@@ -81,7 +81,6 @@ async fn list_rows(
 
 /// Get attachments for a task, each `file_path` absolute on the project's machine.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_task_attachments(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -101,7 +100,6 @@ pub async fn list_task_attachments(
 /// A file with the same name and size as one the task already has is taken to be that file, and
 /// its row is returned rather than a second copy, which would be sent in every prompt twice.
 #[tauri::command]
-#[specta::specta]
 pub async fn add_task_attachment(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -155,7 +153,6 @@ pub async fn add_task_attachment(
 
 /// Remove an attachment record by id. The daemon deletes the project's copy with it.
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_task_attachment(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -187,7 +184,6 @@ pub struct PreparedTaskAttachment {
 /// The prompt block for each of a task's attachments, in order, read from the project's copy on
 /// the project's machine.
 #[tauri::command]
-#[specta::specta]
 pub async fn prepare_task_attachments(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,

@@ -54,8 +54,21 @@ export function emptyLoopDraft(): LoopDraft {
   };
 }
 
+/**
+ * `LoopConfig::default`. The bindings mark every field optional because the struct is
+ * `#[serde(default)]`; the daemon always sends them all, so this only fills in the type.
+ */
+export const LOOP_DEFAULTS: Required<LoopConfig> = {
+  max_iterations: 10,
+  max_build_secs: 2 * 60 * 60,
+  stall_limit: 3,
+  check_timeout_secs: 10 * 60,
+  sealed_paths: [],
+};
+
 /** A stored loop as the editor shows it. Proposals waiting for an answer are not the user's list. */
-export function loopDraftFrom(config: LoopConfig, checks: LoopCheck[]): LoopDraft {
+export function loopDraftFrom(stored: LoopConfig, checks: LoopCheck[]): LoopDraft {
+  const config = { ...LOOP_DEFAULTS, ...stored };
   return {
     checks: checks
       .filter((c) => !c.proposed || c.accepted)

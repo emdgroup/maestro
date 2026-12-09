@@ -182,6 +182,8 @@ pub struct ArtifactFile {
     /// The root joined to the path under it with `/`, so a caller can strip the root back off.
     pub path: String,
     /// Milliseconds since the epoch, by the host's clock.
+    // A float exports as `number | null` for NaN; this one is never NaN.
+    #[specta(type = specta_typescript::Number)]
     pub modified_ms: f64,
 }
 
@@ -303,7 +305,6 @@ pub async fn delete_path(conn: &GitConnection, path: &str, recursive: bool) -> R
 // The IPC surface: one command per operation, taking the connection the frontend already holds.
 
 #[tauri::command]
-#[specta::specta]
 pub async fn list_directories(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -314,7 +315,6 @@ pub async fn list_directories(
 
 /// Where the directory picker starts on a connection: its user's home folder.
 #[tauri::command]
-#[specta::specta]
 pub async fn get_connection_home(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -324,7 +324,6 @@ pub async fn get_connection_home(
 
 /// The drive roots of a connection's machine, which the directory picker lists above its root.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_connection_drives(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -333,7 +332,6 @@ pub async fn list_connection_drives(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn list_contents(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -349,7 +347,6 @@ pub async fn list_contents(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn list_workspace_files(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -365,7 +362,6 @@ pub async fn list_workspace_files(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn list_artifact_files(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -381,7 +377,6 @@ pub async fn list_artifact_files(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn read_file(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -391,7 +386,6 @@ pub async fn read_file(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn read_file_binary(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -401,7 +395,6 @@ pub async fn read_file_binary(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn write_file(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -417,7 +410,6 @@ pub async fn write_file(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn create_file_at(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -427,7 +419,6 @@ pub async fn create_file_at(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn create_directory_at(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -437,7 +428,6 @@ pub async fn create_directory_at(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn rename_file(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -453,7 +443,6 @@ pub async fn rename_file(
 }
 
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_file(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,

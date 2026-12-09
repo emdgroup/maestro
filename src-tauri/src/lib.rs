@@ -285,15 +285,20 @@ pub fn create_builder() -> Builder<tauri::Wry> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use specta_typescript::{BigIntExportBehavior, Typescript};
+    use specta_typescript::Typescript;
+    use tauri_specta::ErrorHandlingMode;
 
     #[test]
     fn generate_typescript_bindings() {
+        // The shape tauri-specta exported before rc.29 made all three of these the defaults: one
+        // type per model rather than serialize and deserialize twins, and `{ status }` results,
+        // which `api` in tauri-utils.ts unwraps.
         create_builder()
+            .error_handling(ErrorHandlingMode::Result)
+            .disable_serde_phases()
+            .dangerously_cast_bigints_to_number()
             .export(
-                Typescript::default()
-                    .header("// @ts-nocheck")
-                    .bigint(BigIntExportBehavior::Number),
+                Typescript::default().header("// @ts-nocheck"),
                 "../src/types/bindings.ts",
             )
             .expect("Failed to export TypeScript bindings");

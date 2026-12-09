@@ -13,7 +13,7 @@ name = "maestro_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+tauri-build = { version = "2.8", features = [] }
 
 # The WebDriver plugin exposes an automation server that can drive the app remotely, so it must
 # never reach a shipped binary. Upstream's example puts it in plain [dependencies]; here it is
@@ -22,15 +22,15 @@ tauri-build = { version = "2", features = [] }
 wdio = ["dep:tauri-plugin-wdio-webdriver"]
 
 [dependencies]
-tauri = { version = "2", features = [] }
-tauri-plugin-wdio-webdriver = { version = "1.2", optional = true }
+tauri = { version = "2.13", features = [] }
+tauri-plugin-wdio-webdriver = { version = "=2.0.0-next.1", optional = true }
 tauri-plugin-opener = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-clipboard-manager = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 # Signs the private_key_jwt and client_secret_jwt assertions of MCP OAuth clients.
-jsonwebtoken = { version = "11", features = ["rust_crypto"] }
+jsonwebtoken = { version = "12", features = ["rust_crypto"] }
 graphql_client = { version = "0.16", default-features = false }
 jc-adf = "0.2"
 htmd = "0.7.0"
@@ -45,18 +45,14 @@ base64 = "0.23"
 machine-uid = "0.6"
 rand = "0.10"
 portable-pty = "0.9.0"
-russh = { version = "0.65.0", default-features = false, features = ["ring", "rsa", "flate2"] }
+russh = { version = "0.66", default-features = false, features = ["ring", "rsa", "flate2"] }
 russh-sftp = "4.0"
-keyring = { version = "3.6.3", features = [
-  "windows-native",
-  "apple-native",
-  "linux-native-sync-persistent",
-] }
+keyring = "4"
 sha2 = "0.11"
 zeroize = "1.8"
-specta = { version = "2.0.0-rc.20", features = ["serde_json"] }
-specta-typescript = "0.0.9"
-tauri-specta = { version = "2.0.0-rc.20", features = ["derive", "typescript"] }
+specta = { version = "=2.0.0-rc.29", features = ["derive", "serde_json1"] }
+specta-typescript = "0.0.16"
+tauri-specta = { version = "=2.0.0-rc.30", features = ["derive", "typescript"] }
 urlencoding = "2.1"
 which = "8.0.2"
 maestro-protocol = { path = "../maestro-protocol", features = ["image", "process", "specta"] }
@@ -70,7 +66,7 @@ fix-path-env = { git = "https://github.com/tauri-apps/fix-path-env-rs" }
 tempfile = "3"
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62.2", features = [
+windows = { version = "0.101", features = [
   "UI_ViewManagement",
   "UI",
   "Foundation",

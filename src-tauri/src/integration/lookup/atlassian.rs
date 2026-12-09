@@ -12,7 +12,6 @@ use crate::integration::issue_tracking_models::{
 /// List Jira Cloud projects accessible to the authenticated user.
 /// Starred/favourite projects are indicated via `is_favourite`.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_jira_projects(
     app_state: State<'_, Arc<AppState>>,
 ) -> Result<Vec<JiraProjectOption>, String> {
@@ -108,7 +107,6 @@ pub async fn list_jira_projects(
 
 /// List Azure DevOps projects for the authenticated organization.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_azuredevops_projects(
     app_state: State<'_, Arc<AppState>>,
 ) -> Result<Vec<AzureDevOpsProjectOption>, String> {
@@ -199,7 +197,6 @@ pub async fn list_azuredevops_projects(
 
 /// List git repositories within an Azure DevOps project.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_azuredevops_repos(
     app_state: State<'_, Arc<AppState>>,
     project: String,
@@ -283,7 +280,6 @@ pub async fn list_azuredevops_repos(
 /// Cloud:  GET api.bitbucket.org/2.0/repositories/{workspace} — Bearer auth (API token)
 /// Server: GET {instance_url}/rest/api/latest/projects/{project_key}/repos — Bearer token
 #[tauri::command]
-#[specta::specta]
 pub async fn list_bitbucket_repos(
     app_state: State<'_, Arc<AppState>>,
     workspace: String,
@@ -485,7 +481,6 @@ pub async fn list_bitbucket_repos(
 /// List projects in a Bitbucket Server / Data Center instance.
 /// Returns an error for Bitbucket Cloud (no instance URL configured).
 #[tauri::command]
-#[specta::specta]
 pub async fn list_bitbucket_projects(
     app_state: State<'_, Arc<AppState>>,
 ) -> Result<Vec<BitbucketProjectOption>, String> {

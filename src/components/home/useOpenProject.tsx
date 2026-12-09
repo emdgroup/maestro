@@ -129,8 +129,8 @@ export function useOpenProject(options: OpenProjectOptions = {}) {
         knownGitRepo ??
           checkIsGitRepo({
             path: project.path,
-            connectionId: project.connection_id,
-            wslConnectionId: project.wsl_connection_id,
+            connectionId: project.connection_id ?? null,
+            wslConnectionId: project.wsl_connection_id ?? null,
             dockerConnectionId: project.docker_connection_id ?? null,
           }),
         primeProject(projectId),

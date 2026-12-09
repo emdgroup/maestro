@@ -7,7 +7,6 @@ use crate::integration::issue_tracking_models::RepoOption;
 
 /// Check whether a GitHub user or organization exists. Returns true if found, false if not.
 #[tauri::command]
-#[specta::specta]
 pub async fn check_github_owner(
     app_state: State<'_, Arc<AppState>>,
     owner: String,
@@ -35,7 +34,6 @@ pub async fn check_github_owner(
 
 /// List repositories for a GitHub user or organization.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_github_repos(
     app_state: State<'_, Arc<AppState>>,
     owner: String,

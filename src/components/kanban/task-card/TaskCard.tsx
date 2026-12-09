@@ -1,5 +1,5 @@
 import { memo, useRef, useEffect, useState } from "react";
-import { Task, TaskStatus, type JsonValue, type WorktreeWithStatus } from "@/types/bindings";
+import { Task, TaskStatus, type Value, type WorktreeWithStatus } from "@/types/bindings";
 import { useKanban } from "@/contexts/KanbanContext";
 import { relativeWorktreePath } from "@/components/execution/worktree-card/worktree-usage";
 import {
@@ -682,7 +682,7 @@ function TaskCardImpl({ task, index, dndGroup }: TaskCardProps) {
                 projectId: projectId!,
                 worktreePath: worktree.path,
                 branchName: worktree.branch_name,
-                worktreeId: worktree.id,
+                worktreeId: worktree.id ?? null,
                 deleteBranch: false,
               },
               {
@@ -704,7 +704,7 @@ function TaskCardImpl({ task, index, dndGroup }: TaskCardProps) {
             if (authRequired?.lastPrompt && activeSession) {
               void sendAcpPromptStructured(
                 activeSession.session_id,
-                authRequired.lastPrompt as JsonValue,
+                authRequired.lastPrompt as Value,
               );
               navigate({ agentId: String(task.id) });
             } else if (!startsOnItsOwn(task)) {

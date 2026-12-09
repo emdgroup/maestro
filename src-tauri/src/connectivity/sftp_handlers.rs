@@ -11,6 +11,8 @@ use crate::core::AppState;
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct FileTransferResult {
     pub transfer_id: String,
+    // A float exports as `number | null` for NaN; this one is never NaN.
+    #[specta(type = specta_typescript::Number)]
     pub bytes_transferred: f64,
 }
 
@@ -18,7 +20,6 @@ pub struct FileTransferResult {
 ///
 /// Progress events emitted on `sftp://transfer-progress/{transfer_id}` during transfer.
 #[tauri::command]
-#[specta::specta]
 pub async fn sftp_download(
     app_state: State<'_, Arc<AppState>>,
     connection_id: i32,

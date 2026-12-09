@@ -12,7 +12,6 @@ pub struct FileEntry {
 /// Read a local file's raw content as a base64-encoded string. Rejects files over
 /// [`maestro_protocol::fs::BINARY_LIMIT`].
 #[tauri::command]
-#[specta::specta]
 pub async fn read_local_file_binary(path: String) -> Result<String, String> {
     run_blocking(move || {
         match maestro_protocol::fs::apply(maestro_protocol::fs::FsOp::ReadBinary { path })? {
@@ -25,7 +24,6 @@ pub async fn read_local_file_binary(path: String) -> Result<String, String> {
 
 /// Get the default file picker path based on the current platform
 #[tauri::command]
-#[specta::specta]
 pub fn get_default_file_picker_path() -> Result<String, String> {
     #[cfg(target_os = "windows")]
     {
@@ -48,7 +46,6 @@ pub fn get_default_file_picker_path() -> Result<String, String> {
 
 /// List available drives (Windows only)
 #[tauri::command]
-#[specta::specta]
 pub async fn list_drives() -> Result<Vec<String>, String> {
     run_blocking(
         || match maestro_protocol::fs::apply(maestro_protocol::fs::FsOp::Drives)? {
@@ -60,7 +57,6 @@ pub async fn list_drives() -> Result<Vec<String>, String> {
 }
 
 #[tauri::command]
-#[specta::specta]
 pub fn open_path_native(app: tauri::AppHandle, path: String) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
     app.opener()

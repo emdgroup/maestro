@@ -146,7 +146,6 @@ pub async fn reacquire(app_state: Arc<AppState>, key: ConnectionKey) {
 /// Ask whoever holds a project to give it up. `true` once it is this window's; the caller opens
 /// it as usual after that.
 #[tauri::command]
-#[specta::specta]
 pub async fn request_project_takeover(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -159,7 +158,6 @@ pub async fn request_project_takeover(
 
 /// This window's answer to a `project-takeover-requested` event.
 #[tauri::command]
-#[specta::specta]
 pub async fn answer_project_takeover(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,

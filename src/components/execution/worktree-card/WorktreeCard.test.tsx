@@ -433,7 +433,7 @@ describe("defaultScope", () => {
         projectId: 1,
         worktreePath: wt.path,
         branchName: wt.branch_name,
-        worktreeId: wt.id,
+        worktreeId: wt.id ?? null,
         deleteBranch: false,
       };
       return <button onClick={() => mutate(vars)}>remove</button>;

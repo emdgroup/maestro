@@ -4,7 +4,7 @@ import { createErrorToastHandler } from "@/lib/error-utils";
 import type { ConnectionKey } from "@/types/bindings";
 
 /** Maestro agent id to whether the skill is installed for it. */
-export type SkillAgents = Partial<Record<string, boolean>>;
+export type SkillAgents = Record<string, boolean>;
 
 export const skillQueryKeys = {
   base: ["skills"] as const,

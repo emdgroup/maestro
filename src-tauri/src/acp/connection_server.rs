@@ -231,7 +231,6 @@ pub async fn query_takeover_via_server(
 /// user first. Fire and forget: there is no acknowledgement, and a server that does not hear it
 /// leaves the install to fail as it would have anyway.
 #[tauri::command]
-#[specta::specta]
 pub async fn stop_resident_servers(
     app_state: tauri::State<'_, Arc<crate::core::AppState>>,
 ) -> Result<u32, String> {

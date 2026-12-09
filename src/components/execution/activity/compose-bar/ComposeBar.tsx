@@ -13,7 +13,7 @@ import {
   readSessionFile,
   useAcpSessionMeta,
 } from "@/services/execution.service";
-import type { JsonValue } from "@/types/bindings";
+import type { Value } from "@/types/bindings";
 import type { AcpPromptCapabilities } from "../useAcpSessionLifecycle";
 import type { AvailableCommand, UsageState, ConfigOption } from "../types";
 import { useSettings } from "@/services/settings.service";
@@ -77,7 +77,7 @@ export interface ComposeBarHandle {
 }
 
 interface ComposeBarProps {
-  onSend: (content: string, contentBlocks?: JsonValue) => void;
+  onSend: (content: string, contentBlocks?: Value) => void;
   onCancel: () => void;
   isProcessing: boolean;
   commands: AvailableCommand[];
@@ -258,7 +258,7 @@ export function ComposeBar({
     setSendError(null);
     setIsSending(true);
     try {
-      const attachmentBlocks: JsonValue[] = [];
+      const attachmentBlocks: Value[] = [];
       if (attachments.length > 0) {
         const prepared = await prepareExternalAttachments(
           sessionId,
@@ -266,7 +266,7 @@ export function ComposeBar({
           embeddedContext,
         );
         for (const p of prepared) {
-          attachmentBlocks.push(p.content_block as JsonValue);
+          attachmentBlocks.push(p.content_block as Value);
         }
       }
 
@@ -285,7 +285,7 @@ export function ComposeBar({
         }
       }
 
-      const mentionBlocks: JsonValue[] = [];
+      const mentionBlocks: Value[] = [];
       const sortedMentions = [...mentions].sort((a, b) => {
         const idxA = trimmed.indexOf(`@${a.displayName}`);
         const idxB = trimmed.indexOf(`@${b.displayName}`);
@@ -321,7 +321,7 @@ export function ComposeBar({
       const trailing = trimmed.slice(cursor);
       if (trailing) mentionBlocks.push({ type: "text", text: trailing });
 
-      onSend(trimmed, [...attachmentBlocks, ...mentionBlocks] as JsonValue);
+      onSend(trimmed, [...attachmentBlocks, ...mentionBlocks] as Value);
       resetForm();
     } catch (err) {
       setSendError(err instanceof Error ? err.message : String(err));

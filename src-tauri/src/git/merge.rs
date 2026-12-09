@@ -309,7 +309,6 @@ fn resolve_template(
 /// Reads .maestro/commit-template.txt from the project path; falls back to the default template.
 /// Returns the resolved string with all variables substituted.
 #[tauri::command]
-#[specta::specta]
 pub async fn resolve_commit_message(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -381,7 +380,6 @@ pub async fn resolve_commit_message(
 ///
 /// Returns a typed MergeResult with success flag, task_status, and conflicts.
 #[tauri::command]
-#[specta::specta]
 pub async fn approve_task_and_merge(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,

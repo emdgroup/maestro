@@ -40,7 +40,6 @@ pub struct BackgroundServer {
 
 /// The connection's server, for its Settings page.
 #[tauri::command]
-#[specta::specta]
 pub async fn get_background_server(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -57,7 +56,6 @@ pub async fn get_background_server(
 
 /// Start the connection's server with its machine, or stop doing so. Never stops the server.
 #[tauri::command]
-#[specta::specta]
 pub async fn set_background_server_autostart(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,
@@ -87,7 +85,6 @@ pub async fn set_background_server_autostart(
 /// Stop the connection's server. Every session and run on it ends; the next connection starts a
 /// fresh one.
 #[tauri::command]
-#[specta::specta]
 pub async fn stop_background_server(
     app_state: State<'_, Arc<AppState>>,
     connection: ConnectionKey,

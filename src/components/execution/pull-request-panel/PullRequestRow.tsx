@@ -103,8 +103,8 @@ export function PullRequestRow({ entry, projectId, now, poll, onAct }: PullReque
   const { data: fetched } = usePullRequestRowDetail(
     projectId,
     pullRequest.number,
-    pullRequest.head_sha,
-    pullRequest.updated_at,
+    pullRequest.head_sha ?? null,
+    pullRequest.updated_at ?? null,
     poll && pullRequest.detail == null,
   );
   const detail = pullRequest.detail ?? fetched;

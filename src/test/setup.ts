@@ -59,6 +59,20 @@ Animation.prototype.cancel = function (this: Animation) {
   cancelAnimation.call(this);
 };
 
+// Browsers call an animation's `onfinish` with the animation as `this`; happy-dom calls it unbound.
+// framer-motion 15 reads its value track off `this` there, so every finished animation threw.
+// The global is happy-dom's per-window subclass, so the accessor sits one prototype up.
+const onfinish = Object.getOwnPropertyDescriptor(
+  Object.getPrototypeOf(Animation.prototype),
+  "onfinish",
+)!;
+Object.defineProperty(Animation.prototype, "onfinish", {
+  ...onfinish,
+  set(this: Animation, handler: unknown) {
+    onfinish.set!.call(this, typeof handler === "function" ? handler.bind(this) : handler);
+  },
+});
+
 // happy-dom's IntersectionObserver is a stub whose methods are all `// TODO: Implement`, so
 // anything that mounts on intersection never mounts. Replace it unconditionally — the constructor
 // exists, so no feature check can detect the difference.

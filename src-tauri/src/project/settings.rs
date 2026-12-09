@@ -55,7 +55,6 @@ where
 
 /// Get project-level configuration from .maestro/settings.json
 #[tauri::command]
-#[specta::specta]
 pub async fn get_project_settings(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -79,7 +78,6 @@ pub async fn get_project_settings(
 /// Separate from `update_project_settings` so the settings form (which writes the whole
 /// `ProjectConfigRequest`) can never clobber a colour picked in the header a moment earlier.
 #[tauri::command]
-#[specta::specta]
 pub async fn set_project_accent_color(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
@@ -102,7 +100,6 @@ pub async fn set_project_accent_color(
 
 /// Update project-level configuration in .maestro/settings.json
 #[tauri::command]
-#[specta::specta]
 pub async fn update_project_settings(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,

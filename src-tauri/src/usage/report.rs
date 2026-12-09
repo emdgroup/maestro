@@ -85,6 +85,8 @@ pub struct UsageHeatCell {
     /// 0 is Sunday.
     pub weekday: u8,
     pub hour: u8,
+    // A float exports as `number | null` for NaN; this one is never NaN.
+    #[specta(type = specta_typescript::Number)]
     pub cost: f64,
     pub tokens: i64,
 }
@@ -93,6 +95,8 @@ pub struct UsageHeatCell {
 pub struct UsageDayCell {
     /// The local day: `2026-10-12`.
     pub day: String,
+    // A float exports as `number | null` for NaN; this one is never NaN.
+    #[specta(type = specta_typescript::Number)]
     pub cost: f64,
     pub tokens: i64,
 }
@@ -101,6 +105,8 @@ pub struct UsageDayCell {
 pub struct UsageProjectRow {
     pub connection_key: String,
     pub project_path: String,
+    // A float exports as `number | null` for NaN; this one is never NaN.
+    #[specta(type = specta_typescript::Number)]
     pub cost: f64,
     pub tokens: i64,
     pub by_type: UsageTokenSplit,
@@ -128,6 +134,8 @@ pub struct UsageCoverage {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 pub struct UsageReport {
+    // A float exports as `number | null` for NaN; this one is never NaN.
+    #[specta(type = specta_typescript::Number)]
     pub cost: f64,
     pub tokens: i64,
     pub series: Vec<UsageSeriesPoint>,
