@@ -10,7 +10,8 @@ export function ScrollStateWatcher({
   sessionId,
   markSeen,
   userMessageCount,
-  lastAgentSectionId,
+  lastUserMessageId,
+  isTurnActive,
 }: {
   isSelected: boolean;
   activeTab: string;
@@ -19,7 +20,8 @@ export function ScrollStateWatcher({
   sessionId: string;
   markSeen: (sessionId: string) => void;
   userMessageCount: number;
-  lastAgentSectionId: string | null;
+  lastUserMessageId: string | null;
+  isTurnActive: boolean;
 }) {
   const { scrollToEnd, scrollToMessage } = useMessageScroller();
   const scrollable = useMessageScrollerScrollable();
@@ -40,18 +42,33 @@ export function ScrollStateWatcher({
     scrollToEnd({ behavior: "instant" });
   }, [isSelected, scrollToEnd]);
 
+  /*
+    Returning to a session lands at the end, which for a long reply is its last line. When the
+    last prompt would be out of view there, start the view at that prompt instead so the reply
+    reads from the top. Only on selection, and only once the turn is over: a reply still streaming
+    is better followed at the end.
+
+    Decided from the layout rather than the scroll position: the list mounts with the selection,
+    and the scroller only reaches the end a frame or two later, from its resize observer. Jumping
+    to the message first switches the scroller out of following the bottom, so that late scroll
+    to the end no longer happens.
+  */
   useEffect(() => {
-    if (!isSelected || !lastAgentSectionId) return;
+    if (!isSelected || !lastUserMessageId || isTurnActive) return;
     const id = requestAnimationFrame(() => {
-      const sectionEl = document.querySelector(
-        `[data-message-id="${CSS.escape(lastAgentSectionId)}"]`,
-      );
-      if (sectionEl && sectionEl.getBoundingClientRect().top < 0) {
-        scrollToMessage(lastAgentSectionId, { align: "start", behavior: "instant" });
+      const el = document.querySelector(`[data-message-id="${CSS.escape(lastUserMessageId)}"]`);
+      const viewport = el?.closest('[data-slot="message-scroller-viewport"]');
+      if (!el || !viewport) return;
+      const top =
+        el.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop;
+      if (viewport.scrollHeight - top > viewport.clientHeight) {
+        scrollToMessage(lastUserMessageId, { align: "start", behavior: "instant" });
       }
     });
     return () => cancelAnimationFrame(id);
-  }, [isSelected, lastAgentSectionId, scrollToMessage]);
+    // Selection only: a new prompt or the turn ending must not pull the view back up.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSelected]);
 
   useEffect(() => {
     if (

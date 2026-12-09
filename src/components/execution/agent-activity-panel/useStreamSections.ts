@@ -43,17 +43,6 @@ export function useStreamSections(
     return { userMessages: msgs, orderedSectionIds: ids, userMessageCount: standalones };
   }, [agentSections]);
 
-  // Not wrapped in useMemo: the result is a string compared by value, and the compiler
-  // memoizes this itself.
-  let lastAgentSectionId: string | null = null;
-  for (let i = agentSections.length - 1; i >= 0; i--) {
-    const s = agentSections[i];
-    if (s.type === "agentSection") {
-      lastAgentSectionId = getItemKey(s.items[0]);
-      break;
-    }
-  }
-
   return {
     displayItems,
     agentSections,
@@ -61,6 +50,5 @@ export function useStreamSections(
     orderedSectionIds,
     userMessageCount,
     lastUserMessage: userMessages.length > 0 ? userMessages[userMessages.length - 1] : null,
-    lastAgentSectionId,
   };
 }

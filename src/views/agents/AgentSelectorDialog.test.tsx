@@ -147,7 +147,7 @@ describe("New Session dialog — agent type selector", () => {
     const user = userEvent.setup();
     renderView();
 
-    await user.click(screen.getByRole("button", { name: /new session/i }));
+    await user.click(screen.getByRole("button", { name: "New Session" }));
 
     expect(screen.getByRole("heading", { name: /new session/i })).toBeInTheDocument();
     expect(screen.getByText("Terminal")).toBeInTheDocument();
@@ -207,7 +207,7 @@ describe("spawn flow", () => {
     const user = userEvent.setup();
     renderView();
 
-    await user.click(screen.getByRole("button", { name: /new session/i }));
+    await user.click(screen.getByRole("button", { name: "New Session" }));
     // Terminal is the default type. Creating a worktree is listed so the absence is explained,
     // but it cannot be chosen — a terminal attaches to a checkout that already exists.
     await user.click(screen.getByRole("combobox"));
@@ -234,7 +234,7 @@ describe("spawn flow", () => {
     const user = userEvent.setup();
     renderView();
 
-    await user.click(screen.getByRole("button", { name: /new session/i }));
+    await user.click(screen.getByRole("button", { name: "New Session" }));
     await user.click(screen.getByRole("button", { name: /claude code/i }));
     // The restriction is the terminal's, not the dialog's: an agent may create one.
     await user.click(screen.getByRole("combobox"));

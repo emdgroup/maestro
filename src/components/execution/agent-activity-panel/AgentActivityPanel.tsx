@@ -294,7 +294,6 @@ export function AgentActivityPanel({
     orderedSectionIds,
     userMessageCount,
     lastUserMessage,
-    lastAgentSectionId,
   } = useStreamSections(liveState.items, livePermissionResponses, liveElicitationSummaries);
   // A session waiting on the user is not an empty one, whatever the stream holds. An automation's
   // opens that way: its prompt came from the server rather than from this window, and the request
@@ -544,7 +543,8 @@ export function AgentActivityPanel({
             sessionId={sessionId}
             userMessageCount={userMessageCount}
             markSeen={markSeen}
-            lastAgentSectionId={lastAgentSectionId}
+            lastUserMessageId={lastUserMessage?.id ?? null}
+            isTurnActive={liveState.isTurnActive}
           />
           {/* `data-compose-bounds`: this box clips, and both ComposeBar variants are positioned
               against it, so it is what the composer sizes its growth to. */}
