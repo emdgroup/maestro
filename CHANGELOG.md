@@ -1,5 +1,33 @@
 # Changelog
 
+## [1.0.0](https://github.com/emdgroup/maestro/compare/v0.49.0...v1.0.0) (2026-12-09)
+
+
+### Features
+
+* **acp:** read agent sign-in state from ACP auth/status ([469a5dd](https://github.com/emdgroup/maestro/commit/469a5dd23f141a723f5d6876230c8dca8a250b9b))
+* **agents:** replace the empty Agents pane with a launcher ([5392cb4](https://github.com/emdgroup/maestro/commit/5392cb4e8b1029deeca1c379e644acac569cc073))
+* **settings:** sign in to an agent from Settings ([469a5dd](https://github.com/emdgroup/maestro/commit/469a5dd23f141a723f5d6876230c8dca8a250b9b))
+* **tasks:** start tasks on their own once the agent is signed in ([469a5dd](https://github.com/emdgroup/maestro/commit/469a5dd23f141a723f5d6876230c8dca8a250b9b))
+
+
+### Bug Fixes
+
+* **agents:** open a returning session at its last prompt ([5392cb4](https://github.com/emdgroup/maestro/commit/5392cb4e8b1029deeca1c379e644acac569cc073))
+* **agents:** select the first session when the list is loaded at mount ([5392cb4](https://github.com/emdgroup/maestro/commit/5392cb4e8b1029deeca1c379e644acac569cc073))
+* **files:** list workspace files breadth first for the filter ([14f7f8a](https://github.com/emdgroup/maestro/commit/14f7f8aec0a66253f36dea28f63949148cd837a4))
+* **home:** keep the connection menu on panels that are not connected ([14f7f8a](https://github.com/emdgroup/maestro/commit/14f7f8aec0a66253f36dea28f63949148cd837a4))
+* **settings:** show a URL mode id by its last segment in profile summaries ([14f7f8a](https://github.com/emdgroup/maestro/commit/14f7f8aec0a66253f36dea28f63949148cd837a4))
+* **ssh:** prime Windows remote shells with pushd and cls ([de4e45d](https://github.com/emdgroup/maestro/commit/de4e45d380b887490b926931ed3d1a51992a0158))
+* **ssh:** probe liveness with a keepalive ping instead of a channel ([14f7f8a](https://github.com/emdgroup/maestro/commit/14f7f8aec0a66253f36dea28f63949148cd837a4))
+* **ssh:** recover connections that drop while idle ([14f7f8a](https://github.com/emdgroup/maestro/commit/14f7f8aec0a66253f36dea28f63949148cd837a4))
+* **terminal:** open a session's side-panel terminal in the session directory ([de4e45d](https://github.com/emdgroup/maestro/commit/de4e45d380b887490b926931ed3d1a51992a0158))
+
+
+### Miscellaneous Chores
+
+* release 1.0.0 ([e5ac1dd](https://github.com/emdgroup/maestro/commit/e5ac1dd4031dc16706ee76b3d380c8385af7dd1b))
+
 ## [0.49.0](https://github.com/emdgroup/maestro/compare/v0.48.0...v0.49.0) (2026-11-24)
 
 
