@@ -1,0 +1,27 @@
+name: Dependabot auto-merge
+
+# Approves and enables auto-merge on every Dependabot pull request that is not
+# a major update. For a grouped pull request fetch-metadata reports the highest
+# update type in the group, so a family group carrying a major is left for a
+# human. Auto-merge waits on the ruleset's required checks on main.
+on: pull_request
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  automerge:
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'emdgroup/maestro'
+    steps:
+      - id: metadata
+        uses: dependabot/fetch-metadata@v3
+
+      - if: steps.metadata.outputs.update-type != 'version-update:semver-major'
+        run: |
+          gh pr review --approve "$PR_URL"
+          gh pr merge --auto --squash "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
