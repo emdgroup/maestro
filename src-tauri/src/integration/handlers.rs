@@ -592,7 +592,11 @@ async fn validate_credentials(
                     }
 
                     let user_response = client
-                        .get(format!("{}/rest/api/latest/users/{}", base, username))
+                        .get(format!(
+                            "{}/rest/api/latest/users/{}",
+                            base,
+                            urlencoding::encode(&username)
+                        ))
                         .header("Authorization", &bearer)
                         .send()
                         .await
