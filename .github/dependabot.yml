@@ -1,19 +1,60 @@
 version: 2
 updates:
+  # Groups match in order: a dependency joins the first group it fits.
+  # Families come first and take every update type, so packages released in
+  # lockstep (e.g. both @commitlint packages) always move in one pull request,
+  # majors included. The minor-and-patch catch-all takes everything else;
+  # majors outside a family match no group and get their own pull request.
   - package-ecosystem: bun
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      commitlint:
+        patterns: ["@commitlint/*"]
+      tauri:
+        patterns: ["@tauri-apps/*"]
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+      vitest:
+        patterns: ["vitest", "@vitest/*"]
+      tailwind:
+        patterns: ["tailwindcss", "@tailwindcss/*"]
+      wdio:
+        patterns: ["@wdio/*"]
+      dnd-kit:
+        patterns: ["@dnd-kit/*"]
+      git-diff-view:
+        patterns: ["@git-diff-view/*"]
+      xterm:
+        patterns: ["@xterm/*"]
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
 
   - package-ecosystem: cargo
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      specta:
+        patterns: ["specta", "specta-typescript", "tauri-specta"]
+      tauri:
+        patterns: ["tauri", "tauri-build", "tauri-plugin-*"]
+      russh:
+        patterns: ["russh", "russh-sftp"]
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
