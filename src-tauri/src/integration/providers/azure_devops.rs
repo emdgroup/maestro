@@ -9,21 +9,21 @@ pub(crate) const AZDO_API_VERSION: &str = "7.0";
 /// `https://dev.azure.com/myorg/MyProject` → `https://dev.azure.com/myorg`
 /// On-prem URLs are left intact (collection path is required and we can't
 /// distinguish it from a project path without a network call).
+/// Azure DevOps Services only serves HTTPS, so an `http://dev.azure.com` URL is upgraded rather
+/// than sending the PAT in cleartext on the first request.
 pub(crate) fn normalize_azdo_org_url(url: &str) -> String {
     let base = normalize_instance_url(url);
-    let prefix = if base.starts_with("https://dev.azure.com/") {
-        "https://dev.azure.com/"
-    } else if base.starts_with("http://dev.azure.com/") {
-        "http://dev.azure.com/"
-    } else {
+    let prefix = "https://dev.azure.com/";
+    let Some(after_host) = base
+        .strip_prefix(prefix)
+        .or_else(|| base.strip_prefix("http://dev.azure.com/"))
+    else {
         return base;
     };
-    let after_host = &base[prefix.len()..];
-    if let Some(slash_pos) = after_host.find('/') {
-        format!("{}{}", prefix, &after_host[..slash_pos])
-    } else {
-        base
-    }
+    format!(
+        "{prefix}{}",
+        after_host.split('/').next().unwrap_or_default()
+    )
 }
 
 fn html_to_markdown(html: &str) -> String {
@@ -273,6 +273,18 @@ mod tests {
     fn test_normalize_azdo_preserves_clean_cloud_url() {
         assert_eq!(
             normalize_azdo_org_url("https://dev.azure.com/myorg"),
+            "https://dev.azure.com/myorg"
+        );
+    }
+
+    #[test]
+    fn test_normalize_azdo_upgrades_cloud_url_to_https() {
+        assert_eq!(
+            normalize_azdo_org_url("http://dev.azure.com/myorg/MyProject"),
+            "https://dev.azure.com/myorg"
+        );
+        assert_eq!(
+            normalize_azdo_org_url("http://dev.azure.com/myorg"),
             "https://dev.azure.com/myorg"
         );
     }
