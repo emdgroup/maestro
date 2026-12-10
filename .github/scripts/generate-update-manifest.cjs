@@ -2,7 +2,7 @@
 // Assembles latest.json update manifest from per-platform .sig files and uploads to GitHub Release.
 // Runs in the publish CI job after all platform builds complete.
 
-const { execSync } = require("child_process");
+const { execFileSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 
@@ -73,7 +73,7 @@ fs.writeFileSync("latest.json", JSON.stringify(manifest, null, 2));
 console.log("Generated latest.json:", JSON.stringify(manifest, null, 2));
 
 // Upload latest.json to the existing GitHub Release
-execSync(`gh release upload "${tag}" latest.json --clobber`, { stdio: "inherit" });
+execFileSync("gh", ["release", "upload", tag, "latest.json", "--clobber"], { stdio: "inherit" });
 
 // Also upload the updater artifacts so URLs in latest.json resolve
 const updaterFiles = [
@@ -85,8 +85,6 @@ const updaterFiles = [
   macArmSig,
   winExe,
   winSig,
-]
-  .filter(Boolean)
-  .join(" ");
+].filter(Boolean);
 
-execSync(`gh release upload "${tag}" ${updaterFiles} --clobber`, { stdio: "inherit" });
+execFileSync("gh", ["release", "upload", tag, ...updaterFiles, "--clobber"], { stdio: "inherit" });
