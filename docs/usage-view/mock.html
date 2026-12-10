@@ -752,8 +752,16 @@
         const hm = document.getElementById("heatmap");
         hm.style.display = st.days >= 7 ? "" : "none";
         if (st.days > 7) {
+          const escHtml = (s) =>
+            String(s)
+              .replace(/&/g, "&amp;")
+              .replace(/</g, "&lt;")
+              .replace(/>/g, "&gt;")
+              .replace(/"/g, "&quot;")
+              .replace(/'/g, "&#39;");
+          const rangeSubText = escHtml(document.getElementById("range-sub").textContent || "");
           document.getElementById("heat-title").innerHTML =
-            `${st.m === "cost" ? "Cost" : "Tokens"} per day <span class="text-xs text-muted-foreground font-normal">${document.getElementById("range-sub").textContent}</span>`;
+            `${st.m === "cost" ? "Cost" : "Tokens"} per day <span class="text-xs text-muted-foreground font-normal">${rangeSubText}</span>`;
           const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
           const sd = seed(),
             lead = 4,
