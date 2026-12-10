@@ -751,9 +751,14 @@
         // by weekday, anything longer a calendar of days
         const hm = document.getElementById("heatmap");
         hm.style.display = st.days >= 7 ? "" : "none";
+        // the range text goes in as textContent, never as markup
+        const heatTitle = (what) => {
+          const t = document.getElementById("heat-title");
+          t.innerHTML = `${st.m === "cost" ? "Cost" : "Tokens"} ${what} <span class="text-xs text-muted-foreground font-normal"></span>`;
+          t.lastElementChild.textContent = document.getElementById("range-sub").textContent;
+        };
         if (st.days > 7) {
-          document.getElementById("heat-title").innerHTML =
-            `${st.m === "cost" ? "Cost" : "Tokens"} per day <span class="text-xs text-muted-foreground font-normal">${document.getElementById("range-sub").textContent}</span>`;
+          heatTitle("per day");
           const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
           const sd = seed(),
             lead = 4,
@@ -782,15 +787,7 @@
             el.onmouseleave = () => (ht.style.opacity = 0);
           });
         } else if (st.days >= 7) {
-          const heatTitle = document.getElementById("heat-title");
-          const rangeSub = document.getElementById("range-sub");
-          const titlePrefix = document.createTextNode(
-            `${st.m === "cost" ? "Cost" : "Tokens"} by hour and weekday `,
-          );
-          const titleRange = document.createElement("span");
-          titleRange.className = "text-xs text-muted-foreground font-normal";
-          titleRange.textContent = rangeSub.textContent;
-          heatTitle.replaceChildren(titlePrefix, titleRange);
+          heatTitle("by hour and weekday");
           const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
           let cells = [],
             hs = 0;
