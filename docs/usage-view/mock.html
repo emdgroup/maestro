@@ -782,8 +782,15 @@
             el.onmouseleave = () => (ht.style.opacity = 0);
           });
         } else if (st.days >= 7) {
-          document.getElementById("heat-title").innerHTML =
-            `${st.m === "cost" ? "Cost" : "Tokens"} by hour and weekday <span class="text-xs text-muted-foreground font-normal">${document.getElementById("range-sub").textContent}</span>`;
+          const heatTitle = document.getElementById("heat-title");
+          const rangeSub = document.getElementById("range-sub");
+          const titlePrefix = document.createTextNode(
+            `${st.m === "cost" ? "Cost" : "Tokens"} by hour and weekday `,
+          );
+          const titleRange = document.createElement("span");
+          titleRange.className = "text-xs text-muted-foreground font-normal";
+          titleRange.textContent = rangeSub.textContent;
+          heatTitle.replaceChildren(titlePrefix, titleRange);
           const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
           let cells = [],
             hs = 0;
