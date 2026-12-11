@@ -11,7 +11,8 @@ settles it. The open questions at the end come first.
 **Before starting any phase, ask as many questions as needed to eliminate doubt.** Questions come
 first, implementation second, one phase at a time with review in between.
 
-The mock is `docs/bots/mock.html` (five screens, open it in a browser). It is the reference for
+The mock is `docs/bots/mock.html` (five screens, open it in a browser), also on the Maestro canvas
+`bots-mock`; a change to one is made to both. It is the reference for
 visuals; this file is the reference for behaviour.
 
 ## Where it is going
