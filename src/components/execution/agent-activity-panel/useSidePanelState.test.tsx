@@ -205,3 +205,52 @@ describe("review tab on changed files", () => {
     expect(group().unseen).toBe("");
   });
 });
+
+describe("expanding the side panel", () => {
+  beforeEach(() => {
+    groupWidth = 3000;
+    observerCallback = null;
+  });
+
+  // react-resizable-panels 4.25.1+ loses the pre-collapse size when the group is resized while
+  // the panel is collapsed, and expand() then lands back on collapsed.
+  it("restores the size it had when collapsed if expand() leaves it collapsed", () => {
+    let panelCollapsed = false;
+    const handle = {
+      collapse: vi.fn(() => {
+        panelCollapsed = true;
+      }),
+      expand: vi.fn(),
+      isCollapsed: () => panelCollapsed,
+      getSize: () => ({ asPercentage: 35, inPixels: 1050 }),
+      resize: vi.fn(() => {
+        panelCollapsed = false;
+      }),
+    };
+
+    function PanelHarness() {
+      const panel = useSidePanelState({
+        isSelected: true,
+        isPlanPermWithBody: false,
+        pendingPermission: null,
+        handlePermissionRespond: async () => {},
+        setScrollRestoreToken: () => {},
+      });
+      panel.sidePanelRef.current = handle;
+      return (
+        <div ref={panel.groupElementRef} data-group="1">
+          <button type="button" onClick={() => panel.setSidePanelCollapsed(false)}>
+            open
+          </button>
+        </div>
+      );
+    }
+
+    render(<PanelHarness />);
+    expect(handle.collapse).toHaveBeenCalled();
+
+    act(() => screen.getByText("open").click());
+    expect(handle.expand).toHaveBeenCalled();
+    expect(handle.resize).toHaveBeenCalledWith("35%");
+  });
+});
