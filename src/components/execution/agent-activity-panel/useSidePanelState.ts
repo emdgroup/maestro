@@ -36,6 +36,11 @@ export function useSidePanelState({
   const sidePanelRef = usePanelRef();
   const groupElementRef = useRef<HTMLDivElement>(null);
   const manuallyCollapsedRef = useRef(false);
+  /**
+   * The panel's last expanded size, in percent, for when expand() cannot restore it. Starts at
+   * the panel's `defaultSize` in AgentActivityPanel; only recorded while the group has a width.
+   */
+  const expandedSizeRef = useRef(40);
   const didMountRef = useRef(false);
   const [maximized, setMaximized] = useState(false);
   const [sidePanelPlan, setSidePanelPlan] = useState<{
@@ -61,8 +66,21 @@ export function useSidePanelState({
     didMountRef.current = true;
 
     if (needsSync) {
-      if (sidePanelCollapsed) panel.collapse();
-      else panel.expand();
+      if (sidePanelCollapsed) {
+        if (groupElementRef.current?.clientWidth) {
+          expandedSizeRef.current = panel.getSize().asPercentage;
+        }
+        panel.collapse();
+      } else {
+        panel.expand();
+        // ponytail: react-resizable-panels 4.25.1+ overwrites the size expand() restores when the
+        // group is resized while the panel is collapsed (the collapsed percentage moves, and it
+        // records the old one as the pre-collapse size), so expand() lands back on collapsed.
+        // Drop this fallback once the library compares against the previous constraints.
+        if (panel.isCollapsed()) {
+          panel.resize(`${expandedSizeRef.current}%`);
+        }
+      }
     }
 
     const cleanup = setTimeout(() => {
