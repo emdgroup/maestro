@@ -24,6 +24,8 @@ pub struct ActiveSessionInfo {
     /// Which pipeline role this session runs, for a session started from a task. `None` for an
     /// ad-hoc session, and for every PTY shell.
     pub task_role: Option<crate::project::profiles::SessionRole>,
+    /// The bot an ACP session runs as, which the Agents tab groups it under.
+    pub bot_id: Option<String>,
     pub branch_name: Option<String>,
     pub acp_session_id: Option<String>,
     /// The directory the session runs in. Carried so a view can tell which worktree a session is

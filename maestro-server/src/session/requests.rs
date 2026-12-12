@@ -146,6 +146,7 @@ pub(crate) async fn load(
     // Offloaded so the dispatch loop keeps answering while the agent starts and replays the
     // session, which can take as long as the transcript is.
     tokio::spawn(async move {
+        let mut req = req;
         let conn_handle = ensure_and_get_connection(
             &req.agent_id,
             &agent_connections_task,
@@ -159,7 +160,17 @@ pub(crate) async fn load(
         let Some(conn_handle) = conn_handle else {
             return;
         };
-        // A task stage's instructions come back with it, and a bot's soul and memory with it.
+        // A task stage's instructions come back with it, and a bot's soul and memory with it. A
+        // load that does not name the bot takes the one its row keeps.
+        if req.meta.bot_id.is_none() {
+            if let Some(store) = crate::project_store::SHARED.get() {
+                req.meta.bot_id = crate::project_store::bot_of(
+                    &*store.lock().await,
+                    &req.agent_id,
+                    &req.resume_session_id,
+                );
+            }
+        }
         let bot =
             crate::bots::for_session(automation_store.as_ref(), req.meta.bot_id.as_deref()).await;
         let instructions = req

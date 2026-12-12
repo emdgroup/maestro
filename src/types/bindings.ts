@@ -777,7 +777,7 @@ export const commands = {
 	 * here — a local-only repository would otherwise report a failure on every refresh.
 	 */
 	fetchProjectRemote: (projectId: number, force: boolean, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("fetch_project_remote", { projectId, force }, options)),
-	spawnAcpSession: (agentId: string, cwd: string, sessionName: string | null, projectId: number, connection: ConnectionKey, worktreeBranch: string | null, taskId: number | null, taskName: string | null, role: SessionRole | null, options?: InvokeOptions) => typedError<SpawnSessionResult, string>(__TAURI_INVOKE("spawn_acp_session", { agentId, cwd, sessionName, projectId, connection, worktreeBranch, taskId, taskName, role }, options)),
+	spawnAcpSession: (agentId: string, cwd: string, sessionName: string | null, projectId: number, connection: ConnectionKey, worktreeBranch: string | null, taskId: number | null, taskName: string | null, role: SessionRole | null, botId: string | null, options?: InvokeOptions) => typedError<SpawnSessionResult, string>(__TAURI_INVOKE("spawn_acp_session", { agentId, cwd, sessionName, projectId, connection, worktreeBranch, taskId, taskName, role, botId }, options)),
 	sendAcpPrompt: (sessionId: string, content: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("send_acp_prompt", { sessionId, content }, options)),
 	sendAcpPromptStructured: (sessionId: string, contentBlocks: Value, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("send_acp_prompt_structured", { sessionId, contentBlocks }, options)),
 	respondAcpPermission: (sessionId: string, requestId: string, optionId: string | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("respond_acp_permission", { sessionId, requestId, optionId }, options)),
@@ -1183,6 +1183,8 @@ export type ActiveSessionInfo = {
 	 *  ad-hoc session, and for every PTY shell.
 	 */
 	task_role?: SessionRole | null,
+	/**  The bot an ACP session runs as, which the Agents tab groups it under. */
+	bot_id?: string | null,
 	branch_name?: string | null,
 	acp_session_id?: string | null,
 	/**

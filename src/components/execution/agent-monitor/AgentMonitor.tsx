@@ -43,6 +43,8 @@ import {
 import { STAGE_NAMES } from "@/lib/default-profiles";
 import { useAgentProfilesQuery } from "@/services/project.service";
 import { useAutomationRunsQuery } from "@/services/automation.service";
+import { useBotsQuery } from "@/services/bot.service";
+import { BotAvatar } from "@/components/common/BotAvatar";
 import { ACTIVITY_DOT } from "@/components/execution/shared/activityStatus";
 import { ElapsedTime } from "@/components/execution/shared/ElapsedTime";
 import { AgentIcon } from "@/components/common/AgentIcon";
@@ -123,6 +125,17 @@ function getStatusLabel(activityInfo: SessionActivityInfo): string {
  * words on every project and so reads at a glance, while the profile is named by whoever wrote it
  * and is what answers "with which settings".
  */
+/** The bot a session runs as. Its soul and memory may be in the system prompt, out of sight. */
+function BotChip({ bot }: { bot: { name: string; color: string } | undefined }) {
+  if (!bot) return null;
+  return (
+    <span className="flex shrink-0 items-center gap-1 rounded-full border border-border bg-muted/50 py-px pl-0.5 pr-1.5 text-[11px] leading-[14px] text-muted-foreground">
+      <BotAvatar color={bot.color} size="xs" className="size-3.5 rounded-full" />
+      as {bot.name}
+    </span>
+  );
+}
+
 function RoleChip({
   session,
   profileNames,
@@ -491,6 +504,16 @@ export function AgentMonitor({
       session.acp_session_id ? runsBySession.get(session.acp_session_id) : undefined,
     [runsBySession],
   );
+  const { data: bots } = useBotsQuery(projectId ?? null);
+  // A deleted bot's sessions go back to where they would be without one.
+  const botOf = useCallback(
+    (session: MonitorSession) => {
+      const botId = "bot_id" in session ? session.bot_id : null;
+      const bot = botId == null ? undefined : bots?.find((b) => b.id === botId);
+      return bot && { id: bot.id, name: bot.name, color: bot.color };
+    },
+    [bots],
+  );
   // Ranks rather than the activity itself, so a status label ticking over does not re-render the
   // whole monitor: only a session starting or stopping work, or blocking on the user, does.
   const ranks = useSessionActivityStore(
@@ -566,8 +589,9 @@ export function AgentMonitor({
           return run ? { id: run.automation_id, name: run.automation_name } : undefined;
         },
         rankOf,
+        botOf,
       ),
-    [filteredSessions, runOf, rankOf],
+    [filteredSessions, runOf, rankOf, botOf],
   );
   // A search shows every match, folded or not.
   const searching = search.trim() !== "";
@@ -668,6 +692,7 @@ export function AgentMonitor({
           </div>
           <div className="flex items-center gap-2 mt-0.5">
             <RoleChip session={session} profileNames={profileNames} />
+            <BotChip bot={botOf(session)} />
             {session.execution_mode !== "files" && selectedActivityInfo?.status === "stale" ? (
               <>
                 <span className="text-xs text-destructive truncate">
@@ -811,8 +836,8 @@ export function AgentMonitor({
                             groupTitle={groupTitle}
                           />
                         );
-                        if (group.sessions.length === 1) return row(first);
-                        const title = runOf(first)?.automation_name ?? "";
+                        if (group.sessions.length === 1 && !group.bot) return row(first);
+                        const title = group.bot?.name ?? runOf(first)?.automation_name ?? "";
                         const groupRanks = group.sessions.map(rankOf);
                         // Something waiting on the user opens its group, folded or not.
                         const groupOpen =
@@ -825,6 +850,7 @@ export function AgentMonitor({
                               ranks={groupRanks}
                               className="py-1 text-[13px] font-medium"
                             >
+                              {group.bot && <BotAvatar color={group.bot.color} size="xs" />}
                               <span className="truncate">{title}</span>
                             </ListHeader>
                             {groupOpen && group.sessions.map((session) => row(session, title))}

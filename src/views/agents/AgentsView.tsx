@@ -177,6 +177,7 @@ export const AgentsView: React.FC<AgentsViewProps> = ({ projectId, repoPath, con
         projectId: meta.project_id ?? projectId,
         connection,
         worktreeBranch: session.branch_name ?? null,
+        botId: "bot_id" in session ? (session.bot_id ?? null) : null,
       });
       setSelectedSessionId(result.session_id);
       if (lastPrompt != null) {

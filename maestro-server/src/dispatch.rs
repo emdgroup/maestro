@@ -708,6 +708,18 @@ pub(crate) async fn dispatch_message(
                     }
                     Ok(r) => r,
                 };
+                // The bot's agent settings are where its session starts; the user can change them
+                // afterwards like any session's. Queued ahead of the first prompt, as a run's are.
+                if let Some(bot) = &bot {
+                    for command in crate::sessions::settings_commands(
+                        bot.model.clone(),
+                        bot.effort.clone(),
+                        bot.permission_mode.clone(),
+                        result.config_options.as_ref(),
+                    ) {
+                        let _ = result.session.cmd_tx.send(command).await;
+                    }
+                }
                 let response = SpawnResponse {
                     session_id: req.session_id.clone(),
                     acp_session_id: Some(result.acp_session_id),

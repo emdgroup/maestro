@@ -151,6 +151,7 @@ async function probeAgentConfig(
     null,
     null,
     null,
+    null,
   );
 
   try {
@@ -494,6 +495,7 @@ export function useSpawnAcpSessionMutation() {
       taskId,
       taskName,
       role,
+      botId,
     }: {
       agentId: string;
       cwd: string;
@@ -504,6 +506,8 @@ export function useSpawnAcpSessionMutation() {
       taskId?: number | null;
       taskName?: string | null;
       role?: SessionRole | null;
+      /** The bot the session runs as: "New session as". */
+      botId?: string | null;
     }) => {
       return await api.spawnAcpSession(
         agentId,
@@ -515,6 +519,7 @@ export function useSpawnAcpSessionMutation() {
         taskId ?? null,
         taskName ?? null,
         role ?? null,
+        botId ?? null,
       );
     },
     onSuccess: (_data, { projectId }) => {

@@ -19,6 +19,10 @@ vi.mock("@/services/automation.service", () => ({
   useAutomationRunsQuery: () => ({ data: automationRuns.current }),
 }));
 
+vi.mock("@/services/bot.service", () => ({
+  useBotsQuery: () => ({ data: [] }),
+}));
+
 const baseSession = {
   session_id: "1",
   task_id: null,

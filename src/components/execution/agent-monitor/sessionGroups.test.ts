@@ -67,6 +67,31 @@ describe("groupSessions", () => {
     expect(sections[1].groups.map((g) => g.key)).toEqual(["blocked", "idle-task"]);
   });
 
+  it("gathers a bot's sessions under the bot, its automation runs included", () => {
+    const scout = { id: "scout", name: "Scout", color: "violet" };
+    const sections = groupSessions(
+      [
+        session("y1"),
+        session("run"),
+        session("chat"),
+        session("a1"),
+        session("t1", { task_id: 7 }),
+      ],
+      (s) =>
+        s.session_id === "run" ? { id: "digest", name: "Digest" } : automations[s.session_id],
+      () => 2,
+      (s) => (s.session_id === "run" || s.session_id === "chat" ? scout : undefined),
+    );
+    expect(sections.map((s) => [s.key, s.groups.map((g) => g.key)])).toEqual([
+      ["yours", ["y1"]],
+      ["tasks", ["t1"]],
+      ["bots", ["bot:scout"]],
+      ["automations", ["automation:daily"]],
+    ]);
+    expect(sections[2].groups[0].bot).toEqual(scout);
+    expect(sections[2].groups[0].sessions).toHaveLength(2);
+  });
+
   it("leaves empty sections out", () => {
     expect(
       groupSessions(

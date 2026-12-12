@@ -413,6 +413,18 @@ pub fn turn_was_active(conn: &Connection, agent_id: &str, acp_session_id: &str) 
     .unwrap_or(false)
 }
 
+/// The bot a stored conversation runs as, for a load that does not say: reopening one from history
+/// or from a run knows only the agent's ids, and the bot's soul and memory still have to come back.
+pub fn bot_of(conn: &Connection, agent_id: &str, acp_session_id: &str) -> Option<String> {
+    conn.query_row(
+        "SELECT bot_id FROM sessions WHERE agent_id = ?1 AND acp_session_id = ?2",
+        params![agent_id, acp_session_id],
+        |row| row.get(0),
+    )
+    .ok()
+    .flatten()
+}
+
 /// Every live session at once, for a daemon that is stopping or has just started.
 pub fn all_dormant(conn: &Connection, now: DateTime<Utc>) -> Result<(), String> {
     run(
