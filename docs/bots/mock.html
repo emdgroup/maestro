@@ -1263,17 +1263,6 @@
         padding: 26px 40px 30px;
         overflow: auto;
       }
-      .hm-opts {
-        display: flex;
-        gap: 8px;
-        align-items: center;
-        margin-bottom: 8px;
-      }
-      .hm-opts button.on {
-        background: var(--pri);
-        color: var(--pri-fg);
-        border-color: var(--pri);
-      }
       .hm-note {
         font-size: 12px;
         color: var(--mut);
@@ -1368,14 +1357,129 @@
         color: var(--fg);
         margin-right: 4px;
       }
-      .hm-strip {
-        margin-bottom: 26px;
-      }
-      .hm-strip .cards {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
+      .hm-ch {
+        display: flex;
+        align-items: center;
         gap: 12px;
-        margin-top: 10px;
+      }
+      .hm-pill {
+        width: 36px;
+        height: 36px;
+        border-radius: 12px;
+        display: grid;
+        place-items: center;
+        background: rgba(255, 255, 255, 0.05);
+        color: var(--mut);
+      }
+      .hm-bots {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: none;
+        border: 0;
+        padding: 4px 6px;
+        font-size: 12px;
+        color: var(--mut);
+      }
+      .hm-bots:hover {
+        color: var(--fg);
+      }
+      .stack {
+        display: inline-flex;
+      }
+      .stack .av {
+        width: 20px;
+        height: 20px;
+        border-radius: 6px;
+        margin-left: -6px;
+        box-shadow: 0 0 0 2px #2a2932;
+      }
+      .stack .av:first-child {
+        margin-left: 0;
+      }
+      .bd {
+        padding: 20px 22px;
+      }
+      .bd-title {
+        font-size: 24px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+      .rng {
+        color: var(--acc);
+        text-decoration: underline dotted;
+        text-underline-offset: 5px;
+        cursor: pointer;
+      }
+      .bd-cards {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+      .bd-card {
+        text-align: left;
+        background: rgba(255, 255, 255, 0.035);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 12px 14px;
+        opacity: 0.75;
+        font-size: 12px;
+      }
+      .bd-card .v {
+        font-size: 30px;
+        font-weight: 600;
+        line-height: 1.15;
+        margin: 2px 0;
+      }
+      .bd-card.on {
+        opacity: 1;
+        border-color: var(--acc);
+        box-shadow: 0 0 0 1px var(--acc);
+      }
+      .bd-list {
+        display: none;
+      }
+      .bd-list.on {
+        display: block;
+      }
+      .bd-h {
+        font-weight: 600;
+        margin-bottom: 8px;
+      }
+      .bdrow {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 0;
+        border-top: 1px solid var(--line);
+      }
+      .bdrow:first-of-type {
+        border-top: 0;
+      }
+      .av.sm {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+      }
+      .spark {
+        color: var(--acc);
+        fill: currentColor;
+        opacity: 0.7;
+      }
+      .ev {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 6px 0;
+        font-size: 12.5px;
+        border-top: 1px solid var(--line);
+      }
+      .ev:first-of-type {
+        border-top: 0;
+      }
+      .work .av {
+        margin-right: 2px;
       }
     </style>
   </head>
@@ -1513,7 +1617,8 @@
       <button data-s="sess">3 · An ask inside a run</button>
       <button data-s="mem">4 · Bot page: Memory</button>
       <button data-s="new">5 · New bot</button>
-      <button data-s="home">6 · Home: question 6</button>
+      <button data-s="home">6 · Home: the way in</button>
+      <button data-s="bots">7 · Bots dashboard</button>
     </div>
 
     <div class="win" id="win">
@@ -2419,18 +2524,10 @@
 
         <!-- 6. Home: open question 6, option A against option B -->
         <main class="main screen hm" id="s-home">
-          <div class="hm-opts" id="hm-opts">
-            <span class="faint" style="font-size: 12px">Question 6</span>
-            <button class="btn sm on" data-h="a">Option A: need you only</button>
-            <button class="btn sm" data-h="b">Option B: A + suggestions strip</button>
-            <span class="faint" style="font-size: 11.5px; margin-left: 10px"
-              >Purple dashed outline: what the option changes. Everything else is Home today.</span
-            >
-          </div>
-          <div class="hm-note" id="hm-note">
-            A: Home looks as it does today. Scout's open question adds one to need you and fills
-            acme-notes' amber line, the same line a blocking prompt uses now. Suggestions stay on
-            the bot's page.
+          <div class="hm-note">
+            Home stays as it is. Each connection that has bots gets one quiet line in its header
+            (outlined), the way the Usage sparkline is Home's way into the Usage view. It opens that
+            connection's Bots dashboard (screen 7).
           </div>
           <section class="hm-hero">
             <div style="display: flex; gap: 14px; align-items: center">
@@ -2451,9 +2548,8 @@
                 <div class="v" style="color: var(--green)">3</div>
                 <div class="l">working</div>
               </div>
-              <div class="hm-sc chg" style="padding: 0 6px">
-                <span class="dtag" style="top: -20px">A · was 1</span>
-                <div class="v" style="color: var(--amber)">2</div>
+              <div class="hm-sc">
+                <div class="v" style="color: var(--amber)">1</div>
                 <div class="l">need you</div>
               </div>
               <div class="hm-sc">
@@ -2462,70 +2558,44 @@
               </div>
             </div>
           </section>
-          <section class="hm-strip chg" id="hm-strip" style="display: none; padding: 12px">
-            <span class="dtag">B only</span>
-            <div style="display: flex; gap: 8px; align-items: center; font-weight: 600">
-              <svg class="i"><use href="#i-bot" /></svg>From your bots<span
-                class="faint"
-                style="font-weight: 400"
-                >2 suggestions</span
-              >
-            </div>
-            <div class="cards">
-              <div class="hm-pane" style="padding: 12px 14px">
-                <div style="display: flex; gap: 8px; align-items: center">
-                  <div class="av c1 xs">
-                    <svg><use href="#face" /></svg>
-                  </div>
-                  <span class="faint" style="font-size: 11.5px">Scout · acme-notes</span>
-                </div>
-                <div style="font-weight: 600; margin: 6px 0 3px">Quarantine notes-sync.test.ts</div>
-                <div class="faint" style="font-size: 12px">
-                  Failed 3 of the last 10 runs on main, always in the timezone case.
-                </div>
-                <div style="display: flex; gap: 8px; margin-top: 10px">
-                  <button class="btn pri sm">Start</button><button class="btn sm">Dismiss</button>
-                </div>
-              </div>
-              <div class="hm-pane" style="padding: 12px 14px">
-                <div style="display: flex; gap: 8px; align-items: center">
-                  <div class="av c5 xs">
-                    <svg><use href="#face" /></svg>
-                  </div>
-                  <span class="faint" style="font-size: 11.5px">Quill · acme-notes</span>
-                </div>
-                <div style="font-weight: 600; margin: 6px 0 3px">Draft release notes for 0.31</div>
-                <div class="faint" style="font-size: 12px">
-                  14 merged pull requests since 0.30 and no notes yet.
-                </div>
-                <div style="display: flex; gap: 8px; margin-top: 10px">
-                  <button class="btn pri sm">Start</button><button class="btn sm">Dismiss</button>
-                </div>
-              </div>
-            </div>
-          </section>
           <div class="hm-row">
             <div class="hm-pane faint" style="min-height: 64px">+ Add a connection</div>
             <div class="hm-pane faint" style="min-height: 64px">Integrations · GitHub · Linear</div>
           </div>
-          <div class="hm-pane">
-            <div style="display: flex; gap: 8px; align-items: center; font-weight: 600">
-              <svg class="i"><use href="#i-mon" /></svg>This computer<span
-                class="faint"
-                style="font-weight: 400; font-size: 12px"
-                >3 projects</span
-              >
+          <div class="hm-pane" style="margin-bottom: 18px">
+            <div class="hm-ch">
+              <span class="hm-pill"
+                ><svg class="i"><use href="#i-mon" /></svg
+              ></span>
+              <div>
+                <div style="font-weight: 600">This computer</div>
+                <div class="faint" style="font-size: 11px">workstation</div>
+              </div>
+              <span style="flex: 1"></span>
+              <button class="hm-bots chg" data-s="bots" id="bots-entry">
+                <span class="dtag" style="top: -14px">NEW</span>
+                <span class="stack"
+                  ><div class="av xs c1">
+                    <svg><use href="#face" /></svg>
+                  </div>
+                  <div class="av xs c5">
+                    <svg><use href="#face" /></svg>
+                  </div>
+                  <div class="av xs c3">
+                    <svg><use href="#face" /></svg></div
+                ></span>
+                <span><span style="color: var(--amber)">1 question</span> · 4 suggestions ›</span>
+              </button>
+              <span class="faint" style="font-size: 12px">1 automation running</span>
+              <svg class="i faint"><use href="#i-dots" /></svg>
             </div>
             <div class="hm-tiles">
-              <div class="hm-tile" style="border-color: rgba(245, 177, 61, 0.35)">
+              <div class="hm-tile">
                 <div class="nm">
-                  <span>acme-notes</span><span style="color: var(--amber)">Needs you</span>
+                  <span>acme-notes</span><span style="color: var(--green)">Working</span>
                 </div>
                 <div class="faint mono" style="font-size: 11px">~/src/acme-notes</div>
-                <div class="cx chg" style="color: var(--amber); overflow: visible">
-                  <span class="dtag" style="top: -16px">A</span>Scout: What should I do with
-                  notes-sync.test.ts?
-                </div>
+                <div class="cx">Release notes 0.31 running</div>
                 <div class="ct">
                   <span><b>1</b>working</span><span><b>1</b>review</span><span><b>2</b>queued</span>
                 </div>
@@ -2549,6 +2619,343 @@
                 <div class="ct">
                   <span><b>0</b>working</span><span><b>0</b>review</span><span><b>0</b>queued</span>
                 </div>
+              </div>
+            </div>
+          </div>
+          <div class="hm-pane">
+            <div class="hm-ch">
+              <span class="hm-pill"
+                ><svg class="i"><use href="#i-mon" /></svg
+              ></span>
+              <div>
+                <div style="font-weight: 600">build-box</div>
+                <div class="faint" style="font-size: 11px">ssh · build-box.lan</div>
+              </div>
+              <span style="flex: 1"></span>
+              <span class="faint" style="font-size: 12px">No bots, so no line</span>
+              <svg class="i faint"><use href="#i-dots" /></svg>
+            </div>
+          </div>
+        </main>
+
+        <!-- 7. The Bots dashboard of one connection, laid out like the Usage view -->
+        <main class="main screen hm" id="s-bots">
+          <button
+            class="btn ghost"
+            data-s="home"
+            style="align-self: flex-start; padding-left: 0; margin-bottom: 10px"
+          >
+            ‹ Home
+          </button>
+          <div class="hm-pane bd">
+            <div class="bd-title">
+              Bots <span class="faint" style="font-weight: 400">on</span>
+              <span class="rng">This computer ▾</span>
+            </div>
+            <div class="faint" style="font-size: 12px; margin: 4px 0 14px">
+              3 bots in 2 projects · next look-around 12:00 · $12.40 this week
+            </div>
+            <div
+              style="
+                display: flex;
+                gap: 8px;
+                align-items: center;
+                font-size: 12px;
+                margin-bottom: 14px;
+              "
+            >
+              <span class="faint">Filters:</span><button class="btn sm ghost">+ Filter</button>
+            </div>
+            <div class="bd-cards" id="bd-cards">
+              <button class="bd-card on" data-k="need">
+                <div class="faint">Need you</div>
+                <div class="v" style="color: var(--amber)">1</div>
+                <div class="faint" style="font-size: 11.5px">oldest waiting 2 h</div>
+              </button>
+              <button class="bd-card" data-k="sugg">
+                <div class="faint">Suggestions</div>
+                <div class="v">4</div>
+                <div class="faint" style="font-size: 11.5px">from 2 look-arounds today</div>
+              </button>
+              <button class="bd-card" data-k="tasks">
+                <div class="faint">Tasks bots started</div>
+                <div class="v">3</div>
+                <div class="faint" style="font-size: 11.5px">1 in review</div>
+              </button>
+            </div>
+            <div class="bd-list on" id="bd-need">
+              <div class="ask" id="ask3">
+                <div class="who">
+                  <div class="av xs c1">
+                    <svg><use href="#face" /></svg>
+                  </div>
+                  <b>Scout</b><span class="chip">acme-notes</span
+                  ><span class="chip">Morning CI digest #21</span
+                  ><span style="margin-left: auto" class="chip amb">waiting 2 h</span>
+                </div>
+                <div class="ctx">
+                  <code>notes-sync.test.ts</code> failed 3 of the last 10 runs on main, always in
+                  the timezone case.
+                </div>
+                <div class="q">What should I do with notes-sync.test.ts?</div>
+                <div class="opts">
+                  <button class="opt sel">
+                    <span class="dot"></span
+                    ><span
+                      ><span class="lab"
+                        >Quarantine it and queue a task to fix the cause
+                        <span class="rec">RECOMMENDED</span></span
+                      ></span
+                    >
+                  </button>
+                  <button class="opt">
+                    <span class="dot"></span
+                    ><span><span class="lab">Fix the timezone handling now</span></span>
+                  </button>
+                  <button class="opt">
+                    <span class="dot"></span
+                    ><span><span class="lab">Leave it and re-run on failure</span></span>
+                  </button>
+                </div>
+                <div class="own">
+                  <input placeholder="Or answer in your own words" /><button class="btn pri">
+                    Send</button
+                  ><button class="btn">Open the run</button>
+                </div>
+              </div>
+            </div>
+            <div class="bd-list" id="bd-sugg">
+              <div class="sug">
+                <div class="av xs c1">
+                  <svg><use href="#face" /></svg>
+                </div>
+                <div style="min-width: 0">
+                  <div class="tt">Review "Add a --json flag to list"</div>
+                  <div class="why">
+                    You were asked for review 2 days ago and its checks are green.
+                  </div>
+                  <div class="faint" style="font-size: 11px; margin-top: 3px">
+                    Scout · acme-notes
+                  </div>
+                </div>
+                <div class="acts">
+                  <button class="btn sm pri">Start</button
+                  ><button class="btn sm ghost dismiss">Dismiss</button>
+                </div>
+              </div>
+              <div class="sug">
+                <div class="av xs c1">
+                  <svg><use href="#face" /></svg>
+                </div>
+                <div style="min-width: 0">
+                  <div class="tt">Rebase task-9 "Write the man page"</div>
+                  <div class="why">
+                    main moved 14 commits since it started, two of them touch docs/.
+                  </div>
+                  <div class="faint" style="font-size: 11px; margin-top: 3px">
+                    Scout · acme-notes
+                  </div>
+                </div>
+                <div class="acts">
+                  <button class="btn sm pri">Start</button
+                  ><button class="btn sm ghost dismiss">Dismiss</button>
+                </div>
+              </div>
+              <div class="sug">
+                <div class="av xs c1">
+                  <svg><use href="#face" /></svg>
+                </div>
+                <div style="min-width: 0">
+                  <div class="tt">Close issue "Crash on empty notes file"</div>
+                  <div class="why">Fixed by #40, merged yesterday; the issue is still open.</div>
+                  <div class="faint" style="font-size: 11px; margin-top: 3px">
+                    Scout · acme-notes
+                  </div>
+                </div>
+                <div class="acts">
+                  <button class="btn sm pri">Start</button
+                  ><button class="btn sm ghost dismiss">Dismiss</button>
+                </div>
+              </div>
+              <div class="sug">
+                <div class="av xs c5">
+                  <svg><use href="#face" /></svg>
+                </div>
+                <div style="min-width: 0">
+                  <div class="tt">Draft release notes for 0.31</div>
+                  <div class="why">14 merged pull requests since 0.30 and no notes yet.</div>
+                  <div class="faint" style="font-size: 11px; margin-top: 3px">
+                    Quill · acme-notes
+                  </div>
+                </div>
+                <div class="acts">
+                  <button class="btn sm pri">Start</button
+                  ><button class="btn sm ghost dismiss">Dismiss</button>
+                </div>
+              </div>
+            </div>
+            <div class="bd-list" id="bd-tasks">
+              <div class="rowcard">
+                <div class="work">
+                  <div class="av xs c1">
+                    <svg><use href="#face" /></svg>
+                  </div>
+                  <span class="tid mono">task-14</span
+                  ><span style="flex: 1"
+                    >Quarantine the flaky notes-sync test
+                    <span class="faint" style="font-size: 11px">· Scout · acme-notes</span></span
+                  ><span class="col ip">IN PROGRESS</span
+                  ><span class="chip blu">● acting 0:41</span>
+                </div>
+                <div class="work">
+                  <div class="av xs c1">
+                    <svg><use href="#face" /></svg>
+                  </div>
+                  <span class="tid mono">task-12</span
+                  ><span style="flex: 1"
+                    >Add shell completions
+                    <span class="faint" style="font-size: 11px">· Scout · acme-notes</span></span
+                  ><span class="col rv">REVIEW</span
+                  ><span class="chip run">PR #44 checks green</span>
+                </div>
+                <div class="work">
+                  <div class="av xs c3">
+                    <svg><use href="#face" /></svg>
+                  </div>
+                  <span class="tid mono">task-3</span
+                  ><span style="flex: 1"
+                    >Bump vite to 7.2
+                    <span class="faint" style="font-size: 11px">· Patch · web-shop</span></span
+                  ><span class="col dn">QUEUE</span><span class="chip">waiting for a slot</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="hm-row" style="margin-top: 18px">
+            <div class="hm-pane">
+              <div class="bd-h">Bots <span class="faint">· cost this week</span></div>
+              <div class="bdrow">
+                <div class="av sm c1">
+                  <svg><use href="#face" /></svg>
+                </div>
+                <div style="flex: 1; min-width: 0">
+                  <div style="font-weight: 600">
+                    Scout
+                    <span class="faint" style="font-weight: 400; font-size: 11.5px"
+                      >acme-notes</span
+                    >
+                  </div>
+                  <div class="faint" style="font-size: 11.5px">Ran 2 h ago · look-around 12:00</div>
+                </div>
+                <span style="font-size: 11.5px; color: var(--amber)">Needs you</span
+                ><svg class="spark" width="47" height="18">
+                  <rect x="0" y="12" width="5" height="6" rx="1.5" />
+                  <rect x="7" y="9" width="5" height="9" rx="1.5" />
+                  <rect x="14" y="14" width="5" height="4" rx="1.5" />
+                  <rect x="21" y="6" width="5" height="12" rx="1.5" />
+                  <rect x="28" y="10" width="5" height="8" rx="1.5" />
+                  <rect x="35" y="4" width="5" height="14" rx="1.5" />
+                  <rect x="42" y="8" width="5" height="10" rx="1.5" /></svg
+                ><span class="mono" style="font-size: 12px; width: 48px; text-align: right"
+                  >$8.10</span
+                ><svg class="i faint"><use href="#i-right" /></svg>
+              </div>
+              <div class="bdrow">
+                <div class="av sm c5">
+                  <svg><use href="#face" /></svg>
+                </div>
+                <div style="flex: 1; min-width: 0">
+                  <div style="font-weight: 600">
+                    Quill
+                    <span class="faint" style="font-weight: 400; font-size: 11.5px"
+                      >acme-notes</span
+                    >
+                  </div>
+                  <div class="faint" style="font-size: 11.5px">Running for 2m · next Fri 17:00</div>
+                </div>
+                <span style="font-size: 11.5px; color: var(--green)">Working</span
+                ><svg class="spark" width="47" height="18">
+                  <rect x="0" y="16" width="5" height="2" rx="1.5" />
+                  <rect x="7" y="16" width="5" height="2" rx="1.5" />
+                  <rect x="14" y="15" width="5" height="3" rx="1.5" />
+                  <rect x="21" y="16" width="5" height="2" rx="1.5" />
+                  <rect x="28" y="6" width="5" height="12" rx="1.5" />
+                  <rect x="35" y="16" width="5" height="2" rx="1.5" />
+                  <rect x="42" y="12" width="5" height="6" rx="1.5" /></svg
+                ><span class="mono" style="font-size: 12px; width: 48px; text-align: right"
+                  >$3.25</span
+                ><svg class="i faint"><use href="#i-right" /></svg>
+              </div>
+              <div class="bdrow" style="opacity: 0.55">
+                <div class="av sm c3">
+                  <svg><use href="#face" /></svg>
+                </div>
+                <div style="flex: 1; min-width: 0">
+                  <div style="font-weight: 600">
+                    Patch
+                    <span class="faint" style="font-weight: 400; font-size: 11.5px">web-shop</span>
+                  </div>
+                  <div class="faint" style="font-size: 11.5px">Ran Mon 09:00 · paused</div>
+                </div>
+                <span style="font-size: 11.5px; color: var(--mut2)">Paused</span
+                ><svg class="spark" width="47" height="18">
+                  <rect x="0" y="8" width="5" height="10" rx="1.5" />
+                  <rect x="7" y="16" width="5" height="2" rx="1.5" />
+                  <rect x="14" y="16" width="5" height="2" rx="1.5" />
+                  <rect x="21" y="16" width="5" height="2" rx="1.5" />
+                  <rect x="28" y="16" width="5" height="2" rx="1.5" />
+                  <rect x="35" y="16" width="5" height="2" rx="1.5" />
+                  <rect x="42" y="16" width="5" height="2" rx="1.5" /></svg
+                ><span class="mono" style="font-size: 12px; width: 48px; text-align: right"
+                  >$1.05</span
+                ><svg class="i faint"><use href="#i-right" /></svg>
+              </div>
+            </div>
+            <div class="hm-pane">
+              <div class="bd-h">Today</div>
+              <div class="ev">
+                <span class="mono faint" style="width: 40px; flex: none">11:58</span>
+                <div class="av xs c5">
+                  <svg><use href="#face" /></svg>
+                </div>
+                <span><b>Quill</b> started Release notes 0.31 #7</span>
+              </div>
+              <div class="ev">
+                <span class="mono faint" style="width: 40px; flex: none">09:06</span>
+                <div class="av xs c1">
+                  <svg><use href="#face" /></svg>
+                </div>
+                <span><b>Scout</b> asked "What should I do with notes-sync.test.ts?"</span>
+              </div>
+              <div class="ev">
+                <span class="mono faint" style="width: 40px; flex: none">09:04</span>
+                <div class="av xs c1">
+                  <svg><use href="#face" /></svg>
+                </div>
+                <span><b>Scout</b> remembered 1 line</span>
+              </div>
+              <div class="ev">
+                <span class="mono faint" style="width: 40px; flex: none">08:01</span>
+                <div class="av xs c1">
+                  <svg><use href="#face" /></svg>
+                </div>
+                <span><b>Scout</b> looked around: 3 suggestions</span>
+              </div>
+              <div class="ev">
+                <span class="mono faint" style="width: 40px; flex: none">06:40</span>
+                <div class="av xs c1">
+                  <svg><use href="#face" /></svg>
+                </div>
+                <span><b>Scout</b> triaged issue #57 (Triage new issues #12)</span>
+              </div>
+              <div class="ev">
+                <span class="mono faint" style="width: 40px; flex: none">03:12</span>
+                <div class="av xs c1">
+                  <svg><use href="#face" /></svg>
+                </div>
+                <span
+                  ><b>Scout</b> tidied its memory: −3 +1 lines <span class="faint">Undo</span></span
+                >
               </div>
             </div>
           </div>
@@ -2691,17 +3098,7 @@
         mem: "s-bot",
         new: "s-list",
         home: "s-home",
-      };
-      function homeOpt(o) {
-        document
-          .querySelectorAll("#hm-opts button")
-          .forEach((b) => b.classList.toggle("on", b.dataset.h === o));
-        document.getElementById("hm-strip").style.display = o === "b" ? "" : "none";
-        document.getElementById("hm-note").textContent = NOTES[o];
-      }
-      const NOTES = {
-        a: "A: Home looks as it does today. Scout's open question adds one to need you and fills acme-notes' amber line, the same line a blocking prompt uses now. Suggestions stay on the bot's page.",
-        b: "B: everything in A, plus a From your bots strip under the hero with the newest suggestions and Start / Dismiss. It changes the frozen Home design.",
+        bots: "s-bots",
       };
       function bot(tab) {
         document
@@ -2719,7 +3116,7 @@
           .forEach((s) => s.classList.toggle("on", s.id === screens[name]));
         document.getElementById("s-new").style.display = name === "new" ? "grid" : "none";
         const sess = name === "sess";
-        const home = name === "home";
+        const home = name === "home" || name === "bots";
         document.getElementById("side").style.display = sess || home ? "none" : "";
         document.getElementById("nav-agents").classList.toggle("on", sess);
         document.getElementById("nav-coll").classList.toggle("on", !sess && !home);
@@ -2731,7 +3128,13 @@
         const t = e.target.closest("button, [data-go]");
         if (!t) return;
         if (t.dataset.s) return go(t.dataset.s);
-        if (t.dataset.h) return homeOpt(t.dataset.h);
+        if (t.dataset.k) {
+          document.querySelectorAll(".bd-card").forEach((c) => c.classList.toggle("on", c === t));
+          document
+            .querySelectorAll(".bd-list")
+            .forEach((l) => l.classList.toggle("on", l.id === "bd-" + t.dataset.k));
+          return;
+        }
         if (t.dataset.go) return go(t.dataset.go);
         if (t.dataset.b) return bot(t.dataset.b);
         if (t.dataset.bGo) return bot(t.dataset.bGo);

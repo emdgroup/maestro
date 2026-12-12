@@ -12,7 +12,7 @@ each phase's own questions are asked.
 **Before starting any phase, ask as many questions as needed to eliminate doubt.** Questions come
 first, implementation second, one phase at a time with review in between.
 
-The mock is `docs/bots/mock.html` (six screens, open it in a browser), also on the Maestro canvas
+The mock is `docs/bots/mock.html` (seven screens, open it in a browser), also on the Maestro canvas
 `bots-mock`; a change to one is made to both. It is the reference for visuals; this file is the
 reference for behaviour.
 
@@ -115,6 +115,7 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 | 1     | Preamble, memory tools, Bots page, "New session as"         | Proposed |
 | 2     | `leave_question`: durable asks and Needs you                | Proposed |
 | 3     | Look-around and Suggestions                                 | Proposed |
+| 3b    | The Bots dashboard, one per connection                      | Proposed |
 | 4     | Memory upkeep                                               | Proposed |
 | 5     | Workers are tasks: queue, wake on outcome, usage-limit gate | Proposed |
 | 6     | Templates and their skills                                  | Proposed |
@@ -165,8 +166,8 @@ permission gate. What is new is a small record, two files, three MCP tools and t
   daemon; an invalid ask is refused with the reason so the agent can retry.
 - The daemon stores the ask (`asks` table: id, project, session or run or task, bot, payload,
   created_at, answered_at, answer). The tool returns "Asked. End your turn." The session stays open.
-- The ask counts toward Home's **need you** number and the board's **Needs me** filter (for a task),
-  and shows as an amber card in three places: the bot's Home tab, the automation run row ("waiting
+- The ask counts toward the board's **Needs me** filter (for a task) and the Bots dashboard's
+  **Need you** card (phase 3b), and shows as an amber card in three places: the bot's Home tab, the automation run row ("waiting
   on you"), and the session itself (mock screens 2 and 3). The card has one button per option, the
   recommended one marked, and a text box for an answer in the user's own words.
 - **Answering:** the answer is sent as the next prompt of the same session when it is still open. When
@@ -176,9 +177,8 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 - Live elicitations (Claude Code's `AskUserQuestion` and the like) stay as they are, untouched.
   `leave_question` is for questions that may wait hours; the tool description and the bot preamble
   say which to use when (see the decisions above).
-- **Home** (decision pending, mock screen 6): option A counts open questions in the existing
-  **need you** number and puts the question in the project tile's amber line, which already shows a
-  blocking prompt. Option B adds a "From your bots" strip of suggestions under the hero.
+- Home's numbers and project tiles do not show asks (proposed, see the open question). Asks reach
+  Home through the connection's line into the Bots dashboard (phase 3b).
 
 ## Phase 3: look-around and Suggestions
 
@@ -195,6 +195,36 @@ permission gate. What is new is a small record, two files, three MCP tools and t
   Queue with `ask` as its description (locked), **Dismiss** records the title so the
   next look-around is told never to suggest it again. Each run gets the open, started and dismissed
   titles, like Orca's prompt.
+
+## Phase 3b: the Bots dashboard, one per connection
+
+A screen of its own, like the Usage view (`docs/usage-view/design.md`), but for one connection: the
+bots of every project on it, what they wait on, what they suggest and what they started. Mock
+screens 6 and 7. Proposed on 2026-12-12 after options A and B for Home were turned down.
+
+- **Why per connection.** Bots, asks and suggestions live in that connection's daemon, so one
+  request (`BotsSummary { }`, answered from every project the daemon holds) fills the screen. No
+  mirror is needed, unlike usage; a connection that is not attached has no dashboard.
+- **The way in** (mock screen 6). Home does not change, except for one quiet line in the header of
+  a connection that has bots, before its status: the bots' avatars stacked, then
+  `1 question · 4 suggestions ›` in muted `text-xs`, `1 question` in amber while there is one. A
+  connection without bots shows nothing. It opens the dashboard the way the Usage tile opens the
+  Usage view: same transition, `‹ Home` above the panel outside the glass.
+- **Title** `Bots on This computer ▾`; the connection is the control, accent coloured with a dotted
+  underline, and switches to another attached connection that has bots. Under it in muted `text-xs`:
+  bots and projects counted, the next look-around, the bots' cost this week (from the usage mirror).
+- **Filters**: `+ Filter` with two checklists, Projects and Bots, as in the Usage view.
+- **Three cards**, which double as the switch for the list under them, as Cost and Tokens do in the
+  Usage view: **Need you** (count, oldest waiting), **Suggestions** (count, from how many
+  look-arounds today), **Tasks bots started** (open count, how many in review).
+  - _Need you_: the ask cards, each with its bot, project and run, answerable in place, plus
+    `Open the run`.
+  - _Suggestions_: every open suggestion with its bot and project, **Start** and **Dismiss**.
+  - _Tasks bots started_: open tasks with bot, project, column and live state.
+- **Bots** and **Today**, two panels side by side under it. _Bots_: one row per bot with its
+  project, state, last and next run, a 7-day cost sparkline and the week's cost; a row opens the
+  bot's page in its project. _Today_: the day's bot events newest first (runs started, asks,
+  memory lines, look-arounds, tidy-ups with Undo).
 
 ## Phase 4: memory upkeep
 
@@ -239,12 +269,12 @@ enforces and what the bot is only told.
 
 ## Open questions (answer before phase 0)
 
-1. **Home dashboard** (mock screen 6, the changes outlined in purple). Option A: Home's layout does
-   not change; an open question adds to the **need you** number and shows in the project tile's
-   amber line, as a blocking prompt does today. Option B: A, plus a "From your bots" strip of
-   suggestions under the hero, with Start and Dismiss. The Home design is frozen, so B is a design
-   change.
+1. **The Bots dashboard** (phase 3b, mock screens 6 and 7). Is this the dashboard you meant?
+2. **Home's need you number.** Proposed: a bot's open question does not add to it, and stays on the
+   connection's line and in the dashboard. Or should it count, as a blocking prompt does?
 
 Settled on 2026-12-12: the name (Bots), the scope (one project), the place (Collections), the
 question tool (open to every session, named so it does not compete with the agent's own), Start
-(straight to Queue), and the Agents tab grouping (a Bots section).
+(straight to Queue), and the Agents tab grouping (a Bots section). For Home, options A (asks in
+the need you number and the tile's amber line) and B (a suggestions strip on Home) were turned down
+in favour of a dashboard per connection.
