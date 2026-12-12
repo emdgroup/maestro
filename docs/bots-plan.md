@@ -6,8 +6,8 @@ Working plan for Bots, drafted on 2026-12-12 from a study of Orca's bots (`stabl
 a later session does not re-litigate them.
 
 **Status: proposal.** The decisions under "Decisions that span every phase" were settled by the
-user on 2026-12-12. One question is still open (end of file). Phase details stay proposals until
-each phase's own questions are asked.
+user on 2026-12-12, and no question is open. Phase details stay proposals until each phase's own
+questions are asked.
 
 **Before starting any phase, ask as many questions as needed to eliminate doubt.** Questions come
 first, implementation second, one phase at a time with review in between.
@@ -101,6 +101,9 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 - **Bot sessions are grouped under Bots in the Agents tab**, the way automation runs are grouped
   under Automations: a **Bots** section, one group per bot, holding its automation runs, look-arounds
   and "New session as" sessions (mock screen 3). A bot's runs leave the Automations section.
+- **Each connection has a Bots dashboard** (phase 3b, mock screens 6 and 7), reached from one line in
+  the connection's header on Home. Home gets no other bot UI.
+- **A bot's open question counts in Home's need you number**, as a blocking prompt does.
 - **The model is told, the daemon enforces.** Where Orca enforces something (read-only look-around,
   tool-less tidy-up, memory writes) Maestro enforces it in the daemon's permission gate and MCP
   tools. Everything else is a rule in the preamble, and the docs say which is which.
@@ -115,7 +118,7 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 | 1     | Preamble, memory tools, Bots page, "New session as"         | Proposed |
 | 2     | `leave_question`: durable asks and Needs you                | Proposed |
 | 3     | Look-around and Suggestions                                 | Proposed |
-| 3b    | The Bots dashboard, one per connection                      | Proposed |
+| 3b    | The Bots dashboard, one per connection                      | Locked   |
 | 4     | Memory upkeep                                               | Proposed |
 | 5     | Workers are tasks: queue, wake on outcome, usage-limit gate | Proposed |
 | 6     | Templates and their skills                                  | Proposed |
@@ -166,8 +169,8 @@ permission gate. What is new is a small record, two files, three MCP tools and t
   daemon; an invalid ask is refused with the reason so the agent can retry.
 - The daemon stores the ask (`asks` table: id, project, session or run or task, bot, payload,
   created_at, answered_at, answer). The tool returns "Asked. End your turn." The session stays open.
-- The ask counts toward the board's **Needs me** filter (for a task) and the Bots dashboard's
-  **Need you** card (phase 3b), and shows as an amber card in three places: the bot's Home tab, the automation run row ("waiting
+- The ask counts toward Home's **need you** number (locked: as a blocking prompt does), the board's
+  **Needs me** filter (for a task) and the Bots dashboard's **Need you** card (phase 3b), and shows as an amber card in three places: the bot's Home tab, the automation run row ("waiting
   on you"), and the session itself (mock screens 2 and 3). The card has one button per option, the
   recommended one marked, and a text box for an answer in the user's own words.
 - **Answering:** the answer is sent as the next prompt of the same session when it is still open. When
@@ -177,8 +180,8 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 - Live elicitations (Claude Code's `AskUserQuestion` and the like) stay as they are, untouched.
   `leave_question` is for questions that may wait hours; the tool description and the bot preamble
   say which to use when (see the decisions above).
-- Home's numbers and project tiles do not show asks (proposed, see the open question). Asks reach
-  Home through the connection's line into the Bots dashboard (phase 3b).
+- On Home an ask adds to need you; the project tiles do not show it. The connection's line into the
+  Bots dashboard (phase 3b) names it, `1 question` in amber, so the number has a visible source.
 
 ## Phase 3: look-around and Suggestions
 
@@ -200,7 +203,7 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 
 A screen of its own, like the Usage view (`docs/usage-view/design.md`), but for one connection: the
 bots of every project on it, what they wait on, what they suggest and what they started. Mock
-screens 6 and 7. Proposed on 2026-12-12 after options A and B for Home were turned down.
+screens 6 and 7. Locked on 2026-12-12, after options A and B for Home were turned down.
 
 - **Why per connection.** Bots, asks and suggestions live in that connection's daemon, so one
   request (`BotsSummary { }`, answered from every project the daemon holds) fills the screen. No
@@ -267,14 +270,13 @@ enforces and what the bot is only told.
   connector and waits for demand.
 - **Who can ask**, groups, team sharing, the mobile app, importing a bot from another app.
 
-## Open questions (answer before phase 0)
+## Open questions
 
-1. **The Bots dashboard** (phase 3b, mock screens 6 and 7). Is this the dashboard you meant?
-2. **Home's need you number.** Proposed: a bot's open question does not add to it, and stays on the
-   connection's line and in the dashboard. Or should it count, as a blocking prompt does?
+None before phase 0.
 
 Settled on 2026-12-12: the name (Bots), the scope (one project), the place (Collections), the
 question tool (open to every session, named so it does not compete with the agent's own), Start
 (straight to Queue), and the Agents tab grouping (a Bots section). For Home, options A (asks in
 the need you number and the tile's amber line) and B (a suggestions strip on Home) were turned down
-in favour of a dashboard per connection.
+in favour of a dashboard per connection (phase 3b, as mocked), and a bot's open question counts in
+Home's need you number.
