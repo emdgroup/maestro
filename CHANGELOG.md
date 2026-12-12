@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.2](https://github.com/emdgroup/maestro/compare/v1.0.1...v1.0.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* **execution:** slide the side panel open instead of growing into a gap ([#696](https://github.com/emdgroup/maestro/issues/696)) ([bfb7594](https://github.com/emdgroup/maestro/commit/bfb75940e25885b0686f22f0bdbb9ca167ed7be9))
+
 ## [1.0.1](https://github.com/emdgroup/maestro/compare/v1.0.0...v1.0.1) (2026-12-11)
 
 
