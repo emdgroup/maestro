@@ -1213,6 +1213,170 @@
       .bscreen.on {
         display: flex;
       }
+      /* agents list sections, after AgentMonitor's ListHeader */
+      .lh {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        height: 30px;
+        padding: 8px 8px 0;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        color: var(--mut);
+      }
+      .lh span {
+        font-weight: 400;
+        opacity: 0.7;
+      }
+      .gh {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        padding: 4px 8px;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--mut);
+      }
+      /* what an option changes, on the Home screen and in the Agents list */
+      .chg {
+        position: relative;
+        outline: 1.5px dashed var(--acc);
+        outline-offset: 3px;
+        border-radius: 10px;
+      }
+      .dtag {
+        position: absolute;
+        top: -9px;
+        right: 4px;
+        z-index: 1;
+        background: var(--acc);
+        color: var(--pri-fg);
+        font-size: 9.5px;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        padding: 1px 6px;
+        border-radius: 5px;
+      }
+      /* 6. Home, after src/views/home */
+      .hm {
+        padding: 26px 40px 30px;
+        overflow: auto;
+      }
+      .hm-opts {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+      .hm-opts button.on {
+        background: var(--pri);
+        color: var(--pri-fg);
+        border-color: var(--pri);
+      }
+      .hm-note {
+        font-size: 12px;
+        color: var(--mut);
+        margin-bottom: 26px;
+        max-width: 820px;
+      }
+      .hm-hero {
+        display: flex;
+        align-items: flex-end;
+        gap: 48px;
+        margin-bottom: 34px;
+      }
+      .hm-logo {
+        width: 56px;
+        height: 56px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, #b99cf7, #6c4fd1);
+      }
+      .hm-scores {
+        margin-left: auto;
+        display: flex;
+        gap: 38px;
+        align-items: flex-end;
+      }
+      .hm-sc .v {
+        font-size: 46px;
+        line-height: 1;
+        font-weight: 600;
+        letter-spacing: -0.025em;
+      }
+      .hm-sc .l {
+        margin-top: 4px;
+        font-size: 12px;
+        color: var(--mut);
+      }
+      .hm-pane {
+        background: rgba(255, 255, 255, 0.035);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 16px;
+      }
+      .hm-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+        margin-bottom: 18px;
+      }
+      .hm-tiles {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-top: 12px;
+      }
+      .hm-tile {
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 14px;
+        min-height: 124px;
+        display: flex;
+        flex-direction: column;
+      }
+      .hm-tile .nm {
+        font-size: 16px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        display: flex;
+      }
+      .hm-tile .nm span:last-child {
+        margin-left: auto;
+        font-size: 11px;
+        font-weight: 500;
+      }
+      .hm-tile .cx {
+        margin-top: 8px;
+        font-size: 12px;
+        color: var(--mut);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .hm-tile .ct {
+        margin-top: auto;
+        display: flex;
+        gap: 16px;
+        padding-top: 10px;
+        font-size: 11.5px;
+        color: var(--mut);
+      }
+      .hm-tile .ct b {
+        font-size: 18px;
+        color: var(--fg);
+        margin-right: 4px;
+      }
+      .hm-strip {
+        margin-bottom: 26px;
+      }
+      .hm-strip .cards {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-top: 10px;
+      }
     </style>
   </head>
   <body>
@@ -1349,6 +1513,7 @@
       <button data-s="sess">3 · An ask inside a run</button>
       <button data-s="mem">4 · Bot page: Memory</button>
       <button data-s="new">5 · New bot</button>
+      <button data-s="home">6 · Home: question 6</button>
     </div>
 
     <div class="win" id="win">
@@ -1671,8 +1836,8 @@
                     </div>
                   </div>
                   <div class="faint" style="font-size: 11.5px">
-                    Start makes a task in Planning with the suggestion as its prompt. A dismissed
-                    suggestion is never offered again.
+                    Start queues a task with the suggestion as its prompt. A dismissed suggestion is
+                    never offered again.
                   </div>
                 </div>
 
@@ -1972,34 +2137,21 @@
           </div>
           <div class="sess">
             <div class="slist">
-              <div class="si on">
-                <div class="av sq c1">
-                  <svg><use href="#face" /></svg>
-                </div>
-                <div class="sb">
-                  <div class="n">
-                    <span>Morning CI digest #21</span><span class="h mono">#7a1c03e2</span>
-                  </div>
-                  <div class="s">
-                    <span class="stg">Scout</span><span style="color: var(--amber)">Needs you</span
-                    ><span class="ago mono">2h ago</span>
-                  </div>
-                </div>
-              </div>
               <div class="si">
-                <div class="av sq c5">
+                <div class="av sq c3">
                   <svg><use href="#face" /></svg>
                 </div>
                 <div class="sb">
                   <div class="n">
-                    <span>Release notes 0.31 #7</span><span class="h mono">#c09d41aa</span>
+                    <span>Look at the auth flow</span><span class="h mono">#2b7e10aa</span>
                   </div>
                   <div class="s">
-                    <span class="stg">Quill</span><span style="color: var(--green)">Working</span
-                    ><span class="ago mono">2m ago</span>
+                    <span class="stg">Claude Code</span><span style="color: var(--mut)">Idle</span
+                    ><span class="ago mono">1h ago</span>
                   </div>
                 </div>
               </div>
+              <div class="lh">TASKS <span>2</span></div>
               <div class="si">
                 <div class="av sq c2">
                   <svg><use href="#face" /></svg>
@@ -2015,20 +2167,6 @@
                 </div>
               </div>
               <div class="si">
-                <div class="av sq c1">
-                  <svg><use href="#face" /></svg>
-                </div>
-                <div class="sb">
-                  <div class="n">
-                    <span>Triage new issues #12</span><span class="h mono">#15452986</span>
-                  </div>
-                  <div class="s">
-                    <span class="stg">Scout</span><span style="color: var(--green)">Done</span
-                    ><span class="ago mono">3h ago</span>
-                  </div>
-                </div>
-              </div>
-              <div class="si">
                 <div class="av sq c2">
                   <svg><use href="#face" /></svg>
                 </div>
@@ -2039,6 +2177,75 @@
                   <div class="s">
                     <span class="stg">Review</span><span style="color: var(--green)">Done</span
                     ><span class="ago mono">5h ago</span>
+                  </div>
+                </div>
+              </div>
+              <div class="chg">
+                <span class="dtag">NEW: Bots section</span>
+                <div class="lh">BOTS <span>3</span></div>
+                <div class="gh">
+                  <svg class="i s"><use href="#i-chev" /></svg>
+                  <div class="av c1 xs">
+                    <svg><use href="#face" /></svg>
+                  </div>
+                  Scout
+                </div>
+                <div class="si on">
+                  <div class="av sq c1">
+                    <svg><use href="#face" /></svg>
+                  </div>
+                  <div class="sb">
+                    <div class="n">
+                      <span>Morning CI digest #21</span><span class="h mono">#7a1c03e2</span>
+                    </div>
+                    <div class="s">
+                      <span class="stg">Scout</span
+                      ><span style="color: var(--amber)">Needs you</span
+                      ><span class="ago mono">2h ago</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="si">
+                  <div class="av sq c1">
+                    <svg><use href="#face" /></svg>
+                  </div>
+                  <div class="sb">
+                    <div class="n">
+                      <span>Triage new issues #12</span><span class="h mono">#15452986</span>
+                    </div>
+                    <div class="s">
+                      <span class="stg">Scout</span><span style="color: var(--green)">Done</span
+                      ><span class="ago mono">3h ago</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="si">
+                  <div class="av sq c5">
+                    <svg><use href="#face" /></svg>
+                  </div>
+                  <div class="sb">
+                    <div class="n">
+                      <span>Release notes 0.31 #7</span><span class="h mono">#c09d41aa</span>
+                    </div>
+                    <div class="s">
+                      <span class="stg">Quill</span><span style="color: var(--green)">Working</span
+                      ><span class="ago mono">2m ago</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="lh">AUTOMATIONS <span>1</span></div>
+              <div class="si">
+                <div class="av sq c4">
+                  <svg><use href="#face" /></svg>
+                </div>
+                <div class="sb">
+                  <div class="n">
+                    <span>Nightly dependency bump #4</span><span class="h mono">#90e1b2c3</span>
+                  </div>
+                  <div class="s">
+                    <span class="stg">Automation</span><span style="color: var(--green)">Done</span
+                    ><span class="ago mono">9h ago</span>
                   </div>
                 </div>
               </div>
@@ -2209,6 +2416,143 @@
             </div>
           </div>
         </main>
+
+        <!-- 6. Home: open question 6, option A against option B -->
+        <main class="main screen hm" id="s-home">
+          <div class="hm-opts" id="hm-opts">
+            <span class="faint" style="font-size: 12px">Question 6</span>
+            <button class="btn sm on" data-h="a">Option A: need you only</button>
+            <button class="btn sm" data-h="b">Option B: A + suggestions strip</button>
+            <span class="faint" style="font-size: 11.5px; margin-left: 10px"
+              >Purple dashed outline: what the option changes. Everything else is Home today.</span
+            >
+          </div>
+          <div class="hm-note" id="hm-note">
+            A: Home looks as it does today. Scout's open question adds one to need you and fills
+            acme-notes' amber line, the same line a blocking prompt uses now. Suggestions stay on
+            the bot's page.
+          </div>
+          <section class="hm-hero">
+            <div style="display: flex; gap: 14px; align-items: center">
+              <div class="hm-logo"></div>
+              <div>
+                <div style="font-size: 26px; font-weight: 600; letter-spacing: -0.025em">
+                  Maestro
+                </div>
+                <div class="faint" style="font-size: 12px">Conduct your agents in concert</div>
+              </div>
+            </div>
+            <div class="hm-scores">
+              <div class="hm-sc">
+                <div class="v" style="font-size: 30px">$4.12</div>
+                <div class="l">today</div>
+              </div>
+              <div class="hm-sc">
+                <div class="v" style="color: var(--green)">3</div>
+                <div class="l">working</div>
+              </div>
+              <div class="hm-sc chg" style="padding: 0 6px">
+                <span class="dtag" style="top: -20px">A · was 1</span>
+                <div class="v" style="color: var(--amber)">2</div>
+                <div class="l">need you</div>
+              </div>
+              <div class="hm-sc">
+                <div class="v" style="color: var(--blue)">1</div>
+                <div class="l">to review</div>
+              </div>
+            </div>
+          </section>
+          <section class="hm-strip chg" id="hm-strip" style="display: none; padding: 12px">
+            <span class="dtag">B only</span>
+            <div style="display: flex; gap: 8px; align-items: center; font-weight: 600">
+              <svg class="i"><use href="#i-bot" /></svg>From your bots<span
+                class="faint"
+                style="font-weight: 400"
+                >2 suggestions</span
+              >
+            </div>
+            <div class="cards">
+              <div class="hm-pane" style="padding: 12px 14px">
+                <div style="display: flex; gap: 8px; align-items: center">
+                  <div class="av c1 xs">
+                    <svg><use href="#face" /></svg>
+                  </div>
+                  <span class="faint" style="font-size: 11.5px">Scout · acme-notes</span>
+                </div>
+                <div style="font-weight: 600; margin: 6px 0 3px">Quarantine notes-sync.test.ts</div>
+                <div class="faint" style="font-size: 12px">
+                  Failed 3 of the last 10 runs on main, always in the timezone case.
+                </div>
+                <div style="display: flex; gap: 8px; margin-top: 10px">
+                  <button class="btn pri sm">Start</button><button class="btn sm">Dismiss</button>
+                </div>
+              </div>
+              <div class="hm-pane" style="padding: 12px 14px">
+                <div style="display: flex; gap: 8px; align-items: center">
+                  <div class="av c5 xs">
+                    <svg><use href="#face" /></svg>
+                  </div>
+                  <span class="faint" style="font-size: 11.5px">Quill · acme-notes</span>
+                </div>
+                <div style="font-weight: 600; margin: 6px 0 3px">Draft release notes for 0.31</div>
+                <div class="faint" style="font-size: 12px">
+                  14 merged pull requests since 0.30 and no notes yet.
+                </div>
+                <div style="display: flex; gap: 8px; margin-top: 10px">
+                  <button class="btn pri sm">Start</button><button class="btn sm">Dismiss</button>
+                </div>
+              </div>
+            </div>
+          </section>
+          <div class="hm-row">
+            <div class="hm-pane faint" style="min-height: 64px">+ Add a connection</div>
+            <div class="hm-pane faint" style="min-height: 64px">Integrations · GitHub · Linear</div>
+          </div>
+          <div class="hm-pane">
+            <div style="display: flex; gap: 8px; align-items: center; font-weight: 600">
+              <svg class="i"><use href="#i-mon" /></svg>This computer<span
+                class="faint"
+                style="font-weight: 400; font-size: 12px"
+                >3 projects</span
+              >
+            </div>
+            <div class="hm-tiles">
+              <div class="hm-tile" style="border-color: rgba(245, 177, 61, 0.35)">
+                <div class="nm">
+                  <span>acme-notes</span><span style="color: var(--amber)">Needs you</span>
+                </div>
+                <div class="faint mono" style="font-size: 11px">~/src/acme-notes</div>
+                <div class="cx chg" style="color: var(--amber); overflow: visible">
+                  <span class="dtag" style="top: -16px">A</span>Scout: What should I do with
+                  notes-sync.test.ts?
+                </div>
+                <div class="ct">
+                  <span><b>1</b>working</span><span><b>1</b>review</span><span><b>2</b>queued</span>
+                </div>
+              </div>
+              <div class="hm-tile">
+                <div class="nm">
+                  <span>web-shop</span><span style="color: var(--green)">Working</span>
+                </div>
+                <div class="faint mono" style="font-size: 11px">~/src/web-shop</div>
+                <div class="cx">Nightly dependency bump running</div>
+                <div class="ct">
+                  <span><b>2</b>working</span><span><b>0</b>review</span><span><b>1</b>queued</span>
+                </div>
+              </div>
+              <div class="hm-tile">
+                <div class="nm">
+                  <span>infra</span><span style="color: var(--mut2)">Quiet</span>
+                </div>
+                <div class="faint mono" style="font-size: 11px">~/src/infra</div>
+                <div class="cx"></div>
+                <div class="ct">
+                  <span><b>0</b>working</span><span><b>0</b>review</span><span><b>0</b>queued</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </main>
       </div>
 
       <!-- 5. New bot dialog, over the Bots list -->
@@ -2340,7 +2684,25 @@
     </div>
 
     <script>
-      const screens = { list: "s-list", bot: "s-bot", sess: "s-sess", mem: "s-bot", new: "s-list" };
+      const screens = {
+        list: "s-list",
+        bot: "s-bot",
+        sess: "s-sess",
+        mem: "s-bot",
+        new: "s-list",
+        home: "s-home",
+      };
+      function homeOpt(o) {
+        document
+          .querySelectorAll("#hm-opts button")
+          .forEach((b) => b.classList.toggle("on", b.dataset.h === o));
+        document.getElementById("hm-strip").style.display = o === "b" ? "" : "none";
+        document.getElementById("hm-note").textContent = NOTES[o];
+      }
+      const NOTES = {
+        a: "A: Home looks as it does today. Scout's open question adds one to need you and fills acme-notes' amber line, the same line a blocking prompt uses now. Suggestions stay on the bot's page.",
+        b: "B: everything in A, plus a From your bots strip under the hero with the newest suggestions and Start / Dismiss. It changes the frozen Home design.",
+      };
       function bot(tab) {
         document
           .querySelectorAll("#btabs button")
@@ -2357,9 +2719,11 @@
           .forEach((s) => s.classList.toggle("on", s.id === screens[name]));
         document.getElementById("s-new").style.display = name === "new" ? "grid" : "none";
         const sess = name === "sess";
-        document.getElementById("side").style.display = sess ? "none" : "";
+        const home = name === "home";
+        document.getElementById("side").style.display = sess || home ? "none" : "";
         document.getElementById("nav-agents").classList.toggle("on", sess);
-        document.getElementById("nav-coll").classList.toggle("on", !sess);
+        document.getElementById("nav-coll").classList.toggle("on", !sess && !home);
+        document.querySelector(".top").style.display = home ? "none" : "";
         if (name === "bot") bot("home");
         if (name === "mem") bot("memory");
       }
@@ -2367,6 +2731,7 @@
         const t = e.target.closest("button, [data-go]");
         if (!t) return;
         if (t.dataset.s) return go(t.dataset.s);
+        if (t.dataset.h) return homeOpt(t.dataset.h);
         if (t.dataset.go) return go(t.dataset.go);
         if (t.dataset.b) return bot(t.dataset.b);
         if (t.dataset.bGo) return bot(t.dataset.bGo);

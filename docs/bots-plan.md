@@ -5,15 +5,16 @@ Working plan for Bots, drafted on 2026-12-12 from a study of Orca's bots (`stabl
 `automations-plan.md` and `loops-plan.md`: each phase records its decisions once they are locked, so
 a later session does not re-litigate them.
 
-**Status: proposal.** Nothing below is locked. Every decision is marked _proposed_ until the user
-settles it. The open questions at the end come first.
+**Status: proposal.** The decisions under "Decisions that span every phase" were settled by the
+user on 2026-12-12. One question is still open (end of file). Phase details stay proposals until
+each phase's own questions are asked.
 
 **Before starting any phase, ask as many questions as needed to eliminate doubt.** Questions come
 first, implementation second, one phase at a time with review in between.
 
-The mock is `docs/bots/mock.html` (five screens, open it in a browser), also on the Maestro canvas
-`bots-mock`; a change to one is made to both. It is the reference for
-visuals; this file is the reference for behaviour.
+The mock is `docs/bots/mock.html` (six screens, open it in a browser), also on the Maestro canvas
+`bots-mock`; a change to one is made to both. It is the reference for visuals; this file is the
+reference for behaviour.
 
 ## Where it is going
 
@@ -41,13 +42,13 @@ It has:
    │ session, prompt prefixed with        │ ─────────────────────▶ │  MEMORY.md   │
    │ name + SOUL.md + MEMORY.md + rules   │                        └──────┬───────┘
    └──────┬───────────────┬───────────────┘                               │ nightly tidy-up
-          │ ask_user      │ create_task + Queue (workers are tasks)       ▼ (no tools, Undo)
+          │ leave_question│ create_task + Queue (workers are tasks)       ▼ (no tools, Undo)
           ▼               ▼
    Needs you (durable)   Tasks board ── reaches Review / Done ──▶ bot is woken with the outcome
           │
           └─ answer ──▶ same session if alive, else a new turn with question + answer quoted
 
-   look-around (read-only, every 4 h on weekdays) ── suggest ──▶ Suggestions ── Start ──▶ task
+   look-around (read-only, every 4 h on weekdays) ── suggest ──▶ Suggestions ── Start ──▶ task in Queue
 ```
 
 A bot is **not** a new runtime. It reuses the daemon's automations, sessions, tasks, MCP gateway and
@@ -61,7 +62,7 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 | Bot preamble: name, soul, memory, tool and safety rules           | Webhook payload already fenced as data                   | Phase 1                                             |
 | `bot memory forget`, dated memory lines, never save instructions  | Nothing                                                  | Phase 1 (`remember`, `forget` MCP tools)            |
 | Items: planned / working / waiting / needs you / done / canceled  | Tasks with five columns, Needs me filter                 | Not copied. Tasks are the items (phase 5)           |
-| Needs you asks: up to 5 questions, 8 options, a recommended one   | Live elicitation and permission prompts, counted on Home | Phase 2 (`ask_user`, durable)                       |
+| Needs you asks: up to 5 questions, 8 options, a recommended one   | Live elicitation and permission prompts, counted on Home | Phase 2 (`leave_question`, durable)                 |
 | Look-around: read-only scheduled run, Suggestions, dismissed list | Nothing                                                  | Phase 3                                             |
 | Memory upkeep: nightly, no tools, Undo                            | Nothing                                                  | Phase 4                                             |
 | Workers in their own worktree, report back as mail                | Tasks run in worktrees through the pipeline              | Phase 5 (bot queues tasks, is woken on Review/Done) |
@@ -71,8 +72,11 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 | Who can ask, team sharing, bot groups, mobile app                 | Nothing                                                  | Left out                                            |
 | Bot chat (Home Chat), `@bot` mention in any chat                  | Agents tab sessions                                      | Phase 1: "New session as <bot>", no separate chat   |
 
-## Decisions that span every phase (proposed)
+## Decisions that span every phase (locked 2026-12-12)
 
+- **They are called Bots**, in the UI, the code and the docs.
+- **Bots live under Collections**, as an entry beside Automations (mock screen 1), not as a
+  top-level tab.
 - **A bot belongs to one project**, like an automation. Its home is `.maestro/bots/<slug>/` in the
   project, so it lives on the host the project lives on (local, SSH, WSL, container) with no extra
   sync, and the user can open its files from the Files tab. `.maestro/` is already excluded from git.
@@ -84,8 +88,19 @@ permission gate. What is new is a small record, two files, three MCP tools and t
   the bot preamble before its prompt.
 - **Tasks are the work items.** Orca's items duplicate a board Maestro already has. A bot that needs
   code changed creates a task and queues it; the pipeline (or a loop) does the rest in a worktree.
-- **Asks work for every session, not only bots.** `ask_user` is a Maestro MCP tool. A task session,
-  an automation run and a plain Agents-tab session can all call it. Bots are its main user.
+- **The question tool is not fenced off.** `leave_question` is a Maestro MCP tool like the others,
+  so any session that has the Maestro server can call it. Bots are what it is for; no code is
+  written to keep other sessions from using it.
+- **It must not compete with the agent's own question tool.** Claude Code has `AskUserQuestion`,
+  which reaches Maestro as a live elicitation, and other agents have their own. The Maestro tool is
+  therefore not called `ask_user`: it is `leave_question`, and its description draws the line: "Leave
+  a question for the user that can wait, then end your turn. If the user is talking to you in this
+  session right now, use your own question tool instead." The bot preamble repeats the rule for
+  scheduled and webhook runs, where nobody is watching.
+- **A suggestion's Start queues a task.** It goes straight to Queue, not Planning.
+- **Bot sessions are grouped under Bots in the Agents tab**, the way automation runs are grouped
+  under Automations: a **Bots** section, one group per bot, holding its automation runs, look-arounds
+  and "New session as" sessions (mock screen 3). A bot's runs leave the Automations section.
 - **The model is told, the daemon enforces.** Where Orca enforces something (read-only look-around,
   tool-less tidy-up, memory writes) Maestro enforces it in the daemon's permission gate and MCP
   tools. Everything else is a rule in the preamble, and the docs say which is which.
@@ -98,7 +113,7 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 | ----- | ----------------------------------------------------------- | -------- |
 | 0     | Data model, protocol, bot home on disk                      | Proposed |
 | 1     | Preamble, memory tools, Bots page, "New session as"         | Proposed |
-| 2     | `ask_user`: durable asks and the Needs you inbox            | Proposed |
+| 2     | `leave_question`: durable asks and Needs you                | Proposed |
 | 3     | Look-around and Suggestions                                 | Proposed |
 | 4     | Memory upkeep                                               | Proposed |
 | 5     | Workers are tasks: queue, wake on outcome, usage-limit gate | Proposed |
@@ -138,10 +153,14 @@ permission gate. What is new is a small record, two files, three MCP tools and t
   <bot>** (opens an Agents-tab session with the preamble, in the repository directory); tabs **Home**,
   **Automations** (the existing rows, filtered to the bot, New automation pre-filled), **Memory**,
   **Soul**, **Settings**.
+- **Agents tab**: `groupSessions` (`src/components/execution/agent-monitor/sessionGroups.ts`) gets a
+  `bots` section between Tasks and Automations. A session whose meta carries a `bot_id` goes there,
+  grouped by bot, the group header showing the bot's avatar and name; the group opens on its own
+  when one of its sessions waits on the user, like an automation group does.
 
-## Phase 2: `ask_user`, durable asks, the Needs you inbox
+## Phase 2: `leave_question`, durable asks, Needs you
 
-- MCP tool `ask_user { context?, questions: [{ prompt, options: [{ label, detail? }], recommended?,
+- MCP tool `leave_question { context?, questions: [{ prompt, options: [{ label, detail? }], recommended?,
   multi? }] }`, limits as Orca's: 5 questions, 8 options, 500-character prompts. Validated in the
   daemon; an invalid ask is refused with the reason so the agent can retry.
 - The daemon stores the ask (`asks` table: id, project, session or run or task, bot, payload,
@@ -154,7 +173,12 @@ permission gate. What is new is a small record, two files, three MCP tools and t
   it is not (daemon restart, retention), a new session of the same bot, task stage or automation
   starts with the question and the answer quoted. A plain session that has ended keeps the answer
   on record only.
-- Live elicitations stay as they are. `ask_user` is for questions that may wait hours.
+- Live elicitations (Claude Code's `AskUserQuestion` and the like) stay as they are, untouched.
+  `leave_question` is for questions that may wait hours; the tool description and the bot preamble
+  say which to use when (see the decisions above).
+- **Home** (decision pending, mock screen 6): option A counts open questions in the existing
+  **need you** number and puts the question in the project tile's amber line, which already shows a
+  blocking prompt. Option B adds a "From your bots" strip of suggestions under the hero.
 
 ## Phase 3: look-around and Suggestions
 
@@ -168,7 +192,7 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 - MCP tool `suggest { title, why, ask, link? }`, up to 5 per run. `ask` is the prompt the user would
   send, written as them.
 - **Suggestions** on the bot's Home tab (mock screen 2): title, why, link; **Start** creates a task in
-  Planning with `ask` as its description (or Queue, a setting), **Dismiss** records the title so the
+  Queue with `ask` as its description (locked), **Dismiss** records the title so the
   next look-around is told never to suggest it again. Each run gets the open, started and dismissed
   titles, like Orca's prompt.
 
@@ -215,13 +239,12 @@ enforces and what the bot is only told.
 
 ## Open questions (answer before phase 0)
 
-1. **Name.** "Bots" as Orca has it, or a Maestro word ("Players", "Section", "Agents" is taken)?
-2. **Scope.** One project per bot (proposed), or one connection per bot with automations in several
-   projects, as Orca does?
-3. **Where the bot shows.** A Collections entry (proposed, mock screen 1), or a top-level tab beside
-   Tasks and Agents?
-4. **`ask_user` for everyone.** Offer it to every session (proposed), or to bot sessions only at
-   first?
-5. **Suggestions → task.** Planning (proposed) or straight to Queue?
-6. **Home dashboard.** Count asks in the existing "need you" number only (proposed), or add a
-   Suggestions strip to Home? The Home design is frozen, so the second needs a design change.
+1. **Home dashboard** (mock screen 6, the changes outlined in purple). Option A: Home's layout does
+   not change; an open question adds to the **need you** number and shows in the project tile's
+   amber line, as a blocking prompt does today. Option B: A, plus a "From your bots" strip of
+   suggestions under the hero, with Start and Dismiss. The Home design is frozen, so B is a design
+   change.
+
+Settled on 2026-12-12: the name (Bots), the scope (one project), the place (Collections), the
+question tool (open to every session, named so it does not compete with the agent's own), Start
+(straight to Queue), and the Agents tab grouping (a Bots section).
