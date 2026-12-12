@@ -658,6 +658,7 @@ pub(crate) async fn dispatch_message(
             let stdout_task = Arc::clone(stdout);
             let agent_connections_task = Arc::clone(agent_connections);
             let spawn_result_tx = spawn_result_tx.clone();
+            let automation_store = automation_store.cloned();
             // Offload the blocking ACP operations to a separate task so the main loop
             // stays responsive to PermitResponse and other messages.
             tokio::spawn(async move {
@@ -675,13 +676,19 @@ pub(crate) async fn dispatch_message(
                     Some(h) => h,
                     None => return,
                 };
+                // "New session as" a bot: its soul and memory open the session.
+                let bot =
+                    crate::bots::for_session(automation_store.as_ref(), req.meta.bot_id.as_deref())
+                        .await;
+                let preamble = bot.as_ref().map(crate::bot_memory::preamble);
                 let result = create_session_on_connection(
                     &conn_handle,
                     req.session_id.clone(),
                     &req.agent_id,
                     &req.cwd,
                     &req.additional_directories,
-                    None,
+                    preamble.as_deref(),
+                    bot.as_ref().map(|bot| bot.id.as_str()),
                     Arc::clone(&stdout_task),
                 )
                 .await;
@@ -716,6 +723,8 @@ pub(crate) async fn dispatch_message(
                 result.session.agent_id = req.agent_id;
                 result.session.cwd = req.cwd;
                 result.session.additional_directories = req.additional_directories;
+                result.session.preamble =
+                    preamble.filter(|_| !conn_handle.capabilities.supports_system_prompt);
                 result.session.project =
                     req.project_path
                         .map(|project_path| crate::sessions::ProjectBinding {
@@ -734,11 +743,21 @@ pub(crate) async fn dispatch_message(
         }
 
         ServerRequest::Prompt(req) => {
-            if let Some(session) = sessions.get(&req.session_id) {
+            if let Some(session) = sessions.get_mut(&req.session_id) {
                 // The command loop shows the prompt in the transcript, as it does every prompt.
+                let preamble = session.preamble.take();
                 let cmd = match req.content {
-                    serde_json::Value::Array(blocks) => SessionCommand::PromptStructured(blocks),
-                    other => SessionCommand::Prompt(other.as_str().unwrap_or("").to_string()),
+                    serde_json::Value::Array(mut blocks) => {
+                        if let Some(preamble) = preamble {
+                            blocks
+                                .insert(0, serde_json::json!({ "type": "text", "text": preamble }));
+                        }
+                        SessionCommand::PromptStructured(blocks)
+                    }
+                    other => SessionCommand::Prompt(crate::automation_runner::with_preamble(
+                        preamble.as_deref(),
+                        other.as_str().unwrap_or("").to_string(),
+                    )),
                 };
                 // A user answering a blocked task's agent is what unblocks it.
                 if let (Some(store), Some(task)) =
@@ -923,6 +942,7 @@ pub(crate) async fn dispatch_message(
                 agent_connections,
                 agents_with_spawn,
                 spawn_result_tx,
+                automation_store,
                 stdout,
             )
             .await;

@@ -102,6 +102,7 @@ pub(crate) async fn load(
     agent_connections: &SharedAgentConnections,
     agents_with_spawn: &[agent::registry::DiscoveredAgentWithSpawn],
     spawn_result_tx: &tokio::sync::mpsc::Sender<(String, ActiveSession)>,
+    automation_store: Option<&crate::automation_runner::Store>,
     stdout: &Stdout,
 ) -> bool {
     // Reported here in the agent's place, since neither reaches the agent. Named for the session,
@@ -141,6 +142,7 @@ pub(crate) async fn load(
     let stdout_task = Arc::clone(stdout);
     let agent_connections_task = Arc::clone(agent_connections);
     let spawn_result_tx = spawn_result_tx.clone();
+    let automation_store = automation_store.cloned();
     // Offloaded so the dispatch loop keeps answering while the agent starts and replays the
     // session, which can take as long as the transcript is.
     tokio::spawn(async move {
@@ -157,10 +159,16 @@ pub(crate) async fn load(
         let Some(conn_handle) = conn_handle else {
             return;
         };
-        // A task stage's instructions come back with it.
-        let instructions = req.project_path.as_deref().and_then(|project_path| {
-            crate::task_prompt::session_instructions(project_path, req.meta.role.as_deref())
-        });
+        // A task stage's instructions come back with it, and a bot's soul and memory with it.
+        let bot =
+            crate::bots::for_session(automation_store.as_ref(), req.meta.bot_id.as_deref()).await;
+        let instructions = req
+            .project_path
+            .as_deref()
+            .and_then(|project_path| {
+                crate::task_prompt::session_instructions(project_path, req.meta.role.as_deref())
+            })
+            .or_else(|| bot.as_ref().map(crate::bot_memory::preamble));
         let result = load_session_on_connection(
             &conn_handle,
             req.session_id.clone(),
@@ -169,6 +177,7 @@ pub(crate) async fn load(
             &req.cwd,
             &req.additional_directories,
             instructions.as_deref(),
+            bot.as_ref().map(|bot| bot.id.as_str()),
             Arc::clone(&stdout_task),
         )
         .await;

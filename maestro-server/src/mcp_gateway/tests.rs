@@ -58,6 +58,7 @@ fn session_in(project_path: &str, task_id: Option<i32>) -> crate::sessions::Acti
         }),
         turn_active: Default::default(),
         idle_marked: false,
+        preamble: None,
     }
 }
 
@@ -725,4 +726,86 @@ async fn cancel_fails_only_the_closing_session() {
     assert_eq!(failed.error.as_deref(), Some("session closed"));
     // The surviving call is still waiting, not answered.
     assert!(receivers[0].try_recv().is_err());
+}
+
+#[tokio::test]
+async fn memory_tools_write_the_bot_s_memory_and_refuse_a_plain_session() {
+    let dir = tempfile::tempdir().expect("dir");
+    let project = dir.path().join("project");
+    std::fs::create_dir(&project).expect("project");
+    let project_path = project.to_string_lossy().into_owned();
+    let automations = crate::automations::open(dir.path()).expect("store");
+    let bot = crate::bots::save(
+        &automations,
+        &project_path,
+        &maestro_protocol::Bot {
+            id: "bot".to_string(),
+            project_path: project_path.clone(),
+            slug: String::new(),
+            name: "Scout".to_string(),
+            purpose: "Watch CI".to_string(),
+            mascot: "face".to_string(),
+            color: "c1".to_string(),
+            agent_id: "claude".to_string(),
+            model: None,
+            permission_mode: None,
+            effort: None,
+            created_at: String::new(),
+        },
+    )
+    .expect("bot");
+    let automations: crate::automation_runner::Store =
+        Arc::new(tokio::sync::Mutex::new(automations));
+
+    let answer = |sessions: SessionMap, name: &'static str, arguments: Value| {
+        let automations = Arc::clone(&automations);
+        async move {
+            let (reply_tx, reply_rx) = oneshot::channel();
+            let call = HostToolCall {
+                session_id: "session".to_string(),
+                request_id: "request".to_string(),
+                name: name.to_string(),
+                arguments,
+            };
+            let sink = crate::client_sink::ClientSink::detached();
+            let mut pending = PendingHostTools::new();
+            handle_host_tool_call(
+                call,
+                reply_tx,
+                &sessions,
+                None,
+                Some(&automations),
+                &mut pending,
+                &sink,
+            )
+            .await;
+            reply_rx.await.expect("an answer")
+        }
+    };
+
+    let mut plain = SessionMap::new();
+    plain.insert("session".to_string(), session_in(&project_path, None));
+    let refused = answer(plain, "remember", json!({ "text": "x" })).await;
+    assert!(refused.error.unwrap().contains("not a bot's"));
+
+    let session = || {
+        let mut session = session_in(&project_path, None);
+        let meta = &mut session.project.as_mut().unwrap().meta;
+        meta.bot_id = Some("bot".to_string());
+        meta.session_name = Some("Triage".to_string());
+        let mut sessions = SessionMap::new();
+        sessions.insert("session".to_string(), session);
+        sessions
+    };
+    let line = ok(answer(session(), "remember", json!({ "text": "CI flakes" })).await);
+    let line = line["line"].as_str().unwrap().to_string();
+    assert!(line.ends_with(" · CI flakes · session Triage"), "{line}");
+    let memory = crate::bots::home(&project_path, &bot.slug).join("MEMORY.md");
+    assert_eq!(
+        std::fs::read_to_string(&memory).unwrap(),
+        format!("{line}\n")
+    );
+
+    ok(answer(session(), "forget", json!({ "text": "flakes" })).await);
+    assert_eq!(std::fs::read_to_string(&memory).unwrap(), "");
 }

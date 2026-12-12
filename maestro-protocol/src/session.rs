@@ -139,6 +139,10 @@ pub struct SessionMeta {
     /// here, so a new stage never touches the protocol.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub role: Option<String>,
+    /// The bot this session runs as: its soul and memory open the session, and it gets the memory
+    /// tools. See `docs/bots-plan.md`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bot_id: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq)]

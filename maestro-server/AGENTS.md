@@ -634,6 +634,15 @@ A tool added to the manifest without a matching arm in `host_tools::handle` is w
 missing tool: the agent is told it exists, calls it, and gets `unknown Maestro tool` after a full
 round trip.
 
+**The memory tools are listed only in a bot's session.** `remember` and `forget`
+(`bot_memory::MEMORY_TOOLS`) are dropped from `tools/list` unless the shim's entry carries
+`MAESTRO_MCP_BOT`. That travels on the entry, not through the gateway, because `tools/list`
+arrives while `session/new` is still in flight and the session is not in the map yet. The gateway
+answers both itself, from the bot's home, and refuses a session whose meta has no `bot_id`. A
+bot's preamble (`bot_memory::preamble`) is its system prompt where the agent takes one; elsewhere
+it goes ahead of the first prompt (`ActiveSession::preamble` for a user's session), ending with
+`PREAMBLE_END` so the transcript can fold it. Every reload builds it again from the files.
+
 `canvas_await` is a poll, not an open wait: MCP clients enforce tool timeouts, so it promises at
 most 60 seconds and the description tells the agent to call again. The canvas controls are live
 only while one is pending, which is why a click cannot be silently dropped between polls.

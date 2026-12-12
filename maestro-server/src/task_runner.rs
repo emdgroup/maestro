@@ -655,6 +655,7 @@ async fn run(
         &workspace.cwd,
         &[],
         system_prompt.as_deref(),
+        None,
         Arc::clone(everyone),
     )
     .await
@@ -772,6 +773,7 @@ async fn run(
             branch_name: workspace.branch,
             session_start_sha: workspace.start_sha,
             role: Some(role_json),
+            bot_id: None,
         },
         can_reload: result.supports_session_load,
         requested_at,

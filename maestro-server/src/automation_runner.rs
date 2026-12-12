@@ -131,6 +131,14 @@ pub async fn answer(
     reply(stdout, &answered.unwrap_or_else(error_response)).await;
 }
 
+/// `prompt` behind a bot's preamble, for an agent that takes no system prompt.
+pub(crate) fn with_preamble(preamble: Option<&str>, prompt: String) -> String {
+    match preamble {
+        Some(preamble) => format!("{preamble}\n\n{prompt}"),
+        None => prompt,
+    }
+}
+
 /// Where this automation's agent runs, provisioning a worktree when that is what it asked for.
 ///
 /// A missing directory stops the run rather than moving it to the project: an automation that asked
@@ -510,13 +518,21 @@ pub async fn start(
             return;
         };
 
+        // A bot's soul and memory open the run: as the system prompt where the agent takes one,
+        // ahead of the prompt where it does not.
+        let bot = crate::bots::for_session(Some(&store), automation.bot_id.as_deref()).await;
+        let preamble = bot.as_ref().map(crate::bot_memory::preamble);
+        let inline_preamble = preamble
+            .clone()
+            .filter(|_| !connection.capabilities.supports_system_prompt);
         let result = create_session_on_connection(
             &connection,
             session_id.clone(),
             &automation.agent_id,
             &cwd,
             &[],
-            None,
+            preamble.as_deref(),
+            bot.as_ref().map(|bot| bot.id.as_str()),
             Arc::clone(&stdout),
         )
         .await;
@@ -567,15 +583,18 @@ pub async fn start(
         if result
             .session
             .cmd_tx
-            .send(SessionCommand::Prompt(match &payload {
-                Some(payload) => format!(
-                    "{}
+            .send(SessionCommand::Prompt(with_preamble(
+                inline_preamble.as_deref(),
+                match &payload {
+                    Some(payload) => format!(
+                        "{}
 
 {payload}",
-                    automation.prompt
-                ),
-                None => automation.prompt.clone(),
-            }))
+                        automation.prompt
+                    ),
+                    None => automation.prompt.clone(),
+                },
+            )))
             .await
             .is_err()
         {
@@ -595,6 +614,7 @@ pub async fn start(
             project_path: automation.project_path.clone(),
             meta: maestro_protocol::SessionMeta {
                 session_name: Some(automation.name.clone()),
+                bot_id: bot.map(|bot| bot.id),
                 ..Default::default()
             },
             can_reload: result.supports_session_load,

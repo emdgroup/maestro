@@ -18,6 +18,7 @@ mod auth;
 mod automation_runner;
 mod automations;
 mod autostart;
+mod bot_memory;
 mod bots;
 mod client_sink;
 mod daemon;
@@ -774,6 +775,7 @@ async fn run_server(
                         &mut sessions,
                         &agents_with_spawn,
                         project_store.as_ref(),
+                        automation_store.as_ref(),
                         &stdout,
                     ))
                     .await;

@@ -29,6 +29,7 @@ async fn test_reap_closes_only_idle_unwatched_sessions() {
             project: None,
             turn_active: Arc::new(AtomicBool::new(turn_active)),
             idle_marked: false,
+            preamble: None,
         };
         (session, cmd_rx)
     }
@@ -97,6 +98,7 @@ async fn test_reap_mark_is_cleared_by_activity() {
             project: None,
             turn_active: Arc::clone(&turn_active),
             idle_marked: false,
+            preamble: None,
         },
     );
 
@@ -150,6 +152,7 @@ fn project_session(
         }),
         turn_active: Arc::new(AtomicBool::new(false)),
         idle_marked: false,
+        preamble: None,
     }
 }
 

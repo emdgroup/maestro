@@ -59,6 +59,7 @@ async fn mcp_servers_for(
     support: McpTransportSupport,
     maestro_session_id: &str,
     agent_id: &str,
+    bot_id: Option<&str>,
 ) -> Vec<McpServer> {
     let mut loaded = crate::mcp_config::load_mcp_servers(cwd, support).await;
     let taken = loaded.servers.iter().map(mcp_server_name).collect();
@@ -88,7 +89,7 @@ async fn mcp_servers_for(
     }
     let mut servers = loaded.servers;
     servers.extend(managed.servers);
-    if let Some(server) = maestro_mcp_server(maestro_session_id) {
+    if let Some(server) = maestro_mcp_server(maestro_session_id, bot_id) {
         servers.push(server);
     }
     servers
@@ -118,7 +119,7 @@ fn mcp_server_name(server: &McpServer) -> String {
 ///
 /// Absent when the gateway failed to bind — the session still works, without canvas and task
 /// tools, which beats refusing to start it.
-fn maestro_mcp_server(maestro_session_id: &str) -> Option<McpServer> {
+fn maestro_mcp_server(maestro_session_id: &str, bot_id: Option<&str>) -> Option<McpServer> {
     let Some((port, token)) = crate::mcp_gateway::gateway_address() else {
         crate::send_diag(
             "warn",
@@ -140,17 +141,24 @@ fn maestro_mcp_server(maestro_session_id: &str) -> Option<McpServer> {
             crate::mcp_gateway::MCP_SERVER_NAME
         ),
     );
+    let mut env = vec![
+        EnvVariable::new(crate::mcp_gateway::MCP_GATEWAY_PORT_ENV, port.to_string()),
+        EnvVariable::new(crate::mcp_gateway::MCP_GATEWAY_TOKEN_ENV, token.clone()),
+        EnvVariable::new(
+            crate::mcp_gateway::MCP_GATEWAY_SESSION_ENV,
+            maestro_session_id.to_string(),
+        ),
+    ];
+    if let Some(bot_id) = bot_id {
+        env.push(EnvVariable::new(
+            crate::mcp_gateway::MCP_GATEWAY_BOT_ENV,
+            bot_id.to_string(),
+        ));
+    }
     Some(McpServer::Stdio(
         McpServerStdio::new(crate::mcp_gateway::MCP_SERVER_NAME, executable)
             .args(vec!["mcp".to_string()])
-            .env(vec![
-                EnvVariable::new(crate::mcp_gateway::MCP_GATEWAY_PORT_ENV, port.to_string()),
-                EnvVariable::new(crate::mcp_gateway::MCP_GATEWAY_TOKEN_ENV, token.clone()),
-                EnvVariable::new(
-                    crate::mcp_gateway::MCP_GATEWAY_SESSION_ENV,
-                    maestro_session_id.to_string(),
-                ),
-            ]),
+            .env(env),
     ))
 }
 
@@ -270,6 +278,7 @@ pub(crate) async fn session_delete_on_connection(
 /// Returns `Ok(SpawnResult)` on success.
 /// Returns `Err(message)` on failure; the error response has already been sent to stdout.
 /// The caller must NOT evict the agent connection when the message is `AUTH_REQUIRED_ERROR`.
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn create_session_on_connection(
     conn: &AgentConnectionHandle,
     maestro_session_id: String,
@@ -277,6 +286,7 @@ pub(crate) async fn create_session_on_connection(
     cwd: &str,
     additional_directories: &[String],
     system_prompt: Option<&str>,
+    bot_id: Option<&str>,
     stdout: crate::ClientOut,
 ) -> Result<SpawnResult, String> {
     let cx = conn.connection.clone();
@@ -289,6 +299,7 @@ pub(crate) async fn create_session_on_connection(
         conn.capabilities.mcp_transports,
         &maestro_session_id,
         agent_id,
+        bot_id,
     )
     .await;
     let roots = additional_directories_for(
@@ -427,6 +438,7 @@ pub(crate) async fn create_session_on_connection(
             project: None,
             turn_active,
             idle_marked: false,
+            preamble: None,
         },
         models,
         modes,
@@ -455,6 +467,7 @@ pub(crate) async fn load_session_on_connection(
     cwd: &str,
     additional_directories: &[String],
     system_prompt: Option<&str>,
+    bot_id: Option<&str>,
     stdout: crate::ClientOut,
 ) -> Result<
     Option<(
@@ -497,6 +510,7 @@ pub(crate) async fn load_session_on_connection(
                     conn.capabilities.mcp_transports,
                     &maestro_session_id,
                     agent_id,
+                    bot_id,
                 )
                 .await,
             )
@@ -615,6 +629,7 @@ pub(crate) async fn load_session_on_connection(
             project: None,
             turn_active,
             idle_marked: false,
+            preamble: None,
         },
         models,
         modes,

@@ -140,6 +140,9 @@ ALTER TABLE sessions ADD COLUMN turn_active INTEGER NOT NULL DEFAULT 0;
 ///
 /// Version 1 is the sessions table phase 1 created without a version, so its `IF NOT EXISTS` is
 /// what lets a database at version 0 that already holds sessions take it and keep its rows.
+/// The bot a session runs as, so a reload is still the bot's. See `crate::bots`.
+const V15_SESSION_BOT: &str = "ALTER TABLE sessions ADD COLUMN bot_id TEXT;";
+
 const MIGRATIONS: &[&str] = &[
     V1_SESSIONS,
     crate::task_store::V2_TASKS,
@@ -155,6 +158,7 @@ const MIGRATIONS: &[&str] = &[
     crate::task_store::loops::V12_LOOPS,
     crate::task_store::loops::V13_LOOP_CHECK_RESULTS,
     crate::task_store::loops::V14_LOOP_STEPS,
+    V15_SESSION_BOT,
 ];
 
 /// Open, or create, the daemon's project database.
@@ -280,6 +284,7 @@ pub fn upsert(conn: &Connection, started: &Started, now: DateTime<Utc>) -> Resul
         "branch_name",
         "role",
         "session_start_sha",
+        "bot_id",
     ]
     .map(|column| {
         if reopening {
@@ -295,8 +300,8 @@ pub fn upsert(conn: &Connection, started: &Started, now: DateTime<Utc>) -> Resul
     let sql = format!(
         "INSERT INTO sessions (agent_id, acp_session_id, project_path, cwd, session_name, task_id,
                                task_name, branch_name, role, session_start_sha, can_reload,
-                               session_id, created_at, closed_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, NULL)
+                               session_id, created_at, closed_at, bot_id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, NULL, ?14)
          ON CONFLICT(agent_id, acp_session_id) DO UPDATE SET
              project_path      = excluded.project_path,
              cwd               = excluded.cwd,
@@ -324,6 +329,7 @@ pub fn upsert(conn: &Connection, started: &Started, now: DateTime<Utc>) -> Resul
             started.can_reload,
             started.session_id,
             now.to_rfc3339(),
+            meta.bot_id,
         ],
     )
     .map(|_| true)
@@ -483,7 +489,7 @@ pub fn list(
     let mut statement = conn
         .prepare(
             "SELECT agent_id, acp_session_id, cwd, session_name, task_id, task_name, branch_name,
-                    session_start_sha, role, can_reload, closed_at IS NOT NULL, session_id
+                    session_start_sha, role, can_reload, closed_at IS NOT NULL, session_id, bot_id
              FROM sessions
              WHERE project_path = ?1 AND (?2 OR closed_at IS NULL)
              ORDER BY created_at, rowid",
@@ -503,6 +509,7 @@ pub fn list(
                         branch_name: row.get(6)?,
                         session_start_sha: row.get(7)?,
                         role: row.get(8)?,
+                        bot_id: row.get(12)?,
                     },
                     can_reload: row.get(9)?,
                     closed: row.get(10)?,
@@ -704,6 +711,7 @@ mod tests {
             branch_name: Some("maestro/fix".to_string()),
             session_start_sha: Some("abc".to_string()),
             role: Some("coder".to_string()),
+            bot_id: None,
         }
     }
 

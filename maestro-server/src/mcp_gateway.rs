@@ -47,6 +47,10 @@ pub struct GatewayRequest {
 pub const MCP_GATEWAY_PORT_ENV: &str = "MAESTRO_MCP_PORT";
 pub const MCP_GATEWAY_TOKEN_ENV: &str = "MAESTRO_MCP_TOKEN";
 pub const MCP_GATEWAY_SESSION_ENV: &str = "MAESTRO_MCP_SESSION";
+/// Set, to the bot's id, only for a session that runs as a bot: the shim lists the memory tools
+/// then. Carried on the entry because `tools/list` comes while `session/new` is still in flight,
+/// before the session is in the map for the gateway to look up.
+pub const MCP_GATEWAY_BOT_ENV: &str = "MAESTRO_MCP_BOT";
 
 /// Name of the MCP server Maestro injects. A `.mcp.json` entry using it is skipped.
 pub const MCP_SERVER_NAME: &str = "maestro";
@@ -199,6 +203,27 @@ pub(crate) async fn handle_host_tool_call(
         return;
     };
 
+    if crate::bot_memory::MEMORY_TOOLS.contains(&call.name.as_str()) {
+        let meta = session.project.as_ref().map(|project| &project.meta);
+        let answer = memory_call(
+            &call,
+            meta.and_then(|meta| meta.bot_id.as_deref()),
+            meta.and_then(|meta| meta.session_name.as_deref()),
+            automation_store,
+        )
+        .await;
+        let _ = reply_tx.send(match answer {
+            Ok(line) => HostToolResult {
+                session_id: call.session_id.clone(),
+                request_id: call.request_id.clone(),
+                result: serde_json::json!({ "line": line }),
+                error: None,
+            },
+            Err(message) => fail(&call, &message),
+        });
+        return;
+    }
+
     if PROMPT_TOOLS.contains(&call.name.as_str()) {
         let project_path = session
             .project
@@ -281,6 +306,43 @@ pub(crate) async fn handle_host_tool_call(
 
     let arguments = call.arguments.clone();
     forward(&call, arguments, reply_tx, pending_host_tools, stdout).await;
+}
+
+/// `remember` or `forget` for the bot a session runs as. Answers with the line written or removed.
+async fn memory_call(
+    call: &HostToolCall,
+    bot_id: Option<&str>,
+    session_name: Option<&str>,
+    automation_store: Option<&crate::automation_runner::Store>,
+) -> Result<String, String> {
+    let bot_id = bot_id.ok_or("This session is not a bot's, so it has no memory")?;
+    let store = automation_store.ok_or(crate::automations::UNAVAILABLE)?;
+    let (bot, run) = {
+        let conn = store.lock().await;
+        let bot = crate::bots::get(&conn, bot_id)?;
+        (
+            bot,
+            crate::automations::run_for_session(&conn, &call.session_id),
+        )
+    };
+    let bot = bot.ok_or("This bot has been deleted")?;
+    let home = crate::bots::home(&bot.project_path, &bot.slug);
+    let text = call
+        .arguments
+        .get("text")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let topic = call.arguments.get("topic").and_then(Value::as_str);
+    if call.name == "forget" {
+        return crate::bot_memory::forget(&home, text, topic);
+    }
+    let source = match (run, session_name) {
+        (Some(run), _) => format!("run {} #{}", run.automation_name, run.ordinal.unwrap_or(1)),
+        (None, Some(name)) => format!("session {name}"),
+        (None, None) => "a session".to_string(),
+    };
+    let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+    crate::bot_memory::remember(&home, text, topic, &source, &today)
 }
 
 /// Send `call` to the host with `arguments`, and park `reply_tx` for its answer. A failure to send

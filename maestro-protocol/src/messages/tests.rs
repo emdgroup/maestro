@@ -917,6 +917,7 @@ fn sample_meta() -> SessionMeta {
         branch_name: Some("maestro/login".to_string()),
         session_start_sha: Some("abc123".to_string()),
         role: Some("Coder".to_string()),
+        bot_id: Some("bot".to_string()),
     }
 }
 

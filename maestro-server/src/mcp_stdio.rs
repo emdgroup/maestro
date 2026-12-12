@@ -13,7 +13,8 @@ use std::sync::Arc;
 use std::sync::OnceLock;
 
 use crate::mcp_gateway::{
-    GatewayRequest, MCP_GATEWAY_PORT_ENV, MCP_GATEWAY_SESSION_ENV, MCP_GATEWAY_TOKEN_ENV,
+    GatewayRequest, MCP_GATEWAY_BOT_ENV, MCP_GATEWAY_PORT_ENV, MCP_GATEWAY_SESSION_ENV,
+    MCP_GATEWAY_TOKEN_ENV,
 };
 use maestro_protocol::{read_frame, write_frame, HostToolCall, HostToolResult};
 use serde_json::{json, Value};
@@ -37,6 +38,8 @@ struct Shim {
     port: u16,
     token: String,
     session_id: String,
+    /// Whether the session runs as a bot, which is what lists the memory tools.
+    bot: bool,
     next_request_id: AtomicU64,
 }
 
@@ -52,6 +55,7 @@ pub(crate) fn run() -> i32 {
         port,
         token,
         session_id,
+        bot: std::env::var_os(MCP_GATEWAY_BOT_ENV).is_some(),
         next_request_id: AtomicU64::new(0),
     });
     let runtime = match tokio::runtime::Builder::new_current_thread()
@@ -142,7 +146,7 @@ async fn handle(shim: &Shim, request: Value) -> Option<Value> {
     let outcome = match method {
         "initialize" => Ok(initialize_result(&request)),
         "ping" => Ok(json!({})),
-        "tools/list" => Ok(json!({ "tools": tools() })),
+        "tools/list" => Ok(json!({ "tools": listed(shim).collect::<Vec<_>>() })),
         "tools/call" => call_tool(shim, request.get("params")).await,
         other => Err((-32601, format!("unknown method: {other}"))),
     };
@@ -185,10 +189,7 @@ async fn call_tool(shim: &Shim, params: Option<&Value>) -> Result<Value, (i64, S
         .cloned()
         .unwrap_or_else(|| json!({}));
 
-    if !tools()
-        .iter()
-        .any(|tool| tool.get("name").and_then(Value::as_str) == Some(name))
-    {
+    if !listed(shim).any(|tool| tool.get("name").and_then(Value::as_str) == Some(name)) {
         return Err((-32602, format!("unknown tool: {name}")));
     }
 
@@ -266,6 +267,17 @@ pub(crate) fn canvas_payload(name: &str, arguments: &Value) -> Value {
 
 // --- Tool definitions ---
 
+/// The tools this session is offered: all of them, less the memory tools outside a bot.
+fn listed(shim: &Shim) -> impl Iterator<Item = &'static Value> + '_ {
+    tools().iter().filter(|tool| {
+        shim.bot
+            || !tool
+                .get("name")
+                .and_then(Value::as_str)
+                .is_some_and(|name| crate::bot_memory::MEMORY_TOOLS.contains(&name))
+    })
+}
+
 fn tools() -> &'static Vec<Value> {
     static TOOLS: OnceLock<Vec<Value>> = OnceLock::new();
     TOOLS.get_or_init(build_tools)
@@ -296,6 +308,7 @@ mod tests {
             port,
             token: "right-token".to_string(),
             session_id: "session-1".to_string(),
+            bot: false,
             next_request_id: AtomicU64::new(0),
         })
     }
@@ -369,6 +382,49 @@ mod tests {
             responses[0]["result"]["protocolVersion"],
             DEFAULT_MCP_VERSION
         );
+    }
+
+    #[tokio::test]
+    async fn only_a_bot_s_shim_lists_and_takes_the_memory_tools() {
+        let names = |shim: Arc<Shim>| async move {
+            let responses = exchange(
+                shim,
+                &[
+                    json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }),
+                    json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                            "params": { "name": "remember", "arguments": { "text": "x" } } }),
+                ],
+            )
+            .await;
+            let listed = responses[0]["result"]["tools"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|t| t["name"].as_str().map(str::to_string))
+                .filter(|name| crate::bot_memory::MEMORY_TOOLS.contains(&name.as_str()))
+                .collect::<Vec<_>>();
+            (
+                listed,
+                responses[1]["error"]["message"]
+                    .as_str()
+                    .map(str::to_string),
+            )
+        };
+        let (listed, refused) = names(test_shim(1)).await;
+        assert!(listed.is_empty());
+        assert_eq!(refused.as_deref(), Some("unknown tool: remember"));
+
+        let bot = Arc::new(Shim {
+            port: 1,
+            token: "right-token".to_string(),
+            session_id: "session-1".to_string(),
+            bot: true,
+            next_request_id: AtomicU64::new(0),
+        });
+        let (listed, refused) = names(bot).await;
+        assert_eq!(listed, vec!["remember", "forget"]);
+        // Past the shim: it went to the gateway, which is not listening in this test.
+        assert_ne!(refused.as_deref(), Some("unknown tool: remember"));
     }
 
     #[tokio::test]

@@ -2,7 +2,8 @@
 //! project, `.maestro/bots/<slug>/`. See phase 0 of `docs/bots-plan.md`.
 //!
 //! The row is what lists and settings read. The home holds what the agent reads: `SOUL.md`, which
-//! the user edits, and `MEMORY.md`, which only this daemon writes.
+//! the user edits, and `MEMORY.md`, which the bot keeps with `remember` and `forget`
+//! (`crate::bot_memory`).
 
 use std::path::{Path, PathBuf};
 
@@ -74,6 +75,34 @@ pub fn get(conn: &Connection, bot_id: &str) -> Result<Option<Bot>, String> {
     conn.query_row("SELECT * FROM bots WHERE id = ?", [bot_id], row_to_bot)
         .optional()
         .map_err(|e| e.to_string())
+}
+
+/// The bot a session starts or reloads as. `None`, said in a diagnostic, when it is gone or the
+/// store is: the session then runs as itself rather than not at all.
+pub async fn for_session(
+    store: Option<&crate::automation_runner::Store>,
+    bot_id: Option<&str>,
+) -> Option<Bot> {
+    let bot_id = bot_id?;
+    let Some(store) = store else {
+        crate::send_diag(
+            "warn",
+            format!("[bots] no store, so bot {bot_id} is not loaded"),
+        );
+        return None;
+    };
+    let found = get(&*store.lock().await, bot_id);
+    match found {
+        Ok(Some(bot)) => Some(bot),
+        Ok(None) => {
+            crate::send_diag("warn", format!("[bots] bot {bot_id} no longer exists"));
+            None
+        }
+        Err(e) => {
+            crate::send_diag("warn", format!("[bots] cannot read bot {bot_id}: {e}"));
+            None
+        }
+    }
 }
 
 /// A slug for a new bot of this project, free among its bots.

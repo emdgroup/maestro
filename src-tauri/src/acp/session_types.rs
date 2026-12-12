@@ -340,6 +340,7 @@ impl TaskMetadata {
                 .role
                 .as_ref()
                 .and_then(|role| serde_json::to_string(role).ok()),
+            bot_id: None,
         }
     }
 

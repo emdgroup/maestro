@@ -309,6 +309,7 @@ async fn resume(
         &row.cwd,
         &[],
         crate::task_prompt::session_instructions(path, row.meta.role.as_deref()).as_deref(),
+        None,
         Arc::clone(everyone),
     )
     .await;
