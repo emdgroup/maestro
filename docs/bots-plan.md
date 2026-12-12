@@ -237,6 +237,25 @@ Built on 2026-12-12. What the build settled that the bullets above leave open:
 - On Home an ask adds to need you; the project tiles do not show it. The connection's line into the
   Bots dashboard (phase 3b) names it, `1 question` in amber, so the number has a visible source.
 
+Answers locked on 2026-12-12:
+
+- **A run with an open question is waiting, not running.** It shows "waiting on you", does not
+  count as running, and the schedule's next firing still happens. Its session is kept out of the
+  idle sweep while the question is open.
+- **A waiting session takes no capacity slot.** Answering takes one again, the way a queued task
+  starting does.
+- **When the session that asked has closed**, the answer to a bot automation's question starts a
+  new run of that automation with the question and the answer quoted, under a new `answer` trigger.
+- **Several questions in one ask are answered together**: an option or own words for each, then one
+  Send, disabled until every question has an answer. They go back as one prompt.
+- **Dismiss tells the agent.** It closes the ask and sends "The user dismissed this question" back.
+- **A new ask notifies** as an attention signal (toast, and an OS notification when the window is
+  in the background), under the existing Notifications settings.
+- **A task's ask** sets its ball to User (Needs me), and its card also shows at the top of the task
+  detail screen. That screen is not in the mock yet; it is drawn before 2b is built.
+- **Split as phase 1**: 2a is the daemon (tool, `asks` table, waiting state, delivery, counts),
+  then a review, then 2b the UI (cards, notification, task detail card).
+
 ## Phase 3: look-around and Suggestions
 
 - Per bot, off by default, proposed default when turned on: every 4 hours from 08:00 to 20:00 on
