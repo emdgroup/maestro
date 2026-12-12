@@ -776,6 +776,7 @@ mod tests {
             webhook_enabled: false,
             webhook_overlap: WebhookOverlap::Queue,
             webhook_secret: None,
+            bot_id: None,
         };
         automations::save(&conn, "/p", &automation).expect("save");
         // Off: no secret has been made yet, so nothing can authenticate.

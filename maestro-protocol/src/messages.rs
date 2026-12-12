@@ -97,6 +97,12 @@ pub enum ServerRequest {
     RollWebhookSecret(AutomationIdRequest),
     /// An automation's last deliveries, newest first.
     ListWebhookDeliveries(AutomationIdRequest),
+    /// Every bot of one project, by name.
+    ListBots(ListBotsRequest),
+    /// Create or replace one bot, by id. The first save makes its home on disk.
+    SaveBot(SaveBotRequest),
+    /// Delete a bot and its home, and its automations or only their link to it.
+    DeleteBot(DeleteBotRequest),
     /// What a conversation's recorded turns used, oldest first.
     SessionUsage(SessionUsageRequest),
     /// Recorded turns after a turn id, oldest first, a page at a time: how the app mirrors usage.
@@ -273,6 +279,9 @@ pub enum ServerResponse {
     WebhookSettingsOk(WebhookStatus),
     RollWebhookSecretOk(Automation),
     ListWebhookDeliveriesOk(ListWebhookDeliveriesResponse),
+    ListBotsOk(ListBotsResponse),
+    SaveBotOk(Bot),
+    DeleteBotOk,
     SessionUsageOk(SessionUsageResponse),
     UsageTurnsOk(UsageTurnsResponse),
     UsageHoursOk(UsageHoursResponse),
@@ -437,6 +446,9 @@ impl ServerResponse {
             | Self::WebhookSettingsOk(_)
             | Self::RollWebhookSecretOk(_)
             | Self::ListWebhookDeliveriesOk(_)
+            | Self::ListBotsOk(_)
+            | Self::SaveBotOk(_)
+            | Self::DeleteBotOk
             | Self::SessionUsageOk(_)
             | Self::UsageTurnsOk(_)
             | Self::UsageHoursOk(_)

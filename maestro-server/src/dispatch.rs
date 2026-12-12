@@ -515,7 +515,10 @@ pub(crate) async fn dispatch_message(
         | ServerRequest::GetWebhookSettings
         | ServerRequest::SetWebhookSettings(_)
         | ServerRequest::RollWebhookSecret(_)
-        | ServerRequest::ListWebhookDeliveries(_)) => match automation_store {
+        | ServerRequest::ListWebhookDeliveries(_)
+        | ServerRequest::ListBots(_)
+        | ServerRequest::SaveBot(_)
+        | ServerRequest::DeleteBot(_)) => match automation_store {
             Some(store) => {
                 let spawner = crate::automation_runner::Spawner {
                     agents_with_spawn,

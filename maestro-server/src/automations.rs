@@ -141,7 +141,7 @@ CREATE TABLE IF NOT EXISTS webhook_settings (
 ";
 
 /// Append only: a step, once released, is never edited, and a new one goes on the end.
-const MIGRATIONS: &[&str] = &[V1_AUTOMATIONS];
+const MIGRATIONS: &[&str] = &[V1_AUTOMATIONS, crate::bots::V2_BOTS];
 
 /// Columns added to tables that already existed on machines that had run a daemon, before the file
 /// kept a version. Each is nullable or defaulted, so a row from before them reads as it did.
@@ -207,6 +207,20 @@ pub fn answer(conn: &Connection, request: ServerRequest) -> Result<ServerRespons
             A::ListWebhookDeliveriesOk(maestro_protocol::ListWebhookDeliveriesResponse {
                 deliveries,
             })
+        }
+        Q::ListBots(r) => {
+            let project_path = canonical_project_path(&r.project_path);
+            A::ListBotsOk(maestro_protocol::ListBotsResponse {
+                bots: crate::bots::list(conn, &project_path)?,
+            })
+        }
+        Q::SaveBot(r) => {
+            let project_path = canonical_project_path(&r.project_path);
+            A::SaveBotOk(crate::bots::save(conn, &project_path, &r.bot)?)
+        }
+        Q::DeleteBot(r) => {
+            crate::bots::delete(conn, &r.bot_id, r.delete_automations)?;
+            A::DeleteBotOk
         }
         _ => return Err("not an automation request".to_string()),
     })
@@ -400,6 +414,7 @@ fn row_to_automation(row: &rusqlite::Row<'_>) -> rusqlite::Result<Automation> {
             .and_then(|overlap| serde_json::from_value(serde_json::Value::String(overlap)).ok())
             .unwrap_or_default(),
         webhook_secret: row.get("webhook_secret")?,
+        bot_id: row.get("bot_id")?,
     })
 }
 
@@ -474,8 +489,8 @@ pub fn save(
         "INSERT INTO automations (
             id, project_path, name, prompt, agent_id, cron, timezone, enabled,
             model, permission_mode, effort, workspace, created_at, updated_at, slug,
-            webhook_enabled, webhook_overlap
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            webhook_enabled, webhook_overlap, bot_id
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
             name = excluded.name,
             prompt = excluded.prompt,
@@ -489,6 +504,7 @@ pub fn save(
             workspace = excluded.workspace,
             webhook_enabled = excluded.webhook_enabled,
             webhook_overlap = excluded.webhook_overlap,
+            bot_id = excluded.bot_id,
             updated_at = excluded.updated_at",
         params![
             automation.id,
@@ -508,6 +524,7 @@ pub fn save(
             crate::worktree::slugify(&automation.name),
             automation.webhook_enabled as i64,
             overlap_name(automation.webhook_overlap),
+            automation.bot_id,
         ],
     )
     .map_err(|e| format!("cannot save the automation: {e}"))?;
@@ -1072,6 +1089,7 @@ mod tests {
     fn store() -> Connection {
         let conn = Connection::open_in_memory().expect("in-memory database");
         conn.execute_batch(V1_AUTOMATIONS).expect("schema");
+        conn.execute_batch(crate::bots::V2_BOTS).expect("bots");
         conn
     }
 
@@ -1157,6 +1175,7 @@ mod tests {
             webhook_enabled: false,
             webhook_overlap: Default::default(),
             webhook_secret: None,
+            bot_id: None,
         }
     }
 
@@ -1276,6 +1295,7 @@ mod tests {
             "the column this test is about has moved"
         );
         conn.execute_batch(&migrated).expect("schema");
+        conn.execute_batch(crate::bots::V2_BOTS).expect("bots");
 
         let saved = save(&conn, "/p", &automation("a", None)).expect("save");
         let run = start_run(&conn, &saved, RunTrigger::Schedule).expect("start");

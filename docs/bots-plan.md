@@ -114,7 +114,7 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 
 | Phase | What                                                        | Status   |
 | ----- | ----------------------------------------------------------- | -------- |
-| 0     | Data model, protocol, bot home on disk                      | Proposed |
+| 0     | Data model, protocol, bot home on disk                      | Built    |
 | 1     | Preamble, memory tools, Bots page, "New session as"         | Proposed |
 | 2     | `leave_question`: durable asks and Needs you                | Proposed |
 | 3     | Look-around and Suggestions                                 | Proposed |
@@ -126,17 +126,30 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 
 ## Phase 0: data model, protocol, bot home
 
-- `bots` table in the daemon store: `id`, `project_path`, `slug`, `name`, `avatar` (a mascot id and
-  a colour, as on the mock), `agent_id`, `model`, `effort`, `permission_mode`, `look_around`
-  (`off` or a cron, plus a `focus` text), `memory_upkeep` (`off`, `nightly`, `weekly`),
-  `created_at`.
-- `automations.bot_id` (nullable). Deleting a bot asks whether to delete its automations or keep
-  them as plain automations.
-- Bot home: `.maestro/bots/<slug>/SOUL.md`, `MEMORY.md`, `memory/<topic>.md`, `skills/<name>/SKILL.md`.
-  Created with the bot. `SOUL.md` is seeded from the purpose line or the template.
-- Protocol: `ListBots`, `SaveBot`, `DeleteBot`, `ReadBotFile`, `WriteBotFile` (soul and memory, for
-  the editor). `PROTOCOL_VERSION` bump.
-- App mirror and `tauri:gen` bindings, as every daemon-owned row has.
+Questions asked and answered on 2026-12-12; everything below is locked.
+
+- **`bots` table in the daemon's `automations.db`**, beside `automations`, so `automations.bot_id`
+  is a real foreign key. Columns: `id`, `project_path`, `slug`, `name`, `purpose`, `mascot`,
+  `color`, `agent_id`, `model`, `effort`, `permission_mode`, `created_at`, `updated_at`. Each later
+  phase adds its own columns by migration (`look_around` in phase 3, `memory_upkeep` in phase 4).
+- **No app mirror.** The app asks the daemon on every read, as it does for automations; bots only
+  show for an attached connection.
+- **The bot's settings are defaults.** Its agent, model, effort and permission mode fill in a new
+  automation and drive "New session as"; each automation keeps its own after that.
+- **The slug is fixed at creation**, like an automation's worktree slug. A rename changes the name
+  only, so the folder never moves under a running session. A slug already taken in the project gets
+  `-2`, `-3`.
+- `automations.bot_id` (nullable, `ON DELETE SET NULL`). **Deleting a bot** says whether its
+  automations go too or stay as plain automations, and **deletes its folder**.
+- **Bot home**: `.maestro/bots/<slug>/SOUL.md`, `MEMORY.md`, later `memory/<topic>.md` and
+  `skills/<name>/SKILL.md`. The daemon creates it when the bot is first saved: `SOUL.md` seeded from
+  the name and purpose, `MEMORY.md` empty. A file already there is left alone.
+- **Protocol**: `ListBots`, `SaveBot`, `DeleteBot { delete_automations }`, `Automation.bot_id`.
+  `PROTOCOL_VERSION` bump. No file requests: the Soul editor reads and writes `SOUL.md` with the
+  file commands the Files tab already uses, on every connection. `MEMORY.md` is written by the
+  daemon only, through phase 1's tools.
+- Tauri commands `list_bots`, `save_bot`, `delete_bot`, and `tauri:gen` bindings. The frontend
+  hooks come with phase 1's pages, which are their first callers.
 
 ## Phase 1: preamble, memory tools, the Bots page
 

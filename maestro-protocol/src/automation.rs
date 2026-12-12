@@ -66,6 +66,10 @@ pub struct Automation {
     /// client never touches it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub webhook_secret: Option<String>,
+    /// The bot this belongs to, whose soul and memory then open every run. `None` for a plain
+    /// automation, and for one whose bot was deleted while it was kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bot_id: Option<String>,
     /// When this next comes round, RFC 3339. Computed on read and never stored — a stored one
     /// would be wrong the moment the clock or the timezone database moved.
     #[serde(default, skip_serializing_if = "Option::is_none")]

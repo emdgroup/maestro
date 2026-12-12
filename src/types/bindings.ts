@@ -485,6 +485,11 @@ export const commands = {
 	/** Replace an automation's webhook secret. Every sender using the old one stops working. */
 	rollWebhookSecret: (projectId: number, automationId: string, options?: InvokeOptions) => typedError<Automation, string>(__TAURI_INVOKE("roll_webhook_secret", { projectId, automationId }, options)),
 	listWebhookDeliveries: (projectId: number, automationId: string, options?: InvokeOptions) => typedError<WebhookDelivery[], string>(__TAURI_INVOKE("list_webhook_deliveries", { projectId, automationId }, options)),
+	listBots: (projectId: number, options?: InvokeOptions) => typedError<Bot[], string>(__TAURI_INVOKE("list_bots", { projectId }, options)),
+	/** Create or replace one bot. The first save makes its home, `.maestro/bots/<slug>/`. */
+	saveBot: (projectId: number, bot: Bot, options?: InvokeOptions) => typedError<Bot, string>(__TAURI_INVOKE("save_bot", { projectId, bot }, options)),
+	/** Delete a bot and its home. Its automations go too, or stay as plain automations. */
+	deleteBot: (projectId: number, botId: string, deleteAutomations: boolean, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("delete_bot", { projectId, botId, deleteAutomations }, options)),
 	listTemplates: (options?: InvokeOptions) => typedError<Template[], string>(__TAURI_INVOKE("list_templates", undefined, options)),
 	/** Create a template, or replace the one `id` names. */
 	saveTemplate: (id: number | null, name: string, tag: string | null, body: TemplateBody, options?: InvokeOptions) => typedError<Template, string>(__TAURI_INVOKE("save_template", { id, name, tag, body }, options)),
@@ -1449,6 +1454,11 @@ export type Automation = {
 	 */
 	webhook_secret?: string | null,
 	/**
+	 *  The bot this belongs to, whose soul and memory then open every run. `None` for a plain
+	 *  automation, and for one whose bot was deleted while it was kept.
+	 */
+	bot_id?: string | null,
+	/**
 	 *  When this next comes round, RFC 3339. Computed on read and never stored — a stored one
 	 *  would be wrong the moment the clock or the timezone database moved.
 	 */
@@ -1613,6 +1623,35 @@ export type BitbucketRepoOption = {
 	name: string,
 	description?: string | null,
 	clone_url?: string | null,
+};
+
+/**
+ *  One bot, whole.
+ * 
+ *  Its agent settings are defaults: they fill in a new automation of the bot and drive a session
+ *  started as the bot. Each automation keeps its own once saved.
+ */
+export type Bot = {
+	id: string,
+	/**  Canonicalized path of the project this belongs to, as the daemon resolved it. */
+	project_path: string,
+	/**
+	 *  Names its home, `.maestro/bots/<slug>/`. Made by the server when the bot is first saved
+	 *  and never changed after, so a rename leaves the folder where it is. Ignored on save.
+	 */
+	slug?: string,
+	name: string,
+	/**  One line saying what the bot is for. Seeds `SOUL.md`, and is what lists show. */
+	purpose: string,
+	/**  The avatar: which mascot, and which colour behind it. */
+	mascot: string,
+	color: string,
+	agent_id: string,
+	model?: string | null,
+	permission_mode?: string | null,
+	effort?: string | null,
+	/**  RFC 3339, set by the server. Ignored on save. */
+	created_at?: string,
 };
 
 export type BranchList = {

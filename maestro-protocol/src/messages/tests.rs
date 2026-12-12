@@ -69,6 +69,7 @@ fn id_samples() -> Vec<AnyMessage> {
             webhook_enabled: false,
             webhook_overlap: WebhookOverlap::default(),
             webhook_secret: None,
+            bot_id: None,
             next_due_at: None,
         })),
         AnyMessage::Response(ServerResponse::TakeoverRequested(TakeoverRequested {

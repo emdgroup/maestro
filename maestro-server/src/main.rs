@@ -18,6 +18,7 @@ mod auth;
 mod automation_runner;
 mod automations;
 mod autostart;
+mod bots;
 mod client_sink;
 mod daemon;
 mod dispatch;

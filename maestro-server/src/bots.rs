@@ -1,0 +1,323 @@
+//! Bots: rows in `automations.db` beside the automations they own, and a home on disk in the
+//! project, `.maestro/bots/<slug>/`. See phase 0 of `docs/bots-plan.md`.
+//!
+//! The row is what lists and settings read. The home holds what the agent reads: `SOUL.md`, which
+//! the user edits, and `MEMORY.md`, which only this daemon writes.
+
+use std::path::{Path, PathBuf};
+
+use chrono::Utc;
+use maestro_protocol::Bot;
+use rusqlite::{params, Connection, OptionalExtension};
+
+/// The `automations.db` step that adds bots.
+pub const V2_BOTS: &str = "
+CREATE TABLE bots (
+    id              TEXT PRIMARY KEY,
+    project_path    TEXT NOT NULL REFERENCES projects(path) ON DELETE CASCADE,
+    -- Names the bot's home. Written once: a rename must not move a folder a session is reading.
+    slug            TEXT NOT NULL,
+    name            TEXT NOT NULL,
+    purpose         TEXT NOT NULL,
+    mascot          TEXT NOT NULL,
+    color           TEXT NOT NULL,
+    agent_id        TEXT NOT NULL,
+    model           TEXT,
+    permission_mode TEXT,
+    effort          TEXT,
+    created_at      TEXT NOT NULL,
+    updated_at      TEXT NOT NULL,
+    UNIQUE (project_path, slug)
+);
+
+-- Kept automations of a deleted bot become plain ones.
+ALTER TABLE automations ADD COLUMN bot_id TEXT REFERENCES bots(id) ON DELETE SET NULL;
+";
+
+/// Where a bot keeps its soul and memory.
+pub fn home(project_path: &str, slug: &str) -> PathBuf {
+    Path::new(project_path)
+        .join(".maestro")
+        .join("bots")
+        .join(slug)
+}
+
+fn row_to_bot(row: &rusqlite::Row<'_>) -> rusqlite::Result<Bot> {
+    Ok(Bot {
+        id: row.get("id")?,
+        project_path: row.get("project_path")?,
+        slug: row.get("slug")?,
+        name: row.get("name")?,
+        purpose: row.get("purpose")?,
+        mascot: row.get("mascot")?,
+        color: row.get("color")?,
+        agent_id: row.get("agent_id")?,
+        model: row.get("model")?,
+        permission_mode: row.get("permission_mode")?,
+        effort: row.get("effort")?,
+        created_at: row.get("created_at")?,
+    })
+}
+
+pub fn list(conn: &Connection, project_path: &str) -> Result<Vec<Bot>, String> {
+    let mut statement = conn
+        .prepare("SELECT * FROM bots WHERE project_path = ? ORDER BY name COLLATE NOCASE")
+        .map_err(|e| e.to_string())?;
+    let rows = statement
+        .query_map([project_path], row_to_bot)
+        .map_err(|e| e.to_string())?;
+    rows.collect::<rusqlite::Result<Vec<Bot>>>()
+        .map_err(|e| e.to_string())
+}
+
+pub fn get(conn: &Connection, bot_id: &str) -> Result<Option<Bot>, String> {
+    conn.query_row("SELECT * FROM bots WHERE id = ?", [bot_id], row_to_bot)
+        .optional()
+        .map_err(|e| e.to_string())
+}
+
+/// A slug for a new bot of this project, free among its bots.
+fn free_slug(conn: &Connection, project_path: &str, name: &str) -> Result<String, String> {
+    let base = if name.chars().any(|c| c.is_ascii_alphanumeric()) {
+        crate::worktree::slugify(name)
+    } else {
+        "bot".to_string()
+    };
+    for n in 1.. {
+        let slug = if n == 1 {
+            base.clone()
+        } else {
+            format!("{base}-{n}")
+        };
+        let taken: bool = conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM bots WHERE project_path = ? AND slug = ?)",
+                params![project_path, slug],
+                |row| row.get(0),
+            )
+            .map_err(|e| e.to_string())?;
+        if !taken {
+            return Ok(slug);
+        }
+    }
+    unreachable!("an unbounded range ends only by returning")
+}
+
+/// Make a new bot's home. A file already there is left as it is.
+fn make_home(dir: &Path, bot: &Bot) -> Result<(), String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("cannot create {dir:?}: {e}"))?;
+    let soul = format!("# {}\n\n{}\n", bot.name.trim(), bot.purpose.trim());
+    for (file, contents) in [("SOUL.md", soul.as_str()), ("MEMORY.md", "")] {
+        let path = dir.join(file);
+        if !path.exists() {
+            std::fs::write(&path, contents).map_err(|e| format!("cannot write {path:?}: {e}"))?;
+        }
+    }
+    Ok(())
+}
+
+/// Create or replace one bot. The first save picks its slug and makes its home.
+pub fn save(conn: &Connection, project_path: &str, bot: &Bot) -> Result<Bot, String> {
+    if bot.name.trim().is_empty() {
+        return Err("A bot needs a name".to_string());
+    }
+    if bot.agent_id.trim().is_empty() {
+        return Err("A bot needs an agent".to_string());
+    }
+    let now = Utc::now().to_rfc3339();
+    conn.execute(
+        "INSERT OR IGNORE INTO projects (path, created_at) VALUES (?, ?)",
+        params![project_path, now],
+    )
+    .map_err(|e| format!("cannot record the project: {e}"))?;
+
+    let slug = match get(conn, &bot.id)? {
+        Some(existing) => existing.slug,
+        None => {
+            let slug = free_slug(conn, project_path, &bot.name)?;
+            make_home(&home(project_path, &slug), bot)?;
+            slug
+        }
+    };
+    conn.execute(
+        // `slug` and `created_at` are absent from the update list: both are fixed at creation.
+        "INSERT INTO bots (
+            id, project_path, slug, name, purpose, mascot, color, agent_id,
+            model, permission_mode, effort, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+            name = excluded.name,
+            purpose = excluded.purpose,
+            mascot = excluded.mascot,
+            color = excluded.color,
+            agent_id = excluded.agent_id,
+            model = excluded.model,
+            permission_mode = excluded.permission_mode,
+            effort = excluded.effort,
+            updated_at = excluded.updated_at",
+        params![
+            bot.id,
+            project_path,
+            slug,
+            bot.name.trim(),
+            bot.purpose.trim(),
+            bot.mascot,
+            bot.color,
+            bot.agent_id,
+            bot.model,
+            bot.permission_mode,
+            bot.effort,
+            now,
+            now,
+        ],
+    )
+    .map_err(|e| format!("cannot save the bot: {e}"))?;
+    get(conn, &bot.id)?.ok_or_else(|| "the bot vanished as it was written".to_string())
+}
+
+/// Delete a bot, its home, and its automations or only their link to it.
+///
+/// The home goes first: a folder that cannot be removed (a file held open on Windows) leaves the
+/// bot whole, so trying again is all it takes.
+pub fn delete(conn: &Connection, bot_id: &str, delete_automations: bool) -> Result<(), String> {
+    let Some(bot) = get(conn, bot_id)? else {
+        return Ok(());
+    };
+    let dir = home(&bot.project_path, &bot.slug);
+    match std::fs::remove_dir_all(&dir) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(format!("cannot remove {dir:?}: {e}")),
+    }
+    if delete_automations {
+        let ids: Vec<String> = conn
+            .prepare("SELECT id FROM automations WHERE bot_id = ?")
+            .and_then(|mut statement| statement.query_map([bot_id], |row| row.get(0))?.collect())
+            .map_err(|e| e.to_string())?;
+        for id in ids {
+            crate::automations::delete(conn, &id)?;
+        }
+    }
+    conn.execute("DELETE FROM bots WHERE id = ?", [bot_id])
+        .map(|_| ())
+        .map_err(|e| format!("cannot delete the bot: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use maestro_protocol::{Automation, AutomationWorkspace};
+
+    fn bot(id: &str, project_path: &str, name: &str) -> Bot {
+        Bot {
+            id: id.to_string(),
+            project_path: project_path.to_string(),
+            slug: String::new(),
+            name: name.to_string(),
+            purpose: "Triages new issues".to_string(),
+            mascot: "face".to_string(),
+            color: "c1".to_string(),
+            agent_id: "claude".to_string(),
+            model: None,
+            permission_mode: None,
+            effort: None,
+            created_at: String::new(),
+        }
+    }
+
+    fn automation(id: &str, project_path: &str, bot_id: Option<&str>) -> Automation {
+        Automation {
+            id: id.to_string(),
+            project_path: project_path.to_string(),
+            name: format!("Automation {id}"),
+            prompt: "do the thing".to_string(),
+            agent_id: "claude".to_string(),
+            cron: None,
+            timezone: "UTC".to_string(),
+            enabled: true,
+            model: None,
+            permission_mode: None,
+            effort: None,
+            workspace: AutomationWorkspace::Repository,
+            next_due_at: None,
+            webhook_enabled: false,
+            webhook_overlap: Default::default(),
+            webhook_secret: None,
+            bot_id: bot_id.map(str::to_string),
+        }
+    }
+
+    fn setup() -> (tempfile::TempDir, Connection, String) {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let conn = crate::automations::open(dir.path()).expect("store");
+        let project = dir.path().join("project");
+        std::fs::create_dir(&project).expect("project dir");
+        let project = project.to_string_lossy().into_owned();
+        (dir, conn, project)
+    }
+
+    #[test]
+    fn first_save_makes_the_home_and_a_rename_keeps_it() {
+        let (_dir, conn, project) = setup();
+        let saved = save(&conn, &project, &bot("a", &project, "Scout")).expect("save");
+        assert_eq!(saved.slug, "scout");
+        let dir = home(&project, "scout");
+        let soul = std::fs::read_to_string(dir.join("SOUL.md")).expect("soul");
+        assert_eq!(soul, "# Scout\n\nTriages new issues\n");
+        assert_eq!(std::fs::read_to_string(dir.join("MEMORY.md")).unwrap(), "");
+
+        std::fs::write(dir.join("SOUL.md"), "edited").unwrap();
+        let renamed = save(&conn, &project, &bot("a", &project, "Watcher")).expect("rename");
+        assert_eq!(
+            (renamed.name.as_str(), renamed.slug.as_str()),
+            ("Watcher", "scout")
+        );
+        assert_eq!(saved.created_at, renamed.created_at);
+        assert_eq!(
+            std::fs::read_to_string(dir.join("SOUL.md")).unwrap(),
+            "edited"
+        );
+        assert_eq!(list(&conn, &project).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_taken_slug_gets_a_number_and_needs_a_name() {
+        let (_dir, conn, project) = setup();
+        save(&conn, &project, &bot("a", &project, "Scout")).unwrap();
+        let second = save(&conn, &project, &bot("b", &project, "scout!")).unwrap();
+        assert_eq!(second.slug, "scout-2");
+        assert_eq!(
+            save(&conn, &project, &bot("c", &project, "日本"))
+                .unwrap()
+                .slug,
+            "bot"
+        );
+        assert!(save(&conn, &project, &bot("d", &project, "  ")).is_err());
+    }
+
+    #[test]
+    fn deleting_keeps_or_deletes_its_automations_and_removes_its_home() {
+        let (_dir, conn, project) = setup();
+        for id in ["keep", "drop"] {
+            save(&conn, &project, &bot(id, &project, id)).unwrap();
+            crate::automations::save(&conn, &project, &automation(id, &project, Some(id))).unwrap();
+        }
+        crate::automations::save(&conn, &project, &automation("plain", &project, None)).unwrap();
+
+        delete(&conn, "keep", false).expect("delete, keeping automations");
+        delete(&conn, "drop", true).expect("delete with automations");
+
+        let left: Vec<(String, Option<String>)> = crate::automations::list(&conn, &project)
+            .unwrap()
+            .into_iter()
+            .map(|a| (a.id, a.bot_id))
+            .collect();
+        assert_eq!(
+            left,
+            vec![("keep".to_string(), None), ("plain".to_string(), None)]
+        );
+        assert!(!home(&project, "keep").exists() && !home(&project, "drop").exists());
+        assert!(list(&conn, &project).unwrap().is_empty());
+        delete(&conn, "gone", true).expect("an unknown bot is already deleted");
+    }
+}

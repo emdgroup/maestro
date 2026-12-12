@@ -403,6 +403,12 @@ project the database that would hold it is not even on the machine the agent run
 - **`NewWorktree` is the daemon's own**, made and unmade by `maestro-server/src/worktree.rs`. See
   below.
 
+**Bots live in `automations.db` too** (`maestro-server/src/bots.rs`, `docs/bots-plan.md`), so
+`automations.bot_id` is a real foreign key (`ON DELETE SET NULL`). A bot's slug is fixed at its
+first save, which also makes its home, `.maestro/bots/<slug>/` with `SOUL.md` and `MEMORY.md`, in
+the project. Deleting a bot removes that folder before the row, so a folder that cannot be removed
+leaves the bot whole. There is no app mirror: the app asks on every read, as for automations.
+
 **Templates are the exception, and app-side on purpose.** `src-tauri/src/templates.rs` keeps them in
 the app's own `templates` table, because a template belongs to the user rather than to a machine and
 has to be there on every connection. An automation template holds a prompt and a trigger, never an

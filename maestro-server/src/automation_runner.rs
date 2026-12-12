@@ -812,6 +812,7 @@ mod tests {
             webhook_enabled: false,
             webhook_overlap: Default::default(),
             webhook_secret: None,
+            bot_id: None,
         }
     }
 

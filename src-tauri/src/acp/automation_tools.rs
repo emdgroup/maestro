@@ -240,6 +240,7 @@ pub(super) async fn create_automation(
         webhook_enabled: false,
         webhook_overlap: WebhookOverlap::Refuse,
         webhook_secret: None,
+        bot_id: None,
         next_due_at: None,
     };
 
