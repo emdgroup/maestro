@@ -7,6 +7,8 @@ import type { Bot } from "@/types/bindings";
 export const botQueryKeys = {
   base: ["bots"] as const,
   list: (projectId: number | null) => [...botQueryKeys.base, "list", projectId] as const,
+  asksAll: () => [...botQueryKeys.base, "asks"] as const,
+  asks: (projectId: number | null) => [...botQueryKeys.asksAll(), projectId] as const,
 };
 
 /** The project's bots, as the background server holds them. Asked on every read: no mirror. */
@@ -49,5 +51,37 @@ export function useDeleteBotMutation() {
       void queryClient.invalidateQueries({ queryKey: automationQueryKeys.list(projectId) });
     },
     onError: createErrorToastHandler("Failed to delete the bot"),
+  });
+}
+
+/**
+ * The project's open questions, left with `leave_question` by any session: a bot's, a task's or a
+ * plain one. Refetched on the server's `asks-changed` push.
+ */
+export function useAsksQuery(projectId: number | null) {
+  return useQuery({
+    queryKey: botQueryKeys.asks(projectId),
+    queryFn: () => api.listAsks(projectId!),
+    enabled: projectId != null,
+  });
+}
+
+/** Answer one, an answer per question, or dismiss it with `null`. The server delivers it. */
+export function useAnswerAskMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      projectId,
+      askId,
+      answers,
+    }: {
+      projectId: number;
+      askId: number;
+      answers: string[] | null;
+    }) => api.answerAsk(projectId, askId, answers),
+    onSuccess: (_data, { projectId }) => {
+      void queryClient.invalidateQueries({ queryKey: botQueryKeys.asks(projectId) });
+    },
+    onError: createErrorToastHandler("Failed to send the answer"),
   });
 }

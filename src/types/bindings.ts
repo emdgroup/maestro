@@ -490,6 +490,10 @@ export const commands = {
 	saveBot: (projectId: number, bot: Bot, options?: InvokeOptions) => typedError<Bot, string>(__TAURI_INVOKE("save_bot", { projectId, bot }, options)),
 	/** Delete a bot and its home. Its automations go too, or stay as plain automations. */
 	deleteBot: (projectId: number, botId: string, deleteAutomations: boolean, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("delete_bot", { projectId, botId, deleteAutomations }, options)),
+	/** The project's questions still open, left with `leave_question` by any session, a bot's or not. */
+	listAsks: (projectId: number, options?: InvokeOptions) => typedError<Ask[], string>(__TAURI_INVOKE("list_asks", { projectId }, options)),
+	/** Answer one, an answer per question, or dismiss it with `None`. The daemon delivers it. */
+	answerAsk: (projectId: number, askId: number, answers: string[] | null, options?: InvokeOptions) => typedError<Ask, string>(__TAURI_INVOKE("answer_ask", { projectId, askId, answers }, options)),
 	listTemplates: (options?: InvokeOptions) => typedError<Template[], string>(__TAURI_INVOKE("list_templates", undefined, options)),
 	/** Create a template, or replace the one `id` names. */
 	saveTemplate: (id: number | null, name: string, tag: string | null, body: TemplateBody, options?: InvokeOptions) => typedError<Template, string>(__TAURI_INVOKE("save_template", { id, name, tag, body }, options)),
@@ -1386,6 +1390,40 @@ export type ArtifactFile = {
 	path: string,
 	/**  Milliseconds since the epoch, by the host's clock. */
 	modified_ms: number,
+};
+
+/**  A question left by an agent, open until the user answers or dismisses it. */
+export type Ask = {
+	id: number,
+	project_path: string,
+	/**  The routing id of the session that asked. The answer goes to it while it is still open. */
+	session_id: string,
+	/**  The automation run it was asked in. */
+	run_id?: string | null,
+	task_id?: number | null,
+	bot_id?: string | null,
+	context?: string | null,
+	questions: AskQuestion[],
+	created_at: string,
+	answered_at?: string | null,
+	/**  One answer per question, absent while open and when dismissed. */
+	answers?: string[] | null,
+	dismissed?: boolean,
+};
+
+/**  One choice of a question. */
+export type AskOption = {
+	label: string,
+	detail?: string | null,
+};
+
+export type AskQuestion = {
+	prompt: string,
+	options?: AskOption[],
+	/**  The label of the option the agent recommends. */
+	recommended?: string | null,
+	/**  Whether more than one option may be picked. */
+	multi?: boolean,
 };
 
 export type AttachmentValidation = {

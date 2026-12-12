@@ -10,6 +10,7 @@ import { templateQueryKeys } from "@/services/template.service";
 import { promptQueryKeys } from "@/services/prompt.service";
 import { projectQueryKeys } from "@/services/project.service";
 import { settingsQueryKeys } from "@/services/settings.service";
+import { botQueryKeys } from "@/services/bot.service";
 
 /**
  * One transition emits several of the events the queue capacity answers to, and answering each
@@ -90,8 +91,21 @@ export function useServerEventSync(projectId: number | undefined) {
       );
     });
 
-    // Home's summaries, whichever server said so: a task, a run or a lock anywhere moves a tile.
-    for (const event of ["tasks-changed", "automation-run-changed", "project-locks-changed"]) {
+    // A question left or settled. With no `project_id` the path matched no project of this app's,
+    // so every project's list is refetched rather than none.
+    on("asks-changed", (payload) => {
+      const id = payload.project_id ?? null;
+      invalidate(id === null ? botQueryKeys.asksAll() : botQueryKeys.asks(id));
+    });
+
+    // Home's summaries, whichever server said so: a task, a run, a lock or an ask anywhere moves a
+    // tile or the need-you count.
+    for (const event of [
+      "tasks-changed",
+      "automation-run-changed",
+      "project-locks-changed",
+      "asks-changed",
+    ]) {
       on(event, () => invalidate(projectQueryKeys.home()));
     }
 

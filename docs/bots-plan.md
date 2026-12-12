@@ -116,7 +116,7 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 | ----- | ----------------------------------------------------------- | -------- |
 | 0     | Data model, protocol, bot home on disk                      | Built    |
 | 1     | Preamble, memory tools, Bots page, "New session as"         | Built    |
-| 2     | `leave_question`: durable asks and Needs you                | Proposed |
+| 2     | `leave_question`: durable asks and Needs you                | Built    |
 | 3     | Look-around and Suggestions                                 | Proposed |
 | 3b    | The Bots dashboard, one per connection                      | Locked   |
 | 4     | Memory upkeep                                               | Proposed |
@@ -269,6 +269,23 @@ What 2a settled (built on 2026-12-12):
   in the same phase, so the drain starts a fresh session that reads the note in its prompt.
 - Home's `needs_you` counts open asks outside tasks, and `blocking_prompt` shows the first prompt of
   one, ahead of a live prompt. Until 2b, a `waiting` run reads as the existing "Needs input" state.
+
+What 2b settled (built on 2026-12-13):
+
+- App commands `list_asks` (open asks only) and `answer_ask`, beside the bot commands; the push
+  becomes the `asks-changed` event, which refetches the project's asks and Home.
+- One card, `AskCard`, drawn in three places: the bot's Home under **Needs you** (with a count on
+  the Home tab and a `1 question for you` chip on the Bots list row), the session that asked, and
+  the task detail screen above the tabs' content. The run row needs no card: a
+  `waiting` run already reads "waiting on you", and its Answer button joins the session.
+- **In the session the card takes the composer's place**, as a live permission or question does.
+  Dismiss gives the composer back.
+- The card says where the answer goes before it is sent: back to the open session, into the
+  task's Outcome, to a new run, or on record only.
+- **The notification watches the open project only**, the list the window has. A new ask raises an
+  in-app toast while the window has focus (with Open, to the task or the live session) and the
+  window flash plus an OS notification under the "input needed" setting while it does not. The
+  first load and a project switch seed without signalling.
 
 ## Phase 3: look-around and Suggestions
 

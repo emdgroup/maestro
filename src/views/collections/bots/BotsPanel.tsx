@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { Bot as BotIcon, ChevronRight, MessageSquare } from "lucide-react";
+import { Bot as BotIcon, ChevronRight, MessageCircleQuestion, MessageSquare } from "lucide-react";
 import { toast } from "sonner";
 import { RevealRow } from "@/components/common/Reveal";
 import { BotAvatar } from "@/components/common/BotAvatar";
 import { Button } from "@/ui/button";
-import { useBotsQuery, useSaveBotMutation } from "@/services/bot.service";
+import { useAsksQuery, useBotsQuery, useSaveBotMutation } from "@/services/bot.service";
 import { useAutomationRunsQuery, useAutomationsQuery } from "@/services/automation.service";
 import { useActiveSessionsQuery, useAgentDiscoveryQuery } from "@/services/execution.service";
 import { formatTimeAgoCompact, plural } from "@/lib/format-utils";
@@ -39,6 +39,7 @@ export function BotsPanel({
   const { data: automations } = useAutomationsQuery(projectId);
   const { data: runs } = useAutomationRunsQuery(projectId);
   const { data: sessions } = useActiveSessionsQuery(projectId);
+  const { data: asks } = useAsksQuery(projectId);
   const { data: discovery } = useAgentDiscoveryQuery(connection);
   const save = useSaveBotMutation();
   const newSession = useNewSessionAs(projectId, projectPath, connection);
@@ -113,6 +114,7 @@ export function BotsPanel({
                   .sort()
                   .pop();
                 const live = (sessions ?? []).some((s) => s.bot_id === bot.id);
+                const questions = (asks ?? []).filter((ask) => ask.bot_id === bot.id).length;
                 return (
                   <RevealRow key={bot.id}>
                     <div
@@ -132,6 +134,12 @@ export function BotsPanel({
                           {live && (
                             <span className="shrink-0 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] text-emerald-600">
                               ● in a session
+                            </span>
+                          )}
+                          {questions > 0 && (
+                            <span className="flex shrink-0 items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-600">
+                              <MessageCircleQuestion className="size-3" />
+                              {plural(questions, "question")} for you
                             </span>
                           )}
                         </div>

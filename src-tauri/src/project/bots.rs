@@ -66,3 +66,44 @@ pub async fn delete_bot(
     )
     .await
 }
+
+/// The project's questions still open, left with `leave_question` by any session, a bot's or not.
+#[tauri::command]
+pub async fn list_asks(
+    app_state: State<'_, Arc<AppState>>,
+    project_id: i32,
+) -> Result<Vec<maestro_protocol::Ask>, String> {
+    let (connection_key, project_path) = target(&app_state, project_id).await?;
+    query_via_server(
+        connection_key,
+        &app_state,
+        ServerRequest::ListAsks(maestro_protocol::ListAsksRequest {
+            project_path,
+            open_only: true,
+        }),
+        reply!(ServerResponse::ListAsksOk(list) => list.asks),
+    )
+    .await
+}
+
+/// Answer one, an answer per question, or dismiss it with `None`. The daemon delivers it.
+#[tauri::command]
+pub async fn answer_ask(
+    app_state: State<'_, Arc<AppState>>,
+    project_id: i32,
+    ask_id: i32,
+    answers: Option<Vec<String>>,
+) -> Result<maestro_protocol::Ask, String> {
+    let (connection_key, project_path) = target(&app_state, project_id).await?;
+    query_via_server(
+        connection_key,
+        &app_state,
+        ServerRequest::AnswerAsk(maestro_protocol::AnswerAskRequest {
+            project_path,
+            ask_id,
+            answers,
+        }),
+        reply!(ServerResponse::AnswerAskOk(ask) => ask),
+    )
+    .await
+}

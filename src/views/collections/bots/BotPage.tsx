@@ -15,7 +15,8 @@ import {
   AlertDialogTitle,
 } from "@/ui/alert-dialog";
 import { BotAvatar } from "@/components/common/BotAvatar";
-import { useDeleteBotMutation, useSaveBotMutation } from "@/services/bot.service";
+import { AskCard } from "@/components/common/AskCard";
+import { useAsksQuery, useDeleteBotMutation, useSaveBotMutation } from "@/services/bot.service";
 import { useAutomationsQuery } from "@/services/automation.service";
 import { useActiveSessionsQuery } from "@/services/execution.service";
 import { useNavigate } from "@/store/navigationStore";
@@ -26,7 +27,7 @@ import { describeNextRun, describeSchedule } from "../automations/schedule";
 import { BotFields, describeRunsOn } from "./BotEditorDialog";
 import { BotMemoryTab, BotSoulTab } from "./BotFileTabs";
 import { useNewSessionAs } from "./useNewSessionAs";
-import type { Automation, Bot, ConnectionKey } from "@/types/bindings";
+import type { Ask, Automation, Bot, ConnectionKey } from "@/types/bindings";
 
 type BotTab = "home" | "automations" | "memory" | "soul" | "settings";
 
@@ -44,19 +45,21 @@ function seedFor(bot: Bot): Partial<Automation> {
 }
 
 /**
- * Home: the bot's sessions open now, and its automations. Questions, suggestions and the tasks it
- * started join it in later phases of `docs/bots-plan.md`.
+ * Home: the questions the bot left for the user, its sessions open now, and its automations.
+ * Suggestions and the tasks it started join it in later phases of `docs/bots-plan.md`.
  */
 function HomeTab({
   bot,
   projectId,
   automations,
+  asks,
   onNewAutomation,
   onNewSession,
 }: {
   bot: Bot;
   projectId: number;
   automations: Automation[];
+  asks: Ask[];
   onNewAutomation: () => void;
   onNewSession: () => void;
 }) {
@@ -67,6 +70,16 @@ function HomeTab({
   return (
     <div className="flex min-h-0 flex-1 gap-4 overflow-y-auto p-4">
       <div className="min-w-0 flex-1 space-y-2">
+        {asks.length > 0 && (
+          <div className="mb-5 space-y-2">
+            <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+              Needs you <span className="font-normal">{asks.length}</span>
+            </div>
+            {asks.map((ask) => (
+              <AskCard key={ask.id} ask={ask} projectId={projectId} who={bot.name} />
+            ))}
+          </div>
+        )}
         <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
           Sessions as {bot.name} <span className="font-normal">{own.length}</span>
         </div>
@@ -280,6 +293,8 @@ export function BotPage({
   const [editing, setEditing] = useState<Automation | null>(null);
   const { data: list } = useAutomationsQuery(projectId);
   const automations = (list?.automations ?? []).filter((a) => a.bot_id === bot.id);
+  const { data: allAsks } = useAsksQuery(projectId);
+  const asks = (allAsks ?? []).filter((ask) => ask.bot_id === bot.id);
   const newSession = useNewSessionAs(projectId, projectPath, connection);
 
   const newAutomation = () => {
@@ -328,6 +343,7 @@ export function BotPage({
         <TabsList variant="line">
           <TabsTrigger value="home" className="text-xs">
             Home
+            {asks.length > 0 && <span className="text-amber-600">{asks.length}</span>}
           </TabsTrigger>
           <TabsTrigger value="automations" className="text-xs">
             Automations
@@ -349,6 +365,7 @@ export function BotPage({
           bot={bot}
           projectId={projectId}
           automations={automations}
+          asks={asks}
           onNewAutomation={newAutomation}
           onNewSession={() => newSession.start(bot)}
         />

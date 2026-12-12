@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { AskCard } from "@/components/common/AskCard";
+import { useAsksQuery } from "@/services/bot.service";
 import { toast } from "sonner";
 import { useAcpActivity } from "../activity/useAcpActivity";
 import { useAcpSessionLifecycle } from "../activity/useAcpSessionLifecycle";
@@ -100,6 +102,8 @@ export function AgentActivityPanel({
   const activityInfo = useSessionActivity(sessionId);
   const activeTab = useActiveTab();
   const selectedProject = useSelectedProject();
+  const { data: asks } = useAsksQuery(selectedProject?.id ?? null);
+  const sessionAsk = asks?.find((ask) => ask.session_id === sessionId);
 
   // The session lifecycle hook only invokes it from ACP event callbacks, well after commit.
   const onUsageChangeRef = useLatestRef(onUsageChange);
@@ -505,6 +509,14 @@ export function AgentActivityPanel({
       onPlanRespond={handlePlanRespond}
       onOpenPlan={handleOpenPlanOverlay}
       onPermissionRespond={handlePermissionRespond}
+    />
+  ) : sessionAsk && selectedProject ? (
+    // A question left with `leave_question` takes the composer's place the way a live request
+    // does: the session is waiting on it. Dismiss gives the composer back.
+    <AskCard
+      ask={sessionAsk}
+      projectId={selectedProject.id}
+      className="max-h-[60vh] overflow-y-auto border-0 bg-transparent p-0"
     />
   ) : null;
 
