@@ -641,7 +641,11 @@ arrives while `session/new` is still in flight and the session is not in the map
 answers both itself, from the bot's home, and refuses a session whose meta has no `bot_id`. A
 bot's preamble (`bot_memory::preamble`) is its system prompt where the agent takes one; elsewhere
 it goes ahead of the first prompt (`ActiveSession::preamble` for a user's session), ending with
-`PREAMBLE_END` so the transcript can fold it. Every reload builds it again from the files.
+`PREAMBLE_END` so the transcript can fold it. Every reload builds it again from the files. A
+`SessionLoad` whose meta names no bot takes the one the session's row keeps
+(`project_store::bot_of`): reopening from history or from a run knows only the agent's ids. A
+`Spawn` with a bot also queues the bot's model, effort and mode (`sessions::settings_commands`),
+as a run does, so "New session as" starts on the bot's settings with nothing set by the app.
 
 `canvas_await` is a poll, not an open wait: MCP clients enforce tool timeouts, so it promises at
 most 60 seconds and the description tells the agent to call again. The canvas controls are live

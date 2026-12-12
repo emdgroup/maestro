@@ -115,7 +115,7 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 | Phase | What                                                        | Status   |
 | ----- | ----------------------------------------------------------- | -------- |
 | 0     | Data model, protocol, bot home on disk                      | Built    |
-| 1     | Preamble, memory tools, Bots page, "New session as"         | 1a built |
+| 1     | Preamble, memory tools, Bots page, "New session as"         | Built    |
 | 2     | `leave_question`: durable asks and Needs you                | Proposed |
 | 3     | Look-around and Suggestions                                 | Proposed |
 | 3b    | The Bots dashboard, one per connection                      | Locked   |
@@ -200,6 +200,21 @@ review between: **1a** is the daemon (preamble, tools, session meta), **1b** the
   `bots` section between Tasks and Automations. A session whose meta carries a `bot_id` goes there,
   grouped by bot, the group header showing the bot's avatar and name; the group opens on its own
   when one of its sessions waits on the user, like an automation group does.
+
+Built on 2026-12-12. What the build settled that the bullets above leave open:
+
+- **Where the preamble shows.** Folded in the transcript only where it went ahead of the first
+  prompt. Where it is the system prompt it is not in the transcript at all, so the session header
+  carries an `as Scout` chip in both cases.
+- **Home, before phases 2 to 5 fill it**, lists the sessions open as the bot and, in its rail, the
+  bot's automations. The Bots list shows the agent, the number of automations and the last run.
+- **"New session as" sends `bot_id` in `Spawn`.** The daemon applies the bot's model, effort and
+  mode to the new session the way it does for a run, so the app sets nothing after spawning.
+- **The bot id travels in the app's session metadata**, so a reattach on project open keeps it. A
+  `SessionLoad` that does not name a bot (reopening from history or from a run) takes the one the
+  session's row keeps, so the soul and memory come back there too.
+- **The Memory tab** reads and writes the files with the Files tab's commands, polled every 5 s
+  while shown. A line can be removed or the whole file edited; topic files are listed beside it.
 
 ## Phase 2: `leave_question`, durable asks, Needs you
 
