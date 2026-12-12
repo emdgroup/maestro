@@ -406,7 +406,7 @@ pub async fn apply_all_retention(store: &Store) {
     }
 }
 
-async fn announce(stdout: &crate::ClientOut, run: &AutomationRun) {
+pub(crate) async fn announce(stdout: &crate::ClientOut, run: &AutomationRun) {
     if let Err(e) = send_response(stdout, &ServerResponse::AutomationRunChanged(run.clone())).await
     {
         send_diag(
@@ -660,7 +660,9 @@ pub async fn finish_for_session(
 
     // Anything other than the agent deciding it was done leaves the work unfinished, whether it
     // ran out of budget, refused, or was stopped by hand.
+    // A run that left a question waits on the user, however the turn ended.
     let (status, error) = match stop_reason.as_str() {
+        _ if crate::asks::waiting(&session_id) => (AutomationRunStatus::Waiting, None),
         "end_turn" => (AutomationRunStatus::Succeeded, None),
         other => (
             AutomationRunStatus::Failed,

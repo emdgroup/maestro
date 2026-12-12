@@ -203,9 +203,14 @@ pub fn capacity_status(conn: &Connection) -> Result<CapacityStatus, String> {
 }
 
 /// Slots taken: live sessions bound to a task. A task at a human gate whose session has gone
-/// takes none.
+/// takes none, and neither does one waiting on a question it left.
 pub fn used_slots(sessions: &SessionMap) -> usize {
-    count_task_sessions(sessions.values().map(|s| s.project.as_ref()))
+    count_task_sessions(
+        sessions
+            .iter()
+            .filter(|(id, _)| !crate::asks::waiting(id))
+            .map(|(_, s)| s.project.as_ref()),
+    )
 }
 
 /// Slots taken, as the limit is checked: live task sessions and starts still coming up.

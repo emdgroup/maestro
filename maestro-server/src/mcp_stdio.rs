@@ -468,7 +468,8 @@ mod tests {
                 "get_prompt",
                 "create_prompt",
                 "update_prompt",
-                "delete_prompt"
+                "delete_prompt",
+                "leave_question"
             ]
         );
         for tool in tools {

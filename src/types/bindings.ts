@@ -1532,7 +1532,12 @@ export type AutomationRun = {
 };
 
 /**  What happened to one firing of an automation. */
-export type AutomationRunStatus = "running" | "succeeded" | "failed";
+export type AutomationRunStatus = "running" | 
+/**
+ *  The turn ended on a question left for the user. Not running: the schedule fires again
+ *  regardless, and the answer goes back to the run's session.
+ */
+"waiting" | "succeeded" | "failed";
 
 /**
  *  What an automation template keeps: what to do and what starts it.
@@ -2749,7 +2754,9 @@ export type RunRetention = {
 };
 
 /**  What started a run. */
-export type RunTrigger = "schedule" | "manual" | "webhook";
+export type RunTrigger = "schedule" | "manual" | "webhook" | 
+/**  The user answered a question an earlier run left, after that run's session had closed. */
+"answer";
 
 /**  TS-exportable version of maestro_protocol::SessionListEntry (protocol crate doesn't derive Type) */
 export type SessionListEntryDto = {

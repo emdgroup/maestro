@@ -32,6 +32,7 @@ const TRIGGER_ICON: Record<RunTrigger, typeof Play> = {
   schedule: CalendarClock,
   manual: Play,
   webhook: Webhook,
+  answer: MessageCircleQuestion,
 };
 
 export function TriggerIcon({ trigger }: { trigger: RunTrigger }) {

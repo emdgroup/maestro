@@ -72,6 +72,12 @@ async fn test_reap_closes_only_idle_unwatched_sessions() {
     crate::reap_idle_sessions(&mut sessions, &no_agents(), &detached, None, None).await;
     assert_eq!(sessions.len(), 1);
     assert!(sessions["busy"].idle_marked);
+
+    // One waiting on a question it left is kept for the answer.
+    crate::asks::set_waiting("busy", true);
+    crate::reap_idle_sessions(&mut sessions, &no_agents(), &detached, None, None).await;
+    crate::asks::set_waiting("busy", false);
+    assert_eq!(sessions.len(), 1, "a waiting session is not reaped");
 }
 
 /// Activity between two sweeps clears the mark, so the grace period starts over.

@@ -82,6 +82,9 @@ pub struct Automation {
 #[serde(rename_all = "snake_case")]
 pub enum AutomationRunStatus {
     Running,
+    /// The turn ended on a question left for the user. Not running: the schedule fires again
+    /// regardless, and the answer goes back to the run's session.
+    Waiting,
     Succeeded,
     Failed,
 }
@@ -256,6 +259,8 @@ pub enum RunTrigger {
     #[default]
     Manual,
     Webhook,
+    /// The user answered a question an earlier run left, after that run's session had closed.
+    Answer,
 }
 
 /// What a webhook delivery does while a run of the same automation is already going.

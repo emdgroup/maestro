@@ -409,6 +409,17 @@ first save, which also makes its home, `.maestro/bots/<slug>/` with `SOUL.md` an
 the project. Deleting a bot removes that folder before the row, so a folder that cannot be removed
 leaves the bot whole. There is no app mirror: the app asks on every read, as for automations.
 
+**Asks live in `projects.db`** (`maestro-server/src/asks.rs`): what an agent leaves with the
+`leave_question` MCP tool, which every session is offered and the gateway answers itself. The
+asking session is marked waiting in an in-memory set until the answer reaches it. While waiting it
+is skipped by `reap_idle_sessions` and `used_slots`, and its run ends its turn as `waiting`,
+which `is_running` and retention both leave alone. `AnswerAsk` sends a live session the answer
+(run back to `running`, task unblocked). With the session gone, a task is handed back to its
+agent with the answer as a note (`UsageLimited` under the `Blocked` guard, the same move), a
+run is closed and followed by a new `answer`-triggered run with the answer as its payload, and a
+plain session keeps the answer on record only. Open asks outside a task count in Home's
+`needs_you`; a task's ask already counts as its ball.
+
 **Templates are the exception, and app-side on purpose.** `src-tauri/src/templates.rs` keeps them in
 the app's own `templates` table, because a template belongs to the user rather than to a machine and
 has to be there on every connection. An automation template holds a prompt and a trigger, never an

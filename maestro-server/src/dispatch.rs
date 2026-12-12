@@ -537,6 +537,30 @@ pub(crate) async fn dispatch_message(
             }
         },
 
+        ServerRequest::AnswerAsk(request) => {
+            let response = match project_store {
+                Some(store) => {
+                    let spawner = crate::automation_runner::Spawner {
+                        agents_with_spawn,
+                        agent_connections,
+                        stdout,
+                        spawn_result_tx,
+                    };
+                    Box::pin(crate::asks::answer(
+                        request,
+                        sessions,
+                        store,
+                        automation_store,
+                        spawner,
+                    ))
+                    .await
+                    .map(ServerResponse::AnswerAskOk)
+                }
+                None => Err(crate::project_store::UNAVAILABLE.to_string()),
+            };
+            reply(stdout, &response.unwrap_or_else(error_response)).await;
+        }
+
         ServerRequest::GetServerStatus => {
             let running_runs = match automation_store {
                 Some(store) => crate::automations::count_running(&*store.lock().await),
@@ -1294,6 +1318,7 @@ pub(crate) async fn dispatch_message(
         | ServerRequest::SetLoopChecks(_)
         | ServerRequest::TickLoopCheck(_)
         | ServerRequest::ListLoopIterations(_)
+        | ServerRequest::ListAsks(_)
         | ServerRequest::ListPrompts(_)
         | ServerRequest::GetPrompt(_)
         | ServerRequest::CreatePrompt(_)

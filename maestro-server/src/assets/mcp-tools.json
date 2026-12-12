@@ -803,6 +803,45 @@
           }
         }
       }
+    },
+    {
+      "name": "leave_question",
+      "description": "Leave a question for the user that can wait, then end your turn. If the user is talking to you in this session right now, use your own question tool instead. The question waits on the user's Home, and their answer comes back to you as a message in this session; if this session has closed by then, an automation starts a new run and a task a new session, with the question and the answer quoted. Give options when you can, and say which you recommend. At most 5 questions, 8 options each.",
+      "inputSchema": {
+        "type": "object",
+        "required": ["questions"],
+        "properties": {
+          "context": {
+            "type": "string",
+            "description": "What the user needs to know to answer, in a sentence or two."
+          },
+          "questions": {
+            "type": "array",
+            "description": "Answered together, with one Send.",
+            "items": {
+              "type": "object",
+              "required": ["prompt"],
+              "properties": {
+                "prompt": { "type": "string", "description": "The question, at most 500 characters." },
+                "options": {
+                  "type": "array",
+                  "description": "The choices. Leave empty for a free answer; the user can always answer in their own words.",
+                  "items": {
+                    "type": "object",
+                    "required": ["label"],
+                    "properties": {
+                      "label": { "type": "string" },
+                      "detail": { "type": "string", "description": "One line on what this choice means." }
+                    }
+                  }
+                },
+                "recommended": { "type": "string", "description": "The label of the option you recommend." },
+                "multi": { "type": "boolean", "description": "Whether the user may pick more than one option." }
+              }
+            }
+          }
+        }
+      }
     }
   ]
 }

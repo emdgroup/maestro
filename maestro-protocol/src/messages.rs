@@ -103,6 +103,10 @@ pub enum ServerRequest {
     SaveBot(SaveBotRequest),
     /// Delete a bot and its home, and its automations or only their link to it.
     DeleteBot(DeleteBotRequest),
+    /// The questions agents left for the user in one project, newest first.
+    ListAsks(ListAsksRequest),
+    /// Answer or dismiss one, and deliver that to the agent that asked.
+    AnswerAsk(AnswerAskRequest),
     /// What a conversation's recorded turns used, oldest first.
     SessionUsage(SessionUsageRequest),
     /// Recorded turns after a turn id, oldest first, a page at a time: how the app mirrors usage.
@@ -282,6 +286,8 @@ pub enum ServerResponse {
     ListBotsOk(ListBotsResponse),
     SaveBotOk(Bot),
     DeleteBotOk,
+    ListAsksOk(AskList),
+    AnswerAskOk(Ask),
     SessionUsageOk(SessionUsageResponse),
     UsageTurnsOk(UsageTurnsResponse),
     UsageHoursOk(UsageHoursResponse),
@@ -380,6 +386,8 @@ pub enum ServerResponse {
     WorktreesChanged(ProjectRef),
     /// Some prompt of the project's collection changed.
     PromptsChanged(ProjectRef),
+    /// A question was left, answered or dismissed in the project.
+    AsksChanged(ProjectRef),
     GetCapacityOk(CapacityStatus),
     SetCapacityOk,
     AutoModeOk(AutoModeSetting),
@@ -426,6 +434,7 @@ impl ServerResponse {
             | Self::TaskCommentsChanged(_)
             | Self::WorktreesChanged(_)
             | Self::PromptsChanged(_)
+            | Self::AsksChanged(_)
             | Self::PipelineSettingsChanged(_)
             | Self::TaskSessionStarted(_)
             | Self::Ping { .. }
@@ -449,6 +458,8 @@ impl ServerResponse {
             | Self::ListBotsOk(_)
             | Self::SaveBotOk(_)
             | Self::DeleteBotOk
+            | Self::ListAsksOk(_)
+            | Self::AnswerAskOk(_)
             | Self::SessionUsageOk(_)
             | Self::UsageTurnsOk(_)
             | Self::UsageHoursOk(_)

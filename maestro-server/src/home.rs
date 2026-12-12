@@ -42,7 +42,7 @@ impl Summaries {
     ///
     /// The status counts are the board's columns, which leave archived tasks out. `needs_you`
     /// mirrors `needsMeCount` in `src/views/kanban/KanbanView.tsx`: every task with the ball on
-    /// the user, archived or not.
+    /// the user, archived or not. Open questions left outside a task count too.
     pub fn project_store(&mut self, conn: &Connection) -> Result<(), String> {
         let mut statement = conn
             .prepare(
@@ -73,6 +73,11 @@ impl Summaries {
         }
         for path in column(conn, "SELECT DISTINCT project_path FROM sessions")? {
             self.entry(path);
+        }
+        for (path, open, first) in crate::asks::open_counts(conn)? {
+            let summary = self.entry(path);
+            summary.needs_you += open;
+            summary.blocking_prompt.get_or_insert(first);
         }
         Ok(())
     }

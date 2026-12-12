@@ -620,6 +620,7 @@ fn row_to_run(row: &rusqlite::Row<'_>) -> rusqlite::Result<AutomationRun> {
         automation_name: row.get("automation_name")?,
         status: match status.as_str() {
             "running" => AutomationRunStatus::Running,
+            "waiting" => AutomationRunStatus::Waiting,
             "succeeded" => AutomationRunStatus::Succeeded,
             _ => AutomationRunStatus::Failed,
         },
@@ -627,6 +628,7 @@ fn row_to_run(row: &rusqlite::Row<'_>) -> rusqlite::Result<AutomationRun> {
             Some("webhook") => RunTrigger::Webhook,
             Some("manual") => RunTrigger::Manual,
             Some("schedule") => RunTrigger::Schedule,
+            Some("answer") => RunTrigger::Answer,
             _ if row.get::<_, i64>("scheduled")? != 0 => RunTrigger::Schedule,
             _ => RunTrigger::Manual,
         },
@@ -656,6 +658,7 @@ fn row_to_run(row: &rusqlite::Row<'_>) -> rusqlite::Result<AutomationRun> {
 fn status_name(status: AutomationRunStatus) -> &'static str {
     match status {
         AutomationRunStatus::Running => "running",
+        AutomationRunStatus::Waiting => "waiting",
         AutomationRunStatus::Succeeded => "succeeded",
         AutomationRunStatus::Failed => "failed",
     }
@@ -731,6 +734,7 @@ pub fn start_run(
                 RunTrigger::Schedule => "schedule",
                 RunTrigger::Manual => "manual",
                 RunTrigger::Webhook => "webhook",
+                RunTrigger::Answer => "answer",
             },
         ],
     )
@@ -898,6 +902,27 @@ pub fn finish_run(
         .map_err(|e| e.to_string())
 }
 
+/// Move a waiting run on once its question is settled: back to running as the answer goes to its
+/// session, or to `status` when that session has gone. `None` when it was not waiting.
+pub fn leave_waiting(
+    conn: &Connection,
+    run_id: &str,
+    status: AutomationRunStatus,
+) -> Result<Option<AutomationRun>, String> {
+    let changed = conn
+        .execute(
+            "UPDATE runs
+                SET status = ?1, finished_at = CASE WHEN ?1 = 'running' THEN NULL ELSE finished_at END
+              WHERE id = ?2 AND status = 'waiting'",
+            params![status_name(status), run_id],
+        )
+        .map_err(|e| format!("cannot move the run on: {e}"))?;
+    if changed == 0 {
+        return Ok(None);
+    }
+    get_run(conn, run_id)
+}
+
 /// Whether this automation already has a run in flight.
 pub fn is_running(conn: &Connection, automation_id: &str) -> bool {
     conn.query_row(
@@ -998,7 +1023,8 @@ pub fn projects_with_runs(conn: &Connection) -> Result<Vec<String>, String> {
 
 /// The runs this project's retention says to delete, counted per automation.
 ///
-/// Running runs take part in the ranking, since they are the newest, but are never returned.
+/// Running and waiting runs take part in the ranking, since they are the newest, but are never
+/// returned.
 pub fn expired_runs(
     conn: &Connection,
     project_path: &str,
@@ -1021,7 +1047,7 @@ pub fn expired_runs(
                 ) AS rank
                   FROM runs WHERE project_path = ?1
              )
-              WHERE status != 'running'
+              WHERE status NOT IN ('running', 'waiting')
                 AND (?2 IS NULL OR rank > ?2)
                 AND (?3 IS NULL OR started_at < ?3)",
         )

@@ -14,6 +14,7 @@
 mod agent;
 mod agent_gate;
 mod agent_restart;
+mod asks;
 mod auth;
 mod automation_runner;
 mod automations;
@@ -340,12 +341,14 @@ async fn reap_idle_sessions(
     let mut reap: Vec<String> = Vec::new();
 
     for (session_id, session) in sessions.iter_mut() {
-        // A subagent can outlive its parent's turn, and closing the session would cancel it.
+        // A subagent can outlive its parent's turn, and closing the session would cancel it. A
+        // session waiting on its question is kept for the answer.
         let busy = attached
             || session
                 .turn_active
                 .load(std::sync::atomic::Ordering::SeqCst)
-            || subagents::working(session_id) > 0;
+            || subagents::working(session_id) > 0
+            || asks::waiting(session_id);
         if busy {
             session.idle_marked = false;
         } else if session.idle_marked {

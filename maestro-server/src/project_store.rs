@@ -59,6 +59,14 @@ pub async fn answer(
             }
             Ok((ServerResponse::CloseProjectSessionOk, Vec::new()))
         }
+        ServerRequest::ListAsks(request) => {
+            let project_path = canonical_project_path(&request.project_path);
+            let asks = crate::asks::list(&*store.lock().await, &project_path, request.open_only)?;
+            Ok((
+                ServerResponse::ListAsksOk(maestro_protocol::AskList { asks }),
+                Vec::new(),
+            ))
+        }
         request @ (ServerRequest::ListPrompts(_)
         | ServerRequest::GetPrompt(_)
         | ServerRequest::CreatePrompt(_)
@@ -159,6 +167,7 @@ const MIGRATIONS: &[&str] = &[
     crate::task_store::loops::V13_LOOP_CHECK_RESULTS,
     crate::task_store::loops::V14_LOOP_STEPS,
     V15_SESSION_BOT,
+    crate::asks::V16_ASKS,
 ];
 
 /// Open, or create, the daemon's project database.

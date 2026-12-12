@@ -256,6 +256,20 @@ Answers locked on 2026-12-12:
 - **Split as phase 1**: 2a is the daemon (tool, `asks` table, waiting state, delivery, counts),
   then a review, then 2b the UI (cards, notification, task detail card).
 
+What 2a settled (built on 2026-12-12):
+
+- Asks are rows in `projects.db` (`V16_ASKS`), read with `ListAsks` and settled with `AnswerAsk`,
+  and `AsksChanged` is pushed on every change. `PROTOCOL_VERSION` is 24.
+- The waiting mark is in memory, keyed by the session's routing id. It dies with the daemon, as the
+  session does, so an answer after a restart takes the closed-session path. A waiting run is a
+  `waiting` row whose `finished_at` is the turn's end, cleared again when the answer resumes it.
+- The closed-session path applies to every automation's run, not only a bot's: one code path, and a
+  plain automation's agent is offered the tool too. A dismissal starts no new run.
+- A task whose session has closed gets the answer as a note and goes back to waiting on its agent
+  in the same phase, so the drain starts a fresh session that reads the note in its prompt.
+- Home's `needs_you` counts open asks outside tasks, and `blocking_prompt` shows the first prompt of
+  one, ahead of a live prompt. Until 2b, a `waiting` run reads as the existing "Needs input" state.
+
 ## Phase 3: look-around and Suggestions
 
 - Per bot, off by default, proposed default when turned on: every 4 hours from 08:00 to 20:00 on

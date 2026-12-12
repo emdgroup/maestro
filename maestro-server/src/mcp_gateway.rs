@@ -224,6 +224,27 @@ pub(crate) async fn handle_host_tool_call(
         return;
     }
 
+    if call.name == "leave_question" {
+        let answer = leave_question(&call, session, project_store, automation_store).await;
+        let _ = reply_tx.send(match answer {
+            Ok(project_path) => {
+                crate::helpers::broadcast(
+                    stdout,
+                    ServerResponse::AsksChanged(maestro_protocol::ProjectRef { project_path }),
+                )
+                .await;
+                HostToolResult {
+                    session_id: call.session_id.clone(),
+                    request_id: call.request_id.clone(),
+                    result: serde_json::json!({ "text": "Asked. End your turn." }),
+                    error: None,
+                }
+            }
+            Err(message) => fail(&call, &message),
+        });
+        return;
+    }
+
     if PROMPT_TOOLS.contains(&call.name.as_str()) {
         let project_path = session
             .project
@@ -306,6 +327,40 @@ pub(crate) async fn handle_host_tool_call(
 
     let arguments = call.arguments.clone();
     forward(&call, arguments, reply_tx, pending_host_tools, stdout).await;
+}
+
+/// Record a `leave_question` and mark the session waiting. Answers with the project's path.
+async fn leave_question(
+    call: &HostToolCall,
+    session: &crate::sessions::ActiveSession,
+    project_store: Option<&Store>,
+    automation_store: Option<&crate::automation_runner::Store>,
+) -> Result<String, String> {
+    let project = session
+        .project
+        .as_ref()
+        .ok_or("This session has no project, so it cannot leave a question")?;
+    let (context, questions) = crate::asks::parse(&call.arguments)?;
+    let run = match automation_store {
+        Some(store) => crate::automations::run_for_session(&*store.lock().await, &call.session_id),
+        None => None,
+    };
+    let project_path = crate::project_path::canonical_project_path(&project.project_path);
+    let store = project_store.ok_or(crate::project_store::UNAVAILABLE)?;
+    crate::asks::insert(
+        &*store.lock().await,
+        crate::asks::NewAsk {
+            project_path: &project_path,
+            session_id: &call.session_id,
+            run_id: run.as_ref().map(|run| run.id.as_str()),
+            task_id: project.meta.task_id,
+            bot_id: project.meta.bot_id.as_deref(),
+            context,
+            questions,
+        },
+    )?;
+    crate::asks::set_waiting(&call.session_id, true);
+    Ok(project_path)
 }
 
 /// `remember` or `forget` for the bot a session runs as. Answers with the line written or removed.
