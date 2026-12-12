@@ -822,7 +822,10 @@
               "type": "object",
               "required": ["prompt"],
               "properties": {
-                "prompt": { "type": "string", "description": "The question, at most 500 characters." },
+                "prompt": {
+                  "type": "string",
+                  "description": "The question, at most 500 characters."
+                },
                 "options": {
                   "type": "array",
                   "description": "The choices. Leave empty for a free answer; the user can always answer in their own words.",
@@ -831,12 +834,21 @@
                     "required": ["label"],
                     "properties": {
                       "label": { "type": "string" },
-                      "detail": { "type": "string", "description": "One line on what this choice means." }
+                      "detail": {
+                        "type": "string",
+                        "description": "One line on what this choice means."
+                      }
                     }
                   }
                 },
-                "recommended": { "type": "string", "description": "The label of the option you recommend." },
-                "multi": { "type": "boolean", "description": "Whether the user may pick more than one option." }
+                "recommended": {
+                  "type": "string",
+                  "description": "The label of the option you recommend."
+                },
+                "multi": {
+                  "type": "boolean",
+                  "description": "Whether the user may pick more than one option."
+                }
               }
             }
           }
