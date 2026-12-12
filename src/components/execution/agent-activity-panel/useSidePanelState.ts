@@ -33,6 +33,7 @@ export function useSidePanelState({
   // A brand new session has nothing to show in the panel — start out of the way.
   const [sidePanelCollapsed, setSidePanelCollapsed] = useState(true);
   const sidePanelElementRef = useRef<HTMLDivElement>(null);
+  const streamPanelElementRef = useRef<HTMLDivElement>(null);
   const sidePanelRef = usePanelRef();
   const groupElementRef = useRef<HTMLDivElement>(null);
   const manuallyCollapsedRef = useRef(false);
@@ -61,8 +62,12 @@ export function useSidePanelState({
     const panel = sidePanelRef.current;
     const needsSync = panel != null && panel.isCollapsed() !== sidePanelCollapsed;
 
-    const el = sidePanelElementRef.current;
-    if (el && needsSync && didMountRef.current) el.style.transition = "flex-grow 200ms ease";
+    // Both panels animate: their flex-grow values are fractions of the group, and while one moves
+    // alone they sum to less than 1 on expand, which leaves a gap the side panel visibly fills.
+    const els = [sidePanelElementRef.current, streamPanelElementRef.current];
+    if (needsSync && didMountRef.current) {
+      for (const el of els) if (el) el.style.transition = "flex-grow 200ms ease";
+    }
     didMountRef.current = true;
 
     if (needsSync) {
@@ -83,13 +88,14 @@ export function useSidePanelState({
       }
     }
 
-    const cleanup = setTimeout(() => {
-      if (sidePanelElementRef.current) sidePanelElementRef.current.style.transition = "";
-    }, 220);
+    const clearTransitions = () => {
+      for (const el of els) if (el) el.style.transition = "";
+    };
+    const cleanup = setTimeout(clearTransitions, 220);
     setScrollRestoreToken((v) => v + 1);
     return () => {
       clearTimeout(cleanup);
-      if (el) el.style.transition = "";
+      clearTransitions();
     };
   }, [sidePanelCollapsed, sidePanelRef, setScrollRestoreToken]);
 
@@ -153,7 +159,6 @@ export function useSidePanelState({
   // very large, are pinned at the width they end at, so they are laid out once when the sweep
   // starts and every frame after that reuses the layout. Nothing fades: the agent pane and the
   // panel are frosted glass, and opacity below 1 would turn the blur behind them off.
-  const streamPanelElementRef = useRef<HTMLDivElement>(null);
   const sweepNextRef = useRef(false);
 
   function handleMaximizedChange(v: boolean) {
