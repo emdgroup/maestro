@@ -252,7 +252,7 @@ Answers locked on 2026-12-12:
 - **A new ask notifies** as an attention signal (toast, and an OS notification when the window is
   in the background), under the existing Notifications settings.
 - **A task's ask** sets its ball to User (Needs me), and its card also shows at the top of the task
-  detail screen. That screen is not in the mock yet; it is drawn before 2b is built.
+  detail screen (mock screen 8, drawn with Dismiss on every ask card).
 - **Split as phase 1**: 2a is the daemon (tool, `asks` table, waiting state, delivery, counts),
   then a review, then 2b the UI (cards, notification, task detail card).
 

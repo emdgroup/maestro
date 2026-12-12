@@ -635,6 +635,85 @@
         background: rgba(255, 255, 255, 0.02);
       }
 
+      .ask .qb + .qb {
+        margin-top: 14px;
+        padding-top: 12px;
+        border-top: 1px solid rgba(245, 177, 61, 0.18);
+      }
+      .ask .qn {
+        color: var(--amber);
+        font-size: 11px;
+        font-weight: 600;
+        margin-right: 6px;
+      }
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+
+      /* 8. task detail, after src/components/kanban/task-detail-modal */
+      .tboard {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 12px;
+        padding: 16px 14px 0 18px;
+        opacity: 0.5;
+      }
+      .tboard .tc {
+        height: 62px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.03);
+        margin-top: 10px;
+      }
+      .tdlg {
+        width: 860px;
+        max-height: 92%;
+        overflow: auto;
+        background: #27262e;
+        border: 1px solid var(--line2);
+        border-radius: 14px;
+        box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.7);
+        display: flex;
+        flex-direction: column;
+      }
+      .tdlg .th {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 16px 24px 0;
+        font-weight: 600;
+      }
+      .tdlg .tb {
+        padding: 14px 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .tdlg .seg {
+        display: inline-flex;
+        align-self: flex-start;
+        background: rgba(255, 255, 255, 0.05);
+        border-radius: 9px;
+        padding: 3px;
+        font-size: 12px;
+      }
+      .tdlg .seg span {
+        padding: 4px 12px;
+        border-radius: 7px;
+        color: var(--mut);
+      }
+      .tdlg .seg span.on {
+        background: rgba(255, 255, 255, 0.1);
+        color: var(--fg);
+      }
+      .tdlg .tf {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 4px 24px 16px;
+      }
+
       /* suggestions */
       .sug {
         display: flex;
@@ -1619,6 +1698,7 @@
       <button data-s="new">5 · New bot</button>
       <button data-s="home">6 · Home: the way in</button>
       <button data-s="bots">7 · Bots dashboard</button>
+      <button data-s="task">8 · A task's ask</button>
     </div>
 
     <div class="win" id="win">
@@ -1631,7 +1711,7 @@
           <span class="faint">/</span><b>acme-notes</b><svg class="i s"><use href="#i-chev" /></svg>
         </div>
         <div class="nav">
-          <div>
+          <div id="nav-tasks">
             <svg class="i"><use href="#i-grid" /></svg>Tasks
           </div>
           <div id="nav-agents">
@@ -1862,11 +1942,10 @@
                     </div>
                     <div class="own">
                       <input placeholder="Or answer in your own words" /><button
-                        class="btn pri"
-                        id="send1"
+                        class="btn ghost askdis"
                       >
-                        Send
-                      </button>
+                        Dismiss</button
+                      ><button class="btn pri" id="send1">Send</button>
                     </div>
                     <div class="foot">
                       <span
@@ -2386,12 +2465,15 @@
                   <div class="s" style="margin-top: 3px">
                     <span class="stg">Scout</span
                     ><span class="chg" style="display: inline-flex; padding: 0 2px"
-                      ><span class="dtag" style="top: auto; bottom: -17px; right: -8px">BUILT IN 1B</span
+                      ><span class="dtag" style="top: auto; bottom: -17px; right: -8px"
+                        >BUILT IN 1B</span
                       ><span
                         class="chip"
                         style="display: inline-flex; gap: 4px; align-items: center"
                         title="With Claude the soul and memory go in the system prompt, so this chip is what tells the session is a bot's"
-                        ><span class="av c1 xs" style="width: 13px; height: 13px; border-radius: 4px"
+                        ><span
+                          class="av c1 xs"
+                          style="width: 13px; height: 13px; border-radius: 4px"
                           ><svg><use href="#face" /></svg></span
                         >as Scout</span
                       ></span
@@ -2750,9 +2832,11 @@
                   </button>
                 </div>
                 <div class="own">
-                  <input placeholder="Or answer in your own words" /><button class="btn pri">
-                    Send</button
-                  ><button class="btn">Open the run</button>
+                  <input placeholder="Or answer in your own words" /><button
+                    class="btn ghost askdis"
+                  >
+                    Dismiss</button
+                  ><button class="btn pri">Send</button><button class="btn">Open the run</button>
                 </div>
               </div>
             </div>
@@ -2992,6 +3076,137 @@
             </div>
           </div>
         </main>
+
+        <!-- 8. A task's ask, at the top of the task detail screen -->
+        <main class="main screen" id="s-task" style="position: relative; padding: 0">
+          <div class="tboard">
+            <div>
+              <span class="col">PLANNING</span>
+              <div class="tc"></div>
+            </div>
+            <div>
+              <span class="col">QUEUE</span>
+              <div class="tc"></div>
+              <div class="tc"></div>
+            </div>
+            <div>
+              <span class="col ip">IN PROGRESS</span>
+              <div class="tc" style="border-color: rgba(245, 177, 61, 0.5)"></div>
+            </div>
+            <div>
+              <span class="col rv">REVIEW</span>
+              <div class="tc"></div>
+            </div>
+            <div>
+              <span class="col dn">DONE</span>
+              <div class="tc"></div>
+              <div class="tc"></div>
+            </div>
+          </div>
+          <div class="scrim">
+            <div class="tdlg">
+              <div class="th">
+                Task detail · task-15<span style="flex: 1"></span
+                ><span class="chip amb">Implement · Needs me</span
+                ><svg class="i faint"><use href="#i-x" /></svg>
+              </div>
+              <div class="tb">
+                <div class="seg"><span class="on">Details</span><span>Outcome (3)</span></div>
+                <div class="chg">
+                  <span class="dtag">NEW: a task's ask, above the tabs' content</span>
+                  <div class="ask" id="ask4">
+                    <div class="who">
+                      <svg class="i" style="color: var(--amber)"><use href="#i-q" /></svg
+                      ><b>Claude Code asked</b> 12 m ago in the Implement session<span
+                        style="margin-left: auto"
+                        class="chip amb"
+                        >waiting 12 m</span
+                      >
+                    </div>
+                    <div class="ctx">
+                      Quarantining <code>notes-sync.test.ts</code> works, but
+                      <code>export.test.ts</code> fails in the same timezone case. Two decisions
+                      before I go on.
+                    </div>
+                    <div class="qb">
+                      <div class="q">
+                        <span class="qn">1 of 2</span>Quarantine export.test.ts too?
+                      </div>
+                      <div class="opts">
+                        <button class="opt">
+                          <span class="dot"></span
+                          ><span
+                            ><span class="lab"
+                              >Yes, in this task <span class="rec">RECOMMENDED</span></span
+                            ><span class="det">Same skip marker, same follow-up task.</span></span
+                          >
+                        </button>
+                        <button class="opt">
+                          <span class="dot"></span
+                          ><span
+                            ><span class="lab">No, only notes-sync</span
+                            ><span class="det"
+                              >export.test.ts stays red until the fix lands.</span
+                            ></span
+                          >
+                        </button>
+                      </div>
+                      <div class="own"><input placeholder="Or answer in your own words" /></div>
+                    </div>
+                    <div class="qb">
+                      <div class="q">
+                        <span class="qn">2 of 2</span>Which zone should the fix assume when none is
+                        set?
+                      </div>
+                      <div class="opts">
+                        <button class="opt">
+                          <span class="dot"></span
+                          ><span
+                            ><span class="lab">UTC <span class="rec">RECOMMENDED</span></span
+                            ><span class="det">What the sync server stores.</span></span
+                          >
+                        </button>
+                        <button class="opt">
+                          <span class="dot"></span
+                          ><span
+                            ><span class="lab">The machine's local zone</span
+                            ><span class="det">What the desktop app shows.</span></span
+                          >
+                        </button>
+                      </div>
+                      <div class="own"><input placeholder="Or answer in your own words" /></div>
+                    </div>
+                    <div class="foot">
+                      <span style="flex: 1"
+                        >The Implement session is still open, so the answers go straight back to it.
+                        If it closes first, they go into Outcome and a fresh session picks the task
+                        up.</span
+                      ><button class="btn ghost askdis">Dismiss</button
+                      ><button class="btn pri" id="send4" disabled>Send · 0 of 2 answered</button>
+                    </div>
+                  </div>
+                </div>
+                <div style="font-size: 22px; font-weight: 600; letter-spacing: -0.02em">
+                  Quarantine the flaky notes-sync test
+                </div>
+                <div style="color: #d9d6e2; font-size: 13px">
+                  Mark <code>notes-sync.test.ts</code> as skipped on main and queue a task to fix
+                  the timezone handling it trips on. Started by Scout from Morning CI digest #21.
+                </div>
+                <div
+                  class="faint"
+                  style="font-size: 12px; border-top: 1px solid var(--line); padding-top: 10px"
+                >
+                  Priority Medium · Worktree 15-quarantine-the-flaky-notes-sync-test
+                </div>
+              </div>
+              <div class="tf">
+                <button class="btn">Delete</button><button class="btn">Cancel task</button
+                ><span style="flex: 1"></span><button class="btn pri">Join session</button>
+              </div>
+            </div>
+          </div>
+        </main>
       </div>
 
       <!-- 5. New bot dialog, over the Bots list -->
@@ -3131,6 +3346,7 @@
         new: "s-list",
         home: "s-home",
         bots: "s-bots",
+        task: "s-task",
       };
       function bot(tab) {
         document
@@ -3149,13 +3365,28 @@
         document.getElementById("s-new").style.display = name === "new" ? "grid" : "none";
         const sess = name === "sess";
         const home = name === "home" || name === "bots";
-        document.getElementById("side").style.display = sess || home ? "none" : "";
+        const task = name === "task";
+        document.getElementById("side").style.display = sess || home || task ? "none" : "";
         document.getElementById("nav-agents").classList.toggle("on", sess);
-        document.getElementById("nav-coll").classList.toggle("on", !sess && !home);
+        document.getElementById("nav-tasks").classList.toggle("on", task);
+        document.getElementById("nav-coll").classList.toggle("on", !sess && !home && !task);
         document.querySelector(".top").style.display = home ? "none" : "";
         if (name === "bot") bot("home");
         if (name === "mem") bot("memory");
       }
+      // Send waits until every question has an option or its own words.
+      function sendState() {
+        const send = document.getElementById("send4");
+        if (!send) return;
+        const blocks = [...document.querySelectorAll("#ask4 .qb")];
+        const done = blocks.filter(
+          (b) => b.querySelector(".opt.sel") || b.querySelector("input").value.trim(),
+        ).length;
+        send.disabled = done < blocks.length;
+        send.textContent =
+          done < blocks.length ? "Send · " + done + " of " + blocks.length + " answered" : "Send";
+      }
+      document.addEventListener("input", sendState);
       document.addEventListener("click", (e) => {
         const t = e.target.closest("button, [data-go]");
         if (!t) return;
@@ -3174,6 +3405,21 @@
           t.parentElement
             .querySelectorAll(".opt")
             .forEach((o) => o.classList.toggle("sel", o === t));
+          sendState();
+          return;
+        }
+        if (t.classList.contains("askdis")) {
+          const ask = t.closest(".ask");
+          ask.className = "ask done";
+          ask.innerHTML =
+            '<div class="who"><svg class="i"><use href="#i-x" /></svg><b>Dismissed</b> · the agent is told you dismissed it</div>';
+          return;
+        }
+        if (t.id === "send4") {
+          const ask = document.getElementById("ask4");
+          ask.className = "ask done";
+          ask.innerHTML =
+            '<div class="who"><svg class="i" style="color:var(--green)"><use href="#i-check" /></svg><b>Answered</b> · both answers sent to the Implement session, which is working again</div>';
           return;
         }
         if (t.classList.contains("dismiss")) {
