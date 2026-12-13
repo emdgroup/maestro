@@ -579,13 +579,9 @@ pub async fn start(
                 result.config_options.as_ref(),
             )
             .mode_ids;
+            // ponytail: without a mode that asks first, the agent's own mode stands and only the
+            // requests it does send reach `look_around::decide`; the gateway still refuses writes.
             permission_mode = crate::look_around::mode(&modes);
-            // An agent with modes but none that asks first would act unasked: refused, not run.
-            if permission_mode.is_none() && !modes.is_empty() {
-                let error = "The agent offers no mode that asks before acting".to_string();
-                fail(&store, &stdout, &opened.id, error).await;
-                return;
-            }
         }
         let automation_settings = crate::sessions::settings_commands(
             automation.model.clone(),

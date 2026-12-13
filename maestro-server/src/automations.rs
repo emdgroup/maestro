@@ -141,11 +141,7 @@ CREATE TABLE IF NOT EXISTS webhook_settings (
 ";
 
 /// Append only: a step, once released, is never edited, and a new one goes on the end.
-const MIGRATIONS: &[&str] = &[
-    V1_AUTOMATIONS,
-    crate::bots::V2_BOTS,
-    crate::look_around::V3_LOOK_AROUND,
-];
+const MIGRATIONS: &[&str] = &[V1_AUTOMATIONS, crate::bots::V2_BOTS];
 
 /// Columns added to tables that already existed on machines that had run a daemon, before the file
 /// kept a version. Each is nullable or defaulted, so a row from before them reads as it did.
@@ -1132,8 +1128,6 @@ mod tests {
         let conn = Connection::open_in_memory().expect("in-memory database");
         conn.execute_batch(V1_AUTOMATIONS).expect("schema");
         conn.execute_batch(crate::bots::V2_BOTS).expect("bots");
-        conn.execute_batch(crate::look_around::V3_LOOK_AROUND)
-            .expect("look-around");
         conn
     }
 
@@ -1341,8 +1335,6 @@ mod tests {
         );
         conn.execute_batch(&migrated).expect("schema");
         conn.execute_batch(crate::bots::V2_BOTS).expect("bots");
-        conn.execute_batch(crate::look_around::V3_LOOK_AROUND)
-            .expect("look-around");
 
         let saved = save(&conn, "/p", &automation("a", None)).expect("save");
         let run = start_run(&conn, &saved, RunTrigger::Schedule).expect("start");

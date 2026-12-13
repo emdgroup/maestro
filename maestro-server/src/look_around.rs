@@ -21,27 +21,6 @@ use crate::helpers::broadcast;
 use crate::project_path::canonical_project_path;
 use crate::task_store::requests::answer_into;
 
-/// Version 3 of `automations.db`: what an automation is for, and the suggestions. Frozen.
-pub const V3_LOOK_AROUND: &str = "
-ALTER TABLE automations ADD COLUMN kind TEXT;
-CREATE TABLE suggestions (
-    id           INTEGER PRIMARY KEY AUTOINCREMENT,
-    bot_id       TEXT NOT NULL,
-    project_path TEXT NOT NULL,
-    run_id       TEXT,
-    title        TEXT NOT NULL,
-    why          TEXT NOT NULL,
-    ask          TEXT NOT NULL,
-    link         TEXT,
-    created_at   TEXT NOT NULL,
-    -- open, started, dismissed or retired.
-    state        TEXT NOT NULL DEFAULT 'open',
-    settled_at   TEXT,
-    task_id      INTEGER
-);
-CREATE INDEX suggestions_by_project ON suggestions(project_path, state);
-";
-
 /// How many suggestions one look-around may make.
 const MAX_PER_RUN: i64 = 5;
 /// How many started and dismissed titles each look-around is told, newest first.
@@ -538,7 +517,7 @@ mod tests {
              CREATE TABLE projects (path TEXT);",
         )
         .unwrap();
-        conn.execute_batch(V3_LOOK_AROUND).unwrap();
+        conn.execute_batch(crate::bots::V2_BOTS).unwrap();
         conn
     }
 

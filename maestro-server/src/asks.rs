@@ -22,8 +22,12 @@ use crate::project_path::canonical_project_path;
 use crate::sessions::{SessionCommand, SessionMap};
 use crate::task_store::requests;
 
-/// Version 16 of `projects.db`: the asks. Frozen: a later change is a new migration.
-pub const V16_ASKS: &str = "
+/// Version 15 of `projects.db`: the bot a session runs as, so a reload is still the bot's, the bot
+/// a task belongs to, set when a bot's suggestion is started, and the asks. Frozen: a later change
+/// is a new migration.
+pub const V15_BOTS: &str = "
+ALTER TABLE sessions ADD COLUMN bot_id TEXT;
+ALTER TABLE tasks ADD COLUMN bot_id TEXT;
 CREATE TABLE IF NOT EXISTS asks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     project_path TEXT NOT NULL,
@@ -357,7 +361,9 @@ mod tests {
 
     fn conn() -> Connection {
         let conn = Connection::open_in_memory().unwrap();
-        conn.execute_batch(V16_ASKS).unwrap();
+        conn.execute_batch("CREATE TABLE sessions (id TEXT); CREATE TABLE tasks (id INTEGER);")
+            .unwrap();
+        conn.execute_batch(V15_BOTS).unwrap();
         conn
     }
 

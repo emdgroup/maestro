@@ -148,11 +148,6 @@ ALTER TABLE sessions ADD COLUMN turn_active INTEGER NOT NULL DEFAULT 0;
 ///
 /// Version 1 is the sessions table phase 1 created without a version, so its `IF NOT EXISTS` is
 /// what lets a database at version 0 that already holds sessions take it and keep its rows.
-/// The bot a session runs as, so a reload is still the bot's. See `crate::bots`.
-const V15_SESSION_BOT: &str = "ALTER TABLE sessions ADD COLUMN bot_id TEXT;";
-/// The bot a task belongs to, set when a bot's suggestion is started. See `crate::look_around`.
-const V17_TASK_BOT: &str = "ALTER TABLE tasks ADD COLUMN bot_id TEXT;";
-
 const MIGRATIONS: &[&str] = &[
     V1_SESSIONS,
     crate::task_store::V2_TASKS,
@@ -168,9 +163,7 @@ const MIGRATIONS: &[&str] = &[
     crate::task_store::loops::V12_LOOPS,
     crate::task_store::loops::V13_LOOP_CHECK_RESULTS,
     crate::task_store::loops::V14_LOOP_STEPS,
-    V15_SESSION_BOT,
-    crate::asks::V16_ASKS,
-    V17_TASK_BOT,
+    crate::asks::V15_BOTS,
 ];
 
 /// Open, or create, the daemon's project database.

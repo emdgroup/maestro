@@ -11,7 +11,7 @@ use chrono::Utc;
 use maestro_protocol::Bot;
 use rusqlite::{params, Connection, OptionalExtension};
 
-/// The `automations.db` step that adds bots.
+/// The `automations.db` step that adds bots, what an automation is for, and the suggestions.
 pub const V2_BOTS: &str = "
 CREATE TABLE bots (
     id              TEXT PRIMARY KEY,
@@ -33,6 +33,25 @@ CREATE TABLE bots (
 
 -- Kept automations of a deleted bot become plain ones.
 ALTER TABLE automations ADD COLUMN bot_id TEXT REFERENCES bots(id) ON DELETE SET NULL;
+
+-- NULL for a plain automation, 'look_around' for a bot's look-around. See `crate::look_around`.
+ALTER TABLE automations ADD COLUMN kind TEXT;
+CREATE TABLE suggestions (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    bot_id       TEXT NOT NULL,
+    project_path TEXT NOT NULL,
+    run_id       TEXT,
+    title        TEXT NOT NULL,
+    why          TEXT NOT NULL,
+    ask          TEXT NOT NULL,
+    link         TEXT,
+    created_at   TEXT NOT NULL,
+    -- open, started, dismissed or retired.
+    state        TEXT NOT NULL DEFAULT 'open',
+    settled_at   TEXT,
+    task_id      INTEGER
+);
+CREATE INDEX suggestions_by_project ON suggestions(project_path, state);
 ";
 
 /// Where a bot keeps its soul and memory.

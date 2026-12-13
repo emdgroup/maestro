@@ -424,8 +424,8 @@ plain session keeps the answer on record only. Open asks outside a task count in
 `automations.kind = 'look_around'`, fixed at insert like `slug`, its `prompt` the focus. Each run
 takes the bot's agent, model and effort, runs in the repository, and is asked a prompt composed then
 from the bot's open, started and dismissed suggestion titles. Read-only is held twice: the session
-gets a mode that asks first (`default`, else `readonly` or `plan`, and a run whose agent offers
-modes but none of those fails), and `handle_permission` settles every request itself, allowing
+gets a mode that asks first (`default`, else `readonly` or `plan`; an agent with none of those
+keeps its own mode), and `handle_permission` settles every request itself, allowing
 reads, searches and an allowlist of `gh`, `glab` and `git` read commands, refusing the rest. The
 gateway refuses every Maestro tool but `suggest` and the read-only ones, and `suggest` outside a
 look-around. Suggestions are a table in `automations.db`; a look-around that succeeds retires

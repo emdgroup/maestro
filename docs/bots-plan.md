@@ -262,8 +262,8 @@ Answers locked on 2026-12-12:
 
 What 2a settled (built on 2026-12-12):
 
-- Asks are rows in `projects.db` (`V16_ASKS`), read with `ListAsks` and settled with `AnswerAsk`,
-  and `AsksChanged` is pushed on every change. `PROTOCOL_VERSION` is 24.
+- Asks are rows in `projects.db` (`V15_BOTS`), read with `ListAsks` and settled with `AnswerAsk`,
+  and `AsksChanged` is pushed on every change. `PROTOCOL_VERSION` is 23.
 - The waiting mark is in memory, keyed by the session's routing id. It dies with the daemon, as the
   session does, so an answer after a restart takes the closed-session path. A waiting run is a
   `waiting` row whose `finished_at` is the turn's end, cleared again when the answer resumes it.
