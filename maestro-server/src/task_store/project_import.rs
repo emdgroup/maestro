@@ -877,6 +877,7 @@ mod tests {
             loop_summary: None,
             gate: None,
             drafted_by: None,
+            bot_id: None,
         }
     }
 

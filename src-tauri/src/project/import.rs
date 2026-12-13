@@ -298,6 +298,7 @@ fn task_from_row(row: &Row, project_path: &str) -> rusqlite::Result<Task> {
         loop_summary: None,
         gate: None,
         drafted_by: None,
+        bot_id: None,
     })
 }
 

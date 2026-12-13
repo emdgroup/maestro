@@ -283,6 +283,9 @@ pub struct Task {
     /// The automation run that created this task through `create_task`, if one did.
     #[serde(default)]
     pub drafted_by: Option<Box<TaskDraft>>,
+    /// The bot whose suggestion this task was started from.
+    #[serde(default)]
+    pub bot_id: Option<String>,
 }
 
 /// The automation run a task came from.

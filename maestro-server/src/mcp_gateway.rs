@@ -27,7 +27,7 @@ use crate::sessions::SessionMap;
 
 mod loop_tools;
 mod prompt_tools;
-mod task_tools;
+pub(crate) mod task_tools;
 
 use prompt_tools::{prompt_call, PROMPT_TOOLS};
 use task_tools::{task_tool, TASK_TOOLS};
@@ -202,6 +202,30 @@ pub(crate) async fn handle_host_tool_call(
         let _ = reply_tx.send(fail(&call, "no Maestro session with this id is open"));
         return;
     };
+
+    if crate::look_around::is(&call.session_id) {
+        if !crate::look_around::ALLOWED_TOOLS.contains(&call.name.as_str()) {
+            let message = "A look-around only reads and suggests; this tool is refused";
+            let _ = reply_tx.send(fail(&call, message));
+            return;
+        }
+        if call.name == "suggest" {
+            let answer = crate::look_around::suggest_call(&call, automation_store).await;
+            let _ = reply_tx.send(match answer {
+                Ok(()) => HostToolResult {
+                    session_id: call.session_id.clone(),
+                    request_id: call.request_id.clone(),
+                    result: serde_json::json!({ "text": "Suggested." }),
+                    error: None,
+                },
+                Err(message) => fail(&call, &message),
+            });
+            return;
+        }
+    } else if call.name == "suggest" {
+        let _ = reply_tx.send(fail(&call, "Only a look-around can suggest"));
+        return;
+    }
 
     if crate::bot_memory::MEMORY_TOOLS.contains(&call.name.as_str()) {
         let meta = session.project.as_ref().map(|project| &project.meta);

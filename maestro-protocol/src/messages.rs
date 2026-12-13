@@ -107,6 +107,12 @@ pub enum ServerRequest {
     ListAsks(ListAsksRequest),
     /// Answer or dismiss one, and deliver that to the agent that asked.
     AnswerAsk(AnswerAskRequest),
+    /// The open suggestions of a project's bots, newest first.
+    ListSuggestions(ListSuggestionsRequest),
+    /// Start a suggestion: a task in Queue, the bot's, with the suggestion's ask as its prompt.
+    StartSuggestion(SettleSuggestionRequest),
+    /// Dismiss a suggestion, so its bot never suggests it again.
+    DismissSuggestion(SettleSuggestionRequest),
     /// What a conversation's recorded turns used, oldest first.
     SessionUsage(SessionUsageRequest),
     /// Recorded turns after a turn id, oldest first, a page at a time: how the app mirrors usage.
@@ -288,6 +294,9 @@ pub enum ServerResponse {
     DeleteBotOk,
     ListAsksOk(AskList),
     AnswerAskOk(Ask),
+    ListSuggestionsOk(SuggestionList),
+    StartSuggestionOk(Task),
+    DismissSuggestionOk,
     SessionUsageOk(SessionUsageResponse),
     UsageTurnsOk(UsageTurnsResponse),
     UsageHoursOk(UsageHoursResponse),
@@ -388,6 +397,8 @@ pub enum ServerResponse {
     PromptsChanged(ProjectRef),
     /// A question was left, answered or dismissed in the project.
     AsksChanged(ProjectRef),
+    /// A look-around suggested something, or a suggestion was started, dismissed or retired.
+    SuggestionsChanged(ProjectRef),
     GetCapacityOk(CapacityStatus),
     SetCapacityOk,
     AutoModeOk(AutoModeSetting),
@@ -435,6 +446,7 @@ impl ServerResponse {
             | Self::WorktreesChanged(_)
             | Self::PromptsChanged(_)
             | Self::AsksChanged(_)
+            | Self::SuggestionsChanged(_)
             | Self::PipelineSettingsChanged(_)
             | Self::TaskSessionStarted(_)
             | Self::Ping { .. }
@@ -460,6 +472,9 @@ impl ServerResponse {
             | Self::DeleteBotOk
             | Self::ListAsksOk(_)
             | Self::AnswerAskOk(_)
+            | Self::ListSuggestionsOk(_)
+            | Self::StartSuggestionOk(_)
+            | Self::DismissSuggestionOk
             | Self::SessionUsageOk(_)
             | Self::UsageTurnsOk(_)
             | Self::UsageHoursOk(_)

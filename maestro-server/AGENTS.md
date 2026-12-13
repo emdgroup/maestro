@@ -420,6 +420,20 @@ run is closed and followed by a new `answer`-triggered run with the answer as it
 plain session keeps the answer on record only. Open asks outside a task count in Home's
 `needs_you`; a task's ask already counts as its ball.
 
+**A bot's look-around is a hidden automation** (`maestro-server/src/look_around.rs`):
+`automations.kind = 'look_around'`, fixed at insert like `slug`, its `prompt` the focus. Each run
+takes the bot's agent, model and effort, runs in the repository, and is asked a prompt composed then
+from the bot's open, started and dismissed suggestion titles. Read-only is held twice: the session
+gets a mode that asks first (`default`, else `readonly` or `plan`, and a run whose agent offers
+modes but none of those fails), and `handle_permission` settles every request itself, allowing
+reads, searches and an allowlist of `gh`, `glab` and `git` read commands, refusing the rest. The
+gateway refuses every Maestro tool but `suggest` and the read-only ones, and `suggest` outside a
+look-around. Suggestions are a table in `automations.db`; a look-around that succeeds retires
+the bot's open suggestions it did not repeat, one that fails retires nothing. `StartSuggestion`
+claims the row first, so a double click makes one task, then creates the task, sets
+`tasks.bot_id` and queues it. Deleting a bot deletes its look-around even when its other
+automations stay.
+
 **Templates are the exception, and app-side on purpose.** `src-tauri/src/templates.rs` keeps them in
 the app's own `templates` table, because a template belongs to the user rather than to a machine and
 has to be there on every connection. An automation template holds a prompt and a trigger, never an

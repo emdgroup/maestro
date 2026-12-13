@@ -22,6 +22,19 @@ pub enum AutomationWorkspace {
     NewWorktree { base_branch: String },
 }
 
+/// What an automation is for. Set when it is created and never changed after.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum AutomationKind {
+    /// One the user made, run as its prompt says.
+    #[default]
+    Plain,
+    /// A bot's look-around: read-only, its prompt the focus, its output suggestions. One per bot,
+    /// left out of the Automations page. See phase 3 of `docs/bots-plan.md`.
+    LookAround,
+}
+
 /// One automation, whole.
 ///
 /// The agent settings are the automation's own rather than a reference to an agent profile.
@@ -70,6 +83,9 @@ pub struct Automation {
     /// automation, and for one whose bot was deleted while it was kept.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bot_id: Option<String>,
+    /// Ignored on save of an automation that already exists.
+    #[serde(default)]
+    pub kind: AutomationKind,
     /// When this next comes round, RFC 3339. Computed on read and never stored — a stored one
     /// would be wrong the moment the clock or the timezone database moved.
     #[serde(default, skip_serializing_if = "Option::is_none")]

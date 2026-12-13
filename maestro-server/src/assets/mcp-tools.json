@@ -854,6 +854,26 @@
           }
         }
       }
+    },
+    {
+      "name": "suggest",
+      "description": "Suggest one thing the user could do next, in a look-around. It waits on the user's Home with Start and Dismiss; Start makes it a task with `ask` as its description. At most 5 per look-around. Never suggest what the user started or dismissed before.",
+      "inputSchema": {
+        "type": "object",
+        "required": ["title", "why", "ask"],
+        "properties": {
+          "title": { "type": "string", "description": "What to do, 3 to 255 characters." },
+          "why": { "type": "string", "description": "Why it is worth doing now, in a sentence." },
+          "ask": {
+            "type": "string",
+            "description": "The prompt the user would send to have it done, in their words."
+          },
+          "link": {
+            "type": "string",
+            "description": "The pull request, issue or page it is about, if there is one."
+          }
+        }
+      }
     }
   ]
 }

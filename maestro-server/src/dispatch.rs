@@ -561,6 +561,60 @@ pub(crate) async fn dispatch_message(
             reply(stdout, &response.unwrap_or_else(error_response)).await;
         }
 
+        ServerRequest::ListSuggestions(request) => {
+            let response = match automation_store {
+                Some(store) => {
+                    let path = crate::project_path::canonical_project_path(&request.project_path);
+                    crate::look_around::list_open(&*store.lock().await, &path).map(|suggestions| {
+                        ServerResponse::ListSuggestionsOk(maestro_protocol::SuggestionList {
+                            suggestions,
+                        })
+                    })
+                }
+                None => Err(crate::automations::UNAVAILABLE.to_string()),
+            };
+            reply(stdout, &response.unwrap_or_else(error_response)).await;
+        }
+
+        ServerRequest::DismissSuggestion(request) => {
+            let path = crate::project_path::canonical_project_path(&request.project_path);
+            let dismissed = match automation_store {
+                Some(store) => crate::look_around::claim(
+                    &*store.lock().await,
+                    &path,
+                    request.suggestion_id,
+                    maestro_protocol::SuggestionState::Dismissed,
+                ),
+                None => Err(crate::automations::UNAVAILABLE.to_string()),
+            };
+            let response = match dismissed {
+                Ok(_) => {
+                    crate::helpers::broadcast(stdout, crate::look_around::changed(path)).await;
+                    ServerResponse::DismissSuggestionOk
+                }
+                Err(e) => error_response(e),
+            };
+            reply(stdout, &response).await;
+        }
+
+        // Off the loop: making the task reads the project's settings and runs `git`.
+        ServerRequest::StartSuggestion(request) => match (project_store, automation_store) {
+            (Some(projects), Some(automations)) => {
+                let (projects, automations) = (Arc::clone(projects), Arc::clone(automations));
+                let out = Arc::clone(stdout);
+                answer_off_loop(stdout, async move {
+                    crate::look_around::start(&projects, &automations, request, &out)
+                        .await
+                        .map(ServerResponse::StartSuggestionOk)
+                        .unwrap_or_else(error_response)
+                });
+            }
+            _ => {
+                let e = crate::project_store::UNAVAILABLE.to_string();
+                reply(stdout, &error_response(e)).await
+            }
+        },
+
         ServerRequest::GetServerStatus => {
             let running_runs = match automation_store {
                 Some(store) => crate::automations::count_running(&*store.lock().await),

@@ -58,3 +58,61 @@ pub struct DeleteBotRequest {
     /// Delete the bot's automations too, rather than keep them as plain automations.
     pub delete_automations: bool,
 }
+
+/// Where a suggestion stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum SuggestionState {
+    Open,
+    /// The user pressed Start, and `task_id` is the task it became.
+    Started,
+    /// The user dismissed it, so it is never suggested again.
+    Dismissed,
+    /// A later look-around of the bot did not repeat it.
+    Retired,
+}
+
+/// Something a bot's look-around suggests the user do next.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct Suggestion {
+    pub id: i32,
+    pub bot_id: String,
+    pub project_path: String,
+    /// The look-around run that made it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_id: Option<String>,
+    pub title: String,
+    pub why: String,
+    /// The prompt the user would send, written as them. A started suggestion's task gets it as
+    /// its description.
+    pub ask: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub link: Option<String>,
+    pub created_at: String,
+    pub state: SuggestionState,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settled_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub task_id: Option<i32>,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+pub struct ListSuggestionsRequest {
+    pub project_path: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct SuggestionList {
+    /// The open ones, newest first.
+    pub suggestions: Vec<Suggestion>,
+}
+
+/// Start or dismiss one open suggestion.
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+pub struct SettleSuggestionRequest {
+    pub project_path: String,
+    pub suggestion_id: i32,
+}

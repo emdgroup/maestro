@@ -70,6 +70,7 @@ fn id_samples() -> Vec<AnyMessage> {
             webhook_overlap: WebhookOverlap::default(),
             webhook_secret: None,
             bot_id: None,
+            kind: Default::default(),
             next_due_at: None,
         })),
         AnyMessage::Response(ServerResponse::TakeoverRequested(TakeoverRequested {
@@ -513,6 +514,7 @@ fn sample_task() -> Task {
         loop_summary: None,
         gate: None,
         drafted_by: None,
+        bot_id: None,
         mcp_allowlist: Some(vec!["maestro".to_string()]),
         skills_override: None,
         labels: vec!["bug".to_string()],

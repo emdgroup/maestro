@@ -563,7 +563,7 @@ fn parse_priority(arguments: &Value) -> Result<Option<TaskPriority>, String> {
 /// A new task's base branch and workspace mode, as the create dialog resolves them: the project's
 /// configured defaults, else whatever the repository is on and a worktree of its own. The daemon
 /// is on the project's machine, so both are read here.
-async fn task_defaults(project_path: &str) -> (String, WorkspaceMode) {
+pub(crate) async fn task_defaults(project_path: &str) -> (String, WorkspaceMode) {
     let settings = crate::project_settings::read(project_path);
     let workspace_mode =
         settings

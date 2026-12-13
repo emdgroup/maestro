@@ -456,6 +456,12 @@ pub async fn start(
         automations::get(&conn, automation_id)?
             .ok_or_else(|| format!("no automation with id {automation_id}"))?
     };
+    let look_around = automation.kind == maestro_protocol::AutomationKind::LookAround;
+    let automation = if look_around {
+        crate::look_around::as_run(&*store.lock().await, automation)?
+    } else {
+        automation
+    };
 
     let run = {
         let conn = store.lock().await;
@@ -486,6 +492,10 @@ pub async fn start(
     let agent_connections = Arc::clone(spawner.agent_connections);
     let spawn_result_tx = spawner.spawn_result_tx.clone();
     let opened = run.clone();
+
+    if look_around {
+        crate::look_around::mark(&session_id);
+    }
 
     tokio::spawn(async move {
         // Off the loop: a new worktree is a checkout, and waits behind any other in the project.
@@ -561,10 +571,26 @@ pub async fn start(
 
         // Applied before the prompt and not waited on: each is a request the agent answers in
         // order, and the prompt queued behind them cannot overtake them on one command channel.
+        let mut permission_mode = automation.permission_mode.clone();
+        if look_around {
+            let modes = crate::task_runner::capabilities(
+                result.models.as_ref(),
+                result.modes.as_ref(),
+                result.config_options.as_ref(),
+            )
+            .mode_ids;
+            permission_mode = crate::look_around::mode(&modes);
+            // An agent with modes but none that asks first would act unasked: refused, not run.
+            if permission_mode.is_none() && !modes.is_empty() {
+                let error = "The agent offers no mode that asks before acting".to_string();
+                fail(&store, &stdout, &opened.id, error).await;
+                return;
+            }
+        }
         let automation_settings = crate::sessions::settings_commands(
             automation.model.clone(),
             automation.effort.clone(),
-            automation.permission_mode.clone(),
+            permission_mode,
             result.config_options.as_ref(),
         );
         for command in automation_settings {
@@ -677,6 +703,10 @@ pub async fn finish_for_session(
         Ok(Some(run)) => announce(stdout, &run).await,
         Ok(None) => {}
         Err(e) => send_diag("warn", format!("[automation] could not close a run: {e}")),
+    }
+    if crate::look_around::is(&session_id) {
+        let succeeded = matches!(status, AutomationRunStatus::Succeeded);
+        crate::look_around::finished(store, stdout, &run, succeeded).await;
     }
     trim_in_background(store, &run.project_path);
 }
@@ -835,6 +865,7 @@ mod tests {
             webhook_overlap: Default::default(),
             webhook_secret: None,
             bot_id: None,
+            kind: Default::default(),
         }
     }
 

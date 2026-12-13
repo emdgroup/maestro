@@ -218,15 +218,19 @@ pub fn delete(conn: &Connection, bot_id: &str, delete_automations: bool) -> Resu
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(e) => return Err(format!("cannot remove {dir:?}: {e}")),
     }
-    if delete_automations {
-        let ids: Vec<String> = conn
-            .prepare("SELECT id FROM automations WHERE bot_id = ?")
-            .and_then(|mut statement| statement.query_map([bot_id], |row| row.get(0))?.collect())
-            .map_err(|e| e.to_string())?;
-        for id in ids {
-            crate::automations::delete(conn, &id)?;
-        }
+    // The look-around goes with the bot either way: it is the bot's, not one of the user's.
+    let ids: Vec<String> = conn
+        .prepare("SELECT id FROM automations WHERE bot_id = ?1 AND (?2 OR kind = 'look_around')")
+        .and_then(|mut statement| {
+            statement
+                .query_map(params![bot_id, delete_automations], |row| row.get(0))?
+                .collect()
+        })
+        .map_err(|e| e.to_string())?;
+    for id in ids {
+        crate::automations::delete(conn, &id)?;
     }
+    crate::look_around::delete_for_bot(conn, bot_id)?;
     conn.execute("DELETE FROM bots WHERE id = ?", [bot_id])
         .map(|_| ())
         .map_err(|e| format!("cannot delete the bot: {e}"))
@@ -273,6 +277,7 @@ mod tests {
             webhook_overlap: Default::default(),
             webhook_secret: None,
             bot_id: bot_id.map(str::to_string),
+            kind: Default::default(),
         }
     }
 
@@ -332,6 +337,10 @@ mod tests {
             crate::automations::save(&conn, &project, &automation(id, &project, Some(id))).unwrap();
         }
         crate::automations::save(&conn, &project, &automation("plain", &project, None)).unwrap();
+        // A look-around goes with its bot even when the user's automations stay.
+        let mut look = automation("look", &project, Some("keep"));
+        look.kind = maestro_protocol::AutomationKind::LookAround;
+        crate::automations::save(&conn, &project, &look).unwrap();
 
         delete(&conn, "keep", false).expect("delete, keeping automations");
         delete(&conn, "drop", true).expect("delete with automations");

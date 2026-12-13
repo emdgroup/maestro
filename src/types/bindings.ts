@@ -1498,12 +1498,24 @@ export type Automation = {
 	 *  automation, and for one whose bot was deleted while it was kept.
 	 */
 	bot_id?: string | null,
+	/**  Ignored on save of an automation that already exists. */
+	kind?: AutomationKind,
 	/**
 	 *  When this next comes round, RFC 3339. Computed on read and never stored — a stored one
 	 *  would be wrong the moment the clock or the timezone database moved.
 	 */
 	next_due_at?: string | null,
 };
+
+/**  What an automation is for. Set when it is created and never changed after. */
+export type AutomationKind = 
+/**  One the user made, run as its prompt says. */
+"plain" | 
+/**
+ *  A bot's look-around: read-only, its prompt the focus, its output suggestions. One per bot,
+ *  left out of the Automations page. See phase 3 of `docs/bots-plan.md`.
+ */
+"look_around";
 
 export type AutomationRun = {
 	id: string,
@@ -3005,6 +3017,8 @@ export type Task = {
 	gate?: AgentGateState | null,
 	/**  The automation run that created this task, if one did. */
 	drafted_by?: TaskDraft | null,
+	/**  The bot this task belongs to, when it was started from the bot's suggestion. */
+	bot_id?: string | null,
 };
 
 export type TaskAttachment = {

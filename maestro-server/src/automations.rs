@@ -13,8 +13,8 @@ use std::str::FromStr;
 
 use chrono::{DateTime, Utc};
 use maestro_protocol::{
-    Automation, AutomationRun, AutomationRunStatus, AutomationWorkspace, RunRetention, RunTrigger,
-    ServerRequest, ServerResponse, WebhookOverlap,
+    Automation, AutomationKind, AutomationRun, AutomationRunStatus, AutomationWorkspace,
+    RunRetention, RunTrigger, ServerRequest, ServerResponse, WebhookOverlap,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 
@@ -141,7 +141,11 @@ CREATE TABLE IF NOT EXISTS webhook_settings (
 ";
 
 /// Append only: a step, once released, is never edited, and a new one goes on the end.
-const MIGRATIONS: &[&str] = &[V1_AUTOMATIONS, crate::bots::V2_BOTS];
+const MIGRATIONS: &[&str] = &[
+    V1_AUTOMATIONS,
+    crate::bots::V2_BOTS,
+    crate::look_around::V3_LOOK_AROUND,
+];
 
 /// Columns added to tables that already existed on machines that had run a daemon, before the file
 /// kept a version. Each is nullable or defaulted, so a row from before them reads as it did.
@@ -372,6 +376,12 @@ pub fn validate(automation: &Automation) -> Result<(), String> {
             )
         })?;
     }
+    if automation.kind == AutomationKind::LookAround && automation.bot_id.is_none() {
+        return Err(format!(
+            "Automation '{}' is a look-around and needs a bot",
+            automation.name
+        ));
+    }
     Ok(())
 }
 
@@ -415,6 +425,10 @@ fn row_to_automation(row: &rusqlite::Row<'_>) -> rusqlite::Result<Automation> {
             .unwrap_or_default(),
         webhook_secret: row.get("webhook_secret")?,
         bot_id: row.get("bot_id")?,
+        kind: match row.get::<_, Option<String>>("kind")?.as_deref() {
+            Some("look_around") => AutomationKind::LookAround,
+            _ => AutomationKind::Plain,
+        },
     })
 }
 
@@ -485,12 +499,13 @@ pub fn save(
     let workspace = serde_json::to_string(&automation.workspace).map_err(|e| e.to_string())?;
     conn.execute(
         // `slug` is absent from the update list on purpose: it names directories that earlier runs
-        // already created, so a rename must not move it.
+        // already created, so a rename must not move it. `kind` is too: it is what the automation
+        // was made for.
         "INSERT INTO automations (
             id, project_path, name, prompt, agent_id, cron, timezone, enabled,
             model, permission_mode, effort, workspace, created_at, updated_at, slug,
-            webhook_enabled, webhook_overlap, bot_id
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            webhook_enabled, webhook_overlap, bot_id, kind
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
             name = excluded.name,
             prompt = excluded.prompt,
@@ -525,6 +540,7 @@ pub fn save(
             automation.webhook_enabled as i64,
             overlap_name(automation.webhook_overlap),
             automation.bot_id,
+            (automation.kind == AutomationKind::LookAround).then_some("look_around"),
         ],
     )
     .map_err(|e| format!("cannot save the automation: {e}"))?;
@@ -1116,6 +1132,8 @@ mod tests {
         let conn = Connection::open_in_memory().expect("in-memory database");
         conn.execute_batch(V1_AUTOMATIONS).expect("schema");
         conn.execute_batch(crate::bots::V2_BOTS).expect("bots");
+        conn.execute_batch(crate::look_around::V3_LOOK_AROUND)
+            .expect("look-around");
         conn
     }
 
@@ -1202,6 +1220,7 @@ mod tests {
             webhook_overlap: Default::default(),
             webhook_secret: None,
             bot_id: None,
+            kind: Default::default(),
         }
     }
 
@@ -1322,6 +1341,8 @@ mod tests {
         );
         conn.execute_batch(&migrated).expect("schema");
         conn.execute_batch(crate::bots::V2_BOTS).expect("bots");
+        conn.execute_batch(crate::look_around::V3_LOOK_AROUND)
+            .expect("look-around");
 
         let saved = save(&conn, "/p", &automation("a", None)).expect("save");
         let run = start_run(&conn, &saved, RunTrigger::Schedule).expect("start");

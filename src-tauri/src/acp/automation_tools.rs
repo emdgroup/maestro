@@ -241,6 +241,7 @@ pub(super) async fn create_automation(
         webhook_overlap: WebhookOverlap::Refuse,
         webhook_secret: None,
         bot_id: None,
+        kind: Default::default(),
         next_due_at: None,
     };
 

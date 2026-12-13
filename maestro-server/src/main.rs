@@ -28,6 +28,7 @@ mod exec_channel;
 mod file_ops;
 mod helpers;
 mod home;
+mod look_around;
 mod loop_engine;
 mod mcp_config;
 mod mcp_gateway;
