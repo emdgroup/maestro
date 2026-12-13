@@ -117,7 +117,7 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 | 0     | Data model, protocol, bot home on disk                      | Built    |
 | 1     | Preamble, memory tools, Bots page, "New session as"         | Built    |
 | 2     | `leave_question`: durable asks and Needs you                | Built    |
-| 3     | Look-around and Suggestions                                 | Proposed |
+| 3     | Look-around and Suggestions                                 | Locked   |
 | 3b    | The Bots dashboard, one per connection                      | Locked   |
 | 4     | Memory upkeep                                               | Proposed |
 | 5     | Workers are tasks: queue, wake on outcome, usage-limit gate | Proposed |
@@ -307,6 +307,36 @@ What 2b settled (built on 2026-12-13):
   Queue with `ask` as its description (locked), **Dismiss** records the title so the
   next look-around is told never to suggest it again. Each run gets the open, started and dismissed
   titles, like Orca's prompt.
+
+Answers locked on 2026-12-13:
+
+- **Each look-around replaces the open list.** It is told the open titles and can repeat the ones
+  still true; when it ends, the open suggestions of earlier look-arounds are retired. A look-around
+  that fails retires nothing.
+- **Start makes the task the bot's.** The task carries the bot (`tasks.bot_id`), so it is listed
+  under "Tasks Scout started" and on the dashboard, and phase 5 wakes the bot when it reaches
+  Review or Done. The suggestion records the task it became.
+- **A look-around can only suggest.** Among Maestro's tools the gateway allows `suggest` and the
+  read-only ones (`list_tasks`, `get_task` and the like); `remember`, `forget`,
+  `leave_question` and every tool that writes are refused in a look-around session.
+- **New suggestions raise an in-app toast**, "Scout has 3 new suggestions" with Open (to the bot's
+  Home), for the open project only. No OS notification and no window flash: suggestions can wait.
+- **Split as phase 2**: 3a is the daemon (schedule, gate branch, `suggest`, `suggestions` table,
+  replace, Start and Dismiss, `tasks.bot_id`), then a review, then the UI.
+
+Settled without a question (2026-12-13):
+
+- **The look-around is a hidden automation of the bot**, `kind = LookAround`, so the scheduler,
+  run history, overlap, retention, capacity and the Agents tab grouping apply unchanged. It is
+  left out of the Automations page and the bot's Automations rail, deleted with the bot, and runs
+  on the bot's agent and model in the repository directory. Its prompt is composed at each run:
+  the focus, the open, started and dismissed titles (the last 50), and the rules.
+- **Read-only is held twice.** The session gets the strongest read-only mode its agent offers, as
+  the pipeline's read-only stages do (`profiles.rs`), and `task_gate` gets a look-around
+  branch that allows reads and the shell allowlist above and rejects everything else.
+- **Turned on and edited from the bot's Home rail** (mock screen 8): a switch on the Look around
+  box, and Edit opening a dialog with the automation editor's `CronEditor` (default
+  `0 8-20/4 * * 1-5`) and the focus. "Look around now" in the bot's header runs it at once.
 
 ## Phase 3b: the Bots dashboard, one per connection
 

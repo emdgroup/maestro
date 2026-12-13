@@ -1234,6 +1234,53 @@
         outline-offset: 2px;
       }
 
+      .win .toast {
+        position: absolute;
+        right: 18px;
+        bottom: 18px;
+        width: 320px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: #2d2c35;
+        border: 1px solid var(--line2);
+        box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.6);
+        font-size: 12.5px;
+      }
+      .cronline {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid var(--line2);
+        border-radius: 7px;
+        padding: 7px 11px;
+        font-size: 12px;
+      }
+      .cronslots {
+        display: flex;
+        gap: 6px;
+        margin-top: 8px;
+      }
+      .cronslots > div {
+        flex: 1;
+        text-align: center;
+        font-size: 9.5px;
+        color: var(--mut);
+      }
+      .slot {
+        height: 36px;
+        display: grid;
+        place-items: center;
+        border: 1px solid var(--line2);
+        border-radius: 7px;
+        background: rgba(0, 0, 0, 0.2);
+        font-size: 13px;
+        color: var(--fg);
+        margin-bottom: 4px;
+      }
       .screen {
         display: none;
       }
@@ -1652,6 +1699,7 @@
       <button data-s="new">5 · New bot</button>
       <button data-s="home">6 · Home: the way in</button>
       <button data-s="bots">7 · Bots dashboard</button>
+      <button data-s="look">8 · Look around settings</button>
     </div>
 
     <div class="win" id="win">
@@ -2052,27 +2100,38 @@
                     <svg class="i s"><use href="#i-plus" /></svg>New automation for Scout
                   </button>
                 </div>
-                <h4>
-                  <svg class="i"><use href="#i-eye" /></svg>Look around
-                  <span class="ro" style="margin-left: auto"
-                    ><svg class="i s"><use href="#i-eye" /></svg>read-only</span
-                  >
-                </h4>
-                <div class="box">
-                  <div class="kv"><span>Every</span><span>4 h, 08:00 to 20:00, weekdays</span></div>
-                  <div class="kv"><span>Next</span><span>12:00</span></div>
-                  <div class="kv"><span>Last</span><span>08:00 · 3 suggestions · 1m 12s</span></div>
-                  <div
-                    style="
-                      font-size: 11.5px;
-                      color: var(--mut);
-                      margin-top: 6px;
-                      border-top: 1px solid var(--line);
-                      padding-top: 6px;
-                    "
-                  >
-                    Focus: failing checks on my pull requests, issues labelled
-                    <span class="chip">bug</span>
+                <div class="chg" style="margin-bottom: 14px">
+                  <span class="dtag" style="top: auto; bottom: -9px">PHASE 3: SWITCH AND EDIT</span>
+                  <h4>
+                    <svg class="i"><use href="#i-eye" /></svg>Look around
+                    <span class="ro" style="margin-left: auto"
+                      ><svg class="i s"><use href="#i-eye" /></svg>read-only</span
+                    >
+                    <div class="sw"></div>
+                  </h4>
+                  <div class="box" style="margin-bottom: 0">
+                    <div class="kv">
+                      <span>Every</span><span>4 h, 08:00 to 20:00, weekdays</span>
+                    </div>
+                    <div class="kv"><span>Next</span><span>12:00</span></div>
+                    <div class="kv">
+                      <span>Last</span><span>08:00 · 3 suggestions · 1m 12s</span>
+                    </div>
+                    <div
+                      style="
+                        font-size: 11.5px;
+                        color: var(--mut);
+                        margin-top: 6px;
+                        border-top: 1px solid var(--line);
+                        padding-top: 6px;
+                      "
+                    >
+                      Focus: failing checks on my pull requests, issues labelled
+                      <span class="chip">bug</span>
+                    </div>
+                    <button class="btn sm" style="margin-top: 6px" data-go="look">
+                      <svg class="i s"><use href="#i-edit" /></svg>Edit
+                    </button>
                   </div>
                 </div>
                 <h4>
@@ -2573,6 +2632,17 @@
               </div>
             </div>
           </div>
+          <div class="chg toast" id="sugg-toast">
+            <span class="dtag">PHASE 3: NEW SUGGESTIONS TOAST</span>
+            <div class="av xs c1">
+              <svg><use href="#face" /></svg>
+            </div>
+            <div style="flex: 1; min-width: 0">
+              <div style="font-weight: 600">Scout has 3 new suggestions</div>
+              <div class="faint" style="font-size: 11.5px">From the look-around at 12:00</div>
+            </div>
+            <button class="btn sm" data-go="bot">Open</button>
+          </div>
         </main>
 
         <!-- 6. Home: the way into the Bots dashboard -->
@@ -3026,6 +3096,68 @@
         </main>
       </div>
 
+      <!-- 8. Look around settings, over Scout's Home -->
+      <div class="scrim" id="s-look" style="display: none">
+        <div class="dlg" style="width: 560px">
+          <div style="display: flex; align-items: center">
+            <h3>LOOK AROUND</h3>
+            <span style="flex: 1"></span
+            ><button class="btn ghost" data-go="bot">
+              <svg class="i"><use href="#i-x" /></svg>
+            </button>
+          </div>
+          <div class="lead">
+            Scout looks around on this schedule, read-only, and lists what you could do next. Each
+            look-around replaces the open suggestions.
+          </div>
+          <div class="opt2">
+            <div class="sw"></div>
+            <span>On</span><span class="faint">next at 12:00</span>
+          </div>
+          <div class="fl">Every</div>
+          <div class="cronline">
+            <span style="flex: 1">Every 4 hours from 08:00 to 20:00, Monday to Friday</span>
+            <svg class="i s faint"><use href="#i-chev" /></svg>
+          </div>
+          <div class="cronslots">
+            <div>
+              <div class="slot mono">0</div>
+              <span>Minute</span>
+            </div>
+            <div>
+              <div class="slot mono">8-20/4</div>
+              <span>Hour</span>
+            </div>
+            <div>
+              <div class="slot mono">*</div>
+              <span>Day</span>
+            </div>
+            <div>
+              <div class="slot mono">*</div>
+              <span>Month</span>
+            </div>
+            <div>
+              <div class="slot mono">1-5</div>
+              <span>Weekday</span>
+            </div>
+          </div>
+          <div class="fl">Focus</div>
+          <div class="inp ta">Failing checks on my pull requests, issues labelled bug</div>
+          <div class="fl">Runs as</div>
+          <div class="runs">
+            <svg class="i"><use href="#i-eye" /></svg
+            ><span
+              >Scout's agent, Claude Code · Opus. Reads, searches and read-only gh and git commands;
+              everything else is refused.</span
+            >
+          </div>
+          <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px">
+            <button class="btn" data-go="bot">Cancel</button
+            ><button class="btn pri" data-go="bot">Save</button>
+          </div>
+        </div>
+      </div>
+
       <!-- 5. New bot dialog, over the Bots list -->
       <div class="scrim" id="s-new" style="display: none">
         <div class="dlg">
@@ -3163,6 +3295,7 @@
         new: "s-list",
         home: "s-home",
         bots: "s-bots",
+        look: "s-bot",
       };
       function bot(tab) {
         document
@@ -3179,13 +3312,14 @@
           .querySelectorAll(".screen")
           .forEach((s) => s.classList.toggle("on", s.id === screens[name]));
         document.getElementById("s-new").style.display = name === "new" ? "grid" : "none";
+        document.getElementById("s-look").style.display = name === "look" ? "grid" : "none";
         const sess = name === "sess";
         const home = name === "home" || name === "bots";
         document.getElementById("side").style.display = sess || home ? "none" : "";
         document.getElementById("nav-agents").classList.toggle("on", sess);
         document.getElementById("nav-coll").classList.toggle("on", !sess && !home);
         document.querySelector(".top").style.display = home ? "none" : "";
-        if (name === "bot") bot("home");
+        if (name === "bot" || name === "look") bot("home");
         if (name === "mem") bot("memory");
       }
       document.addEventListener("click", (e) => {
