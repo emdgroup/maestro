@@ -224,9 +224,10 @@ Built on 2026-12-12. What the build settled that the bullets above leave open:
 - The daemon stores the ask (`asks` table: id, project, session or run or task, bot, payload,
   created_at, answered_at, answer). The tool returns "Asked. End your turn." The session stays open.
 - The ask counts toward Home's **need you** number (locked: as a blocking prompt does), the board's
-  **Needs me** filter (for a task) and the Bots dashboard's **Need you** card (phase 3b), and shows as an amber card in three places: the bot's Home tab, the automation run row ("waiting
-  on you"), and the session itself (mock screens 2 and 3). The card has one button per option, the
-  recommended one marked, and a text box for an answer in the user's own words.
+  **Needs me** filter (for a task) and the Bots dashboard's **Need you** card (phase 3b), and shows in three places: the bot's Home tab, the automation run row ("waiting on you"), and
+  the session itself (mock screens 2 and 3). The card is the elicitation card a live question gets
+  (changed on 2026-12-13): one row per option, the recommended one marked, and Other for an answer
+  in the user's own words.
 - **Answering:** the answer is sent as the next prompt of the same session when it is still open. When
   it is not (daemon restart, retention), a new session of the same bot, task stage or automation
   starts with the question and the answer quoted. A plain session that has ended keeps the answer
@@ -246,15 +247,18 @@ Answers locked on 2026-12-12:
   starting does.
 - **When the session that asked has closed**, the answer to a bot automation's question starts a
   new run of that automation with the question and the answer quoted, under a new `answer` trigger.
-- **Several questions in one ask are answered together**: an option or own words for each, then one
-  Send, disabled until every question has an answer. They go back as one prompt.
-- **Dismiss tells the agent.** It closes the ask and sends "The user dismissed this question" back.
+- **Several questions in one ask are answered together**, stepped through as the elicitation card
+  steps through its fields, then one Submit. They go back as one prompt. (Changed on 2026-12-13
+  from a Send disabled until every question had an answer: the elicitation card's "Submit anyway"
+  applies, and a skipped question goes back as "No answer".)
+- **Decline tells the agent.** It closes the ask and sends "The user dismissed this question" back.
 - **A new ask notifies** as an attention signal (toast, and an OS notification when the window is
   in the background), under the existing Notifications settings.
-- **A task's ask** sets its ball to User (Needs me), and its card also shows at the top of the task
-  detail screen (mock screen 8, drawn with Dismiss on every ask card).
+- **A task's ask** sets its ball to User (Needs me). It is answered in the task's session, joined
+  from the board as for any blocked task. (Changed on 2026-12-13: no card on the task detail
+  screen.)
 - **Split as phase 1**: 2a is the daemon (tool, `asks` table, waiting state, delivery, counts),
-  then a review, then 2b the UI (cards, notification, task detail card).
+  then a review, then 2b the UI (cards, notification).
 
 What 2a settled (built on 2026-12-12):
 
@@ -274,14 +278,15 @@ What 2b settled (built on 2026-12-13):
 
 - App commands `list_asks` (open asks only) and `answer_ask`, beside the bot commands; the push
   becomes the `asks-changed` event, which refetches the project's asks and Home.
-- One card, `AskCard`, drawn in three places: the bot's Home under **Needs you** (with a count on
-  the Home tab and a `1 question for you` chip on the Bots list row), the session that asked, and
-  the task detail screen above the tabs' content. The run row needs no card: a
-  `waiting` run already reads "waiting on you", and its Answer button joins the session.
-- **In the session the card takes the composer's place**, as a live permission or question does.
-  Dismiss gives the composer back.
-- The card says where the answer goes before it is sent: back to the open session, into the
-  task's Outcome, to a new run, or on record only.
+- `AskCard` maps an ask onto `ElicitationPrompt`'s fields, so it is that component, not a look-alike.
+  An option's detail and the recommended mark ride in its title, the only text a row shows.
+- Drawn in two places: the bot's Home under **Needs you** (with a count on the Home tab and a
+  `1 question for you` chip on the Bots list row), and the session that asked. The run row needs
+  no card: a `waiting` run already reads "waiting on you", and its Answer button joins the session.
+- **In the session the card takes the composer's place**, as a live question does. Decline gives the
+  composer back.
+- On the bot's Home the card sits in the same sheet as in the session, under a line saying when it
+  was asked and where the answer goes: back to the open session, to a new run, or on record only.
 - **The notification watches the open project only**, the list the window has. A new ask raises an
   in-app toast while the window has focus (with Open, to the task or the live session) and the
   window flash plus an OS notification under the "input needed" setting while it does not. The

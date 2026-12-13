@@ -513,12 +513,148 @@
         margin-bottom: 22px;
       }
 
-      /* ask card */
+      /* ask card: the elicitation card, after src/components/execution/activity/ElicitationPrompt */
       .ask {
-        border: 1px solid rgba(245, 177, 61, 0.34);
-        background: color-mix(in oklab, #f5b13d 9%, #25232b);
-        border-radius: 11px;
-        padding: 12px 14px;
+        border: 1px solid rgba(185, 156, 247, 0.3);
+        border-radius: 12px;
+        background: linear-gradient(135deg, rgba(185, 156, 247, 0.1), transparent), #26252d;
+        padding: 12px 14px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .ask.sheet {
+        border-bottom: 0;
+        border-radius: 12px 12px 0 0;
+      }
+      .askcap {
+        font-size: 11px;
+        color: var(--mut);
+        margin-bottom: 6px;
+      }
+      .ask .eh {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 13px;
+      }
+      .ask .eh b {
+        flex: 1;
+        min-width: 0;
+        font-weight: 600;
+      }
+      .etile {
+        width: 28px;
+        height: 28px;
+        border-radius: 7px;
+        display: grid;
+        place-items: center;
+        flex: none;
+        color: var(--acc);
+        background: rgba(185, 156, 247, 0.1);
+        border: 1px solid rgba(185, 156, 247, 0.3);
+      }
+      .ask .edesc {
+        font-size: 12px;
+        color: var(--mut);
+      }
+      .ask .edesc code {
+        background: rgba(255, 255, 255, 0.08);
+        padding: 0 4px;
+        border-radius: 4px;
+        font-size: 11.5px;
+      }
+      .opts {
+        display: flex;
+        flex-direction: column;
+      }
+      .opt {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        text-align: left;
+        border: 0;
+        background: none;
+        padding: 6px 10px;
+        font-size: 13px;
+        color: var(--mut);
+      }
+      .opt + .opt {
+        border-top: 1px solid;
+        border-image: linear-gradient(
+            to right,
+            transparent,
+            var(--line2) 15%,
+            var(--line2) 85%,
+            transparent
+          )
+          1;
+      }
+      .opt:hover {
+        background: linear-gradient(
+          to right,
+          transparent,
+          rgba(255, 255, 255, 0.05) 12%,
+          rgba(255, 255, 255, 0.05) 88%,
+          transparent
+        );
+      }
+      .opt.sel {
+        color: var(--fg);
+        background: linear-gradient(
+          to right,
+          transparent,
+          rgba(185, 156, 247, 0.14) 12%,
+          rgba(185, 156, 247, 0.14) 88%,
+          transparent
+        );
+      }
+      .opt .dot {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        border: 2px solid rgba(160, 158, 171, 0.4);
+        flex: none;
+      }
+      .opt.sel .dot {
+        border-color: var(--acc);
+        background: var(--acc);
+        box-shadow:
+          inset 0 0 0 4px var(--acc),
+          inset 0 0 0 8px var(--pri-fg);
+      }
+      .opt.other {
+        align-items: flex-start;
+        padding: 8px 10px;
+      }
+      .opt.other .dot {
+        margin-top: 2px;
+      }
+      .opt .ow {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .opt textarea {
+        min-height: 54px;
+        resize: none;
+        background: rgba(0, 0, 0, 0.25);
+        border: 1px solid var(--line2);
+        border-radius: 8px;
+        padding: 6px 9px;
+        color: var(--fg);
+        font: inherit;
+        font-size: 13px;
+      }
+      .ask .ef {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .ask.done {
+        border-color: var(--line);
+        background: rgba(255, 255, 255, 0.02);
       }
       .ask .who {
         display: flex;
@@ -530,188 +666,6 @@
       .ask .who b {
         color: var(--fg);
         font-weight: 600;
-      }
-      .ask .ctx {
-        margin: 8px 0 10px;
-        color: #d9d6e2;
-        font-size: 12.5px;
-      }
-      .ask .ctx code {
-        background: rgba(255, 255, 255, 0.08);
-        padding: 0 4px;
-        border-radius: 4px;
-        font-size: 11.5px;
-      }
-      .ask .q {
-        font-weight: 600;
-        font-size: 13.5px;
-        margin-bottom: 8px;
-      }
-      .opts {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-      }
-      .opt {
-        display: flex;
-        align-items: flex-start;
-        gap: 10px;
-        text-align: left;
-        border: 1px solid var(--line2);
-        background: rgba(255, 255, 255, 0.03);
-        border-radius: 8px;
-        padding: 8px 10px;
-      }
-      .opt:hover {
-        border-color: rgba(245, 177, 61, 0.5);
-        background: rgba(245, 177, 61, 0.06);
-      }
-      .opt.sel {
-        border-color: var(--amber);
-        background: rgba(245, 177, 61, 0.12);
-      }
-      .opt .dot {
-        width: 14px;
-        height: 14px;
-        border-radius: 50%;
-        border: 1.5px solid var(--mut2);
-        margin-top: 2px;
-        flex: none;
-      }
-      .opt.sel .dot {
-        border-color: var(--amber);
-        box-shadow: inset 0 0 0 3px #2b2620;
-        background: var(--amber);
-      }
-      .opt .lab {
-        font-weight: 550;
-        font-size: 12.5px;
-        display: flex;
-        gap: 8px;
-        align-items: center;
-      }
-      .opt .det {
-        color: var(--mut);
-        font-size: 11.5px;
-        margin-top: 1px;
-      }
-      .rec {
-        font-size: 10px;
-        font-weight: 600;
-        letter-spacing: 0.04em;
-        color: var(--amber);
-        border: 1px solid rgba(245, 177, 61, 0.45);
-        border-radius: 4px;
-        padding: 0 5px;
-      }
-      .own {
-        display: flex;
-        gap: 8px;
-        margin-top: 10px;
-      }
-      .own input {
-        flex: 1;
-        background: rgba(0, 0, 0, 0.22);
-        border: 1px solid var(--line2);
-        border-radius: 8px;
-        padding: 7px 10px;
-        color: var(--fg);
-        font: inherit;
-        font-size: 12.5px;
-      }
-      .own input::placeholder {
-        color: var(--mut2);
-      }
-      .ask .foot {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-        margin-top: 10px;
-        font-size: 11.5px;
-        color: var(--mut2);
-      }
-      .ask.done {
-        border-color: var(--line);
-        background: rgba(255, 255, 255, 0.02);
-      }
-
-      .ask .qb + .qb {
-        margin-top: 14px;
-        padding-top: 12px;
-        border-top: 1px solid rgba(245, 177, 61, 0.18);
-      }
-      .ask .qn {
-        color: var(--amber);
-        font-size: 11px;
-        font-weight: 600;
-        margin-right: 6px;
-      }
-      .btn:disabled {
-        opacity: 0.45;
-        cursor: default;
-      }
-
-      /* 8. task detail, after src/components/kanban/task-detail-modal */
-      .tboard {
-        display: grid;
-        grid-template-columns: repeat(5, 1fr);
-        gap: 12px;
-        padding: 16px 14px 0 18px;
-        opacity: 0.5;
-      }
-      .tboard .tc {
-        height: 62px;
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        background: rgba(255, 255, 255, 0.03);
-        margin-top: 10px;
-      }
-      .tdlg {
-        width: 860px;
-        max-height: 92%;
-        overflow: auto;
-        background: #27262e;
-        border: 1px solid var(--line2);
-        border-radius: 14px;
-        box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.7);
-        display: flex;
-        flex-direction: column;
-      }
-      .tdlg .th {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        padding: 16px 24px 0;
-        font-weight: 600;
-      }
-      .tdlg .tb {
-        padding: 14px 24px;
-        display: flex;
-        flex-direction: column;
-        gap: 14px;
-      }
-      .tdlg .seg {
-        display: inline-flex;
-        align-self: flex-start;
-        background: rgba(255, 255, 255, 0.05);
-        border-radius: 9px;
-        padding: 3px;
-        font-size: 12px;
-      }
-      .tdlg .seg span {
-        padding: 4px 12px;
-        border-radius: 7px;
-        color: var(--mut);
-      }
-      .tdlg .seg span.on {
-        background: rgba(255, 255, 255, 0.1);
-        color: var(--fg);
-      }
-      .tdlg .tf {
-        display: flex;
-        gap: 8px;
-        align-items: center;
-        padding: 4px 24px 16px;
       }
 
       /* suggestions */
@@ -1698,7 +1652,6 @@
       <button data-s="new">5 · New bot</button>
       <button data-s="home">6 · Home: the way in</button>
       <button data-s="bots">7 · Bots dashboard</button>
-      <button data-s="task">8 · A task's ask</button>
     </div>
 
     <div class="win" id="win">
@@ -1896,62 +1849,53 @@
               <div class="l">
                 <div class="block">
                   <div class="sec">Needs you <span class="n">1</span></div>
+                  <div class="askcap">
+                    Asked 2 h ago in Morning CI digest #21. Its run is still open, so the answer
+                    goes straight back to it.
+                  </div>
                   <div class="ask" id="ask1">
-                    <div class="who">
-                      <div class="av xs c1">
-                        <svg><use href="#face" /></svg>
-                      </div>
-                      <b>Scout</b> asked 2 h ago in <span class="chip">Morning CI digest #21</span
-                      ><span style="margin-left: auto" class="chip amb">waiting 2 h</span>
+                    <div class="eh">
+                      <span class="etile"
+                        ><svg class="i"><use href="#i-q" /></svg></span
+                      ><b>What should I do with notes-sync.test.ts?</b
+                      ><svg class="i faint"><use href="#i-chev" /></svg>
                     </div>
-                    <div class="ctx">
+                    <div class="edesc">
                       <code>notes-sync.test.ts</code> failed 3 of the last 10 runs on main, always
-                      in the timezone case. Nothing else changed in those runs. I have a task ready
-                      to quarantine it and another to fix the cause.
+                      in the timezone case. Nothing else changed in those runs.
                     </div>
-                    <div class="q">What should I do with notes-sync.test.ts?</div>
                     <div class="opts">
                       <button class="opt sel">
                         <span class="dot"></span
                         ><span
-                          ><span class="lab"
-                            >Quarantine it and queue a task to fix the cause
-                            <span class="rec">RECOMMENDED</span></span
-                          ><span class="det"
-                            >Main goes green today; the fix runs as task-15 in its own
-                            worktree.</span
-                          ></span
+                          >Quarantine it and queue a task to fix the cause (recommended) · Main goes
+                          green today; the fix runs as task-15 in its own worktree.</span
                         >
                       </button>
                       <button class="opt">
                         <span class="dot"></span
                         ><span
-                          ><span class="lab">Fix the timezone handling now</span
-                          ><span class="det">One task, main stays red until it merges.</span></span
+                          >Fix the timezone handling now · One task, main stays red until it
+                          merges.</span
                         >
                       </button>
                       <button class="opt">
                         <span class="dot"></span
                         ><span
-                          ><span class="lab">Leave it and re-run on failure</span
-                          ><span class="det"
-                            >I will note it in memory and stop flagging it.</span
-                          ></span
+                          >Leave it and re-run on failure · I will note it in memory and stop
+                          flagging it.</span
                         >
                       </button>
+                      <div class="opt other">
+                        <span class="dot"></span
+                        ><span class="ow"
+                          >Other<textarea placeholder="Answer in your own words"></textarea>
+                        </span>
+                      </div>
                     </div>
-                    <div class="own">
-                      <input placeholder="Or answer in your own words" /><button
-                        class="btn ghost askdis"
-                      >
-                        Dismiss</button
-                      ><button class="btn pri" id="send1">Send</button>
-                    </div>
-                    <div class="foot">
-                      <span
-                        >The run that asked is still open, so your answer goes straight back to
-                        it.</span
-                      >
+                    <div class="ef">
+                      <span style="flex: 1"></span><button class="btn ghost askdis">Decline</button
+                      ><button class="btn pri" id="send1">Submit</button>
                     </div>
                   </div>
                 </div>
@@ -2525,56 +2469,53 @@
                   <code class="mono">notes-sync.test.ts</code> again, in the same timezone case as
                   on Dec 3 and Dec 8. Everything else is green, and #44 is ready for your review.
                 </div>
-                <div class="ask">
-                  <div class="who">
-                    <svg class="i" style="color: var(--amber)"><use href="#i-q" /></svg
-                    ><b>Scout needs you</b
-                    ><span style="margin-left: auto" class="chip amb"
-                      >also on the Bots dashboard and Scout's page</span
-                    >
+              </div>
+              <div class="chg" style="margin: 0 18px">
+                <span class="dtag">THE ELICITATION CARD, IN THE COMPOSER'S PLACE</span>
+                <div class="ask sheet">
+                  <div class="eh">
+                    <span class="etile"
+                      ><svg class="i"><use href="#i-q" /></svg></span
+                    ><b>What should I do with notes-sync.test.ts?</b
+                    ><svg class="i faint"><use href="#i-chev" /></svg>
                   </div>
-                  <div class="ctx">
+                  <div class="edesc">
                     <code>notes-sync.test.ts</code> failed 3 of the last 10 runs on main, always in
-                    the timezone case.
+                    the timezone case. Nothing else changed in those runs.
                   </div>
-                  <div class="q">What should I do with notes-sync.test.ts?</div>
                   <div class="opts">
                     <button class="opt">
                       <span class="dot"></span
                       ><span
-                        ><span class="lab"
-                          >Quarantine it and queue a task to fix the cause
-                          <span class="rec">RECOMMENDED</span></span
-                        ></span
+                        >Quarantine it and queue a task to fix the cause (recommended) · Main goes
+                        green today; the fix runs as task-15 in its own worktree.</span
                       >
                     </button>
                     <button class="opt">
                       <span class="dot"></span
-                      ><span><span class="lab">Fix the timezone handling now</span></span>
+                      ><span
+                        >Fix the timezone handling now · One task, main stays red until it
+                        merges.</span
+                      >
                     </button>
                     <button class="opt">
                       <span class="dot"></span
-                      ><span><span class="lab">Leave it and re-run on failure</span></span>
+                      ><span
+                        >Leave it and re-run on failure · I will note it in memory and stop flagging
+                        it.</span
+                      >
                     </button>
+                    <div class="opt other">
+                      <span class="dot"></span
+                      ><span class="ow"
+                        >Other<textarea placeholder="Answer in your own words"></textarea>
+                      </span>
+                    </div>
                   </div>
-                  <div class="foot">
-                    Pick one and send, or answer in your own words below. The question is kept by
-                    the background server, so it is still here after Maestro closes.
+                  <div class="ef">
+                    <span style="flex: 1"></span><button class="btn ghost askdis">Decline</button
+                    ><button class="btn pri">Submit</button>
                   </div>
-                </div>
-              </div>
-              <div class="composer">
-                <div class="cin">
-                  <svg class="i faint"><use href="#i-clip" /></svg
-                  ><span class="faint">Answer Scout, use @ for context, / for commands</span
-                  ><span style="flex: 1"></span><button class="btn pri sm">Send answer</button>
-                </div>
-                <div class="cmode">
-                  <span
-                    ><svg class="i s"><use href="#i-check" /></svg>Default (recommended)</span
-                  ><span
-                    ><svg class="i s"><use href="#i-eye" /></svg>Ask for approval</span
-                  >
                 </div>
               </div>
             </div>
@@ -2798,45 +2739,52 @@
               </button>
             </div>
             <div class="bd-list on" id="bd-need">
+              <div class="askcap">
+                Scout · acme-notes · asked 2 h ago in Morning CI digest #21. Its run is still open.
+              </div>
               <div class="ask" id="ask3">
-                <div class="who">
-                  <div class="av xs c1">
-                    <svg><use href="#face" /></svg>
-                  </div>
-                  <b>Scout</b><span class="chip">acme-notes</span
-                  ><span class="chip">Morning CI digest #21</span
-                  ><span style="margin-left: auto" class="chip amb">waiting 2 h</span>
+                <div class="eh">
+                  <span class="etile"
+                    ><svg class="i"><use href="#i-q" /></svg></span
+                  ><b>What should I do with notes-sync.test.ts?</b
+                  ><svg class="i faint"><use href="#i-chev" /></svg>
                 </div>
-                <div class="ctx">
+                <div class="edesc">
                   <code>notes-sync.test.ts</code> failed 3 of the last 10 runs on main, always in
-                  the timezone case.
+                  the timezone case. Nothing else changed in those runs.
                 </div>
-                <div class="q">What should I do with notes-sync.test.ts?</div>
                 <div class="opts">
                   <button class="opt sel">
                     <span class="dot"></span
                     ><span
-                      ><span class="lab"
-                        >Quarantine it and queue a task to fix the cause
-                        <span class="rec">RECOMMENDED</span></span
-                      ></span
+                      >Quarantine it and queue a task to fix the cause (recommended) · Main goes
+                      green today; the fix runs as task-15 in its own worktree.</span
                     >
                   </button>
                   <button class="opt">
                     <span class="dot"></span
-                    ><span><span class="lab">Fix the timezone handling now</span></span>
+                    ><span
+                      >Fix the timezone handling now · One task, main stays red until it
+                      merges.</span
+                    >
                   </button>
                   <button class="opt">
                     <span class="dot"></span
-                    ><span><span class="lab">Leave it and re-run on failure</span></span>
+                    ><span
+                      >Leave it and re-run on failure · I will note it in memory and stop flagging
+                      it.</span
+                    >
                   </button>
+                  <div class="opt other">
+                    <span class="dot"></span
+                    ><span class="ow"
+                      >Other<textarea placeholder="Answer in your own words"></textarea>
+                    </span>
+                  </div>
                 </div>
-                <div class="own">
-                  <input placeholder="Or answer in your own words" /><button
-                    class="btn ghost askdis"
-                  >
-                    Dismiss</button
-                  ><button class="btn pri">Send</button><button class="btn">Open the run</button>
+                <div class="ef">
+                  <span style="flex: 1"></span><button class="btn ghost askdis">Decline</button
+                  ><button class="btn pri">Submit</button>
                 </div>
               </div>
             </div>
@@ -3076,137 +3024,6 @@
             </div>
           </div>
         </main>
-
-        <!-- 8. A task's ask, at the top of the task detail screen -->
-        <main class="main screen" id="s-task" style="position: relative; padding: 0">
-          <div class="tboard">
-            <div>
-              <span class="col">PLANNING</span>
-              <div class="tc"></div>
-            </div>
-            <div>
-              <span class="col">QUEUE</span>
-              <div class="tc"></div>
-              <div class="tc"></div>
-            </div>
-            <div>
-              <span class="col ip">IN PROGRESS</span>
-              <div class="tc" style="border-color: rgba(245, 177, 61, 0.5)"></div>
-            </div>
-            <div>
-              <span class="col rv">REVIEW</span>
-              <div class="tc"></div>
-            </div>
-            <div>
-              <span class="col dn">DONE</span>
-              <div class="tc"></div>
-              <div class="tc"></div>
-            </div>
-          </div>
-          <div class="scrim">
-            <div class="tdlg">
-              <div class="th">
-                Task detail · task-15<span style="flex: 1"></span
-                ><span class="chip amb">Implement · Needs me</span
-                ><svg class="i faint"><use href="#i-x" /></svg>
-              </div>
-              <div class="tb">
-                <div class="seg"><span class="on">Details</span><span>Outcome (3)</span></div>
-                <div class="chg">
-                  <span class="dtag">NEW: a task's ask, above the tabs' content</span>
-                  <div class="ask" id="ask4">
-                    <div class="who">
-                      <svg class="i" style="color: var(--amber)"><use href="#i-q" /></svg
-                      ><b>Claude Code asked</b> 12 m ago in the Implement session<span
-                        style="margin-left: auto"
-                        class="chip amb"
-                        >waiting 12 m</span
-                      >
-                    </div>
-                    <div class="ctx">
-                      Quarantining <code>notes-sync.test.ts</code> works, but
-                      <code>export.test.ts</code> fails in the same timezone case. Two decisions
-                      before I go on.
-                    </div>
-                    <div class="qb">
-                      <div class="q">
-                        <span class="qn">1 of 2</span>Quarantine export.test.ts too?
-                      </div>
-                      <div class="opts">
-                        <button class="opt">
-                          <span class="dot"></span
-                          ><span
-                            ><span class="lab"
-                              >Yes, in this task <span class="rec">RECOMMENDED</span></span
-                            ><span class="det">Same skip marker, same follow-up task.</span></span
-                          >
-                        </button>
-                        <button class="opt">
-                          <span class="dot"></span
-                          ><span
-                            ><span class="lab">No, only notes-sync</span
-                            ><span class="det"
-                              >export.test.ts stays red until the fix lands.</span
-                            ></span
-                          >
-                        </button>
-                      </div>
-                      <div class="own"><input placeholder="Or answer in your own words" /></div>
-                    </div>
-                    <div class="qb">
-                      <div class="q">
-                        <span class="qn">2 of 2</span>Which zone should the fix assume when none is
-                        set?
-                      </div>
-                      <div class="opts">
-                        <button class="opt">
-                          <span class="dot"></span
-                          ><span
-                            ><span class="lab">UTC <span class="rec">RECOMMENDED</span></span
-                            ><span class="det">What the sync server stores.</span></span
-                          >
-                        </button>
-                        <button class="opt">
-                          <span class="dot"></span
-                          ><span
-                            ><span class="lab">The machine's local zone</span
-                            ><span class="det">What the desktop app shows.</span></span
-                          >
-                        </button>
-                      </div>
-                      <div class="own"><input placeholder="Or answer in your own words" /></div>
-                    </div>
-                    <div class="foot">
-                      <span style="flex: 1"
-                        >The Implement session is still open, so the answers go straight back to it.
-                        If it closes first, they go into Outcome and a fresh session picks the task
-                        up.</span
-                      ><button class="btn ghost askdis">Dismiss</button
-                      ><button class="btn pri" id="send4" disabled>Send · 0 of 2 answered</button>
-                    </div>
-                  </div>
-                </div>
-                <div style="font-size: 22px; font-weight: 600; letter-spacing: -0.02em">
-                  Quarantine the flaky notes-sync test
-                </div>
-                <div style="color: #d9d6e2; font-size: 13px">
-                  Mark <code>notes-sync.test.ts</code> as skipped on main and queue a task to fix
-                  the timezone handling it trips on. Started by Scout from Morning CI digest #21.
-                </div>
-                <div
-                  class="faint"
-                  style="font-size: 12px; border-top: 1px solid var(--line); padding-top: 10px"
-                >
-                  Priority Medium · Worktree 15-quarantine-the-flaky-notes-sync-test
-                </div>
-              </div>
-              <div class="tf">
-                <button class="btn">Delete</button><button class="btn">Cancel task</button
-                ><span style="flex: 1"></span><button class="btn pri">Join session</button>
-              </div>
-            </div>
-          </div>
-        </main>
       </div>
 
       <!-- 5. New bot dialog, over the Bots list -->
@@ -3346,7 +3163,6 @@
         new: "s-list",
         home: "s-home",
         bots: "s-bots",
-        task: "s-task",
       };
       function bot(tab) {
         document
@@ -3365,28 +3181,13 @@
         document.getElementById("s-new").style.display = name === "new" ? "grid" : "none";
         const sess = name === "sess";
         const home = name === "home" || name === "bots";
-        const task = name === "task";
-        document.getElementById("side").style.display = sess || home || task ? "none" : "";
+        document.getElementById("side").style.display = sess || home ? "none" : "";
         document.getElementById("nav-agents").classList.toggle("on", sess);
-        document.getElementById("nav-tasks").classList.toggle("on", task);
-        document.getElementById("nav-coll").classList.toggle("on", !sess && !home && !task);
+        document.getElementById("nav-coll").classList.toggle("on", !sess && !home);
         document.querySelector(".top").style.display = home ? "none" : "";
         if (name === "bot") bot("home");
         if (name === "mem") bot("memory");
       }
-      // Send waits until every question has an option or its own words.
-      function sendState() {
-        const send = document.getElementById("send4");
-        if (!send) return;
-        const blocks = [...document.querySelectorAll("#ask4 .qb")];
-        const done = blocks.filter(
-          (b) => b.querySelector(".opt.sel") || b.querySelector("input").value.trim(),
-        ).length;
-        send.disabled = done < blocks.length;
-        send.textContent =
-          done < blocks.length ? "Send · " + done + " of " + blocks.length + " answered" : "Send";
-      }
-      document.addEventListener("input", sendState);
       document.addEventListener("click", (e) => {
         const t = e.target.closest("button, [data-go]");
         if (!t) return;
@@ -3405,21 +3206,13 @@
           t.parentElement
             .querySelectorAll(".opt")
             .forEach((o) => o.classList.toggle("sel", o === t));
-          sendState();
           return;
         }
         if (t.classList.contains("askdis")) {
           const ask = t.closest(".ask");
           ask.className = "ask done";
           ask.innerHTML =
-            '<div class="who"><svg class="i"><use href="#i-x" /></svg><b>Dismissed</b> · the agent is told you dismissed it</div>';
-          return;
-        }
-        if (t.id === "send4") {
-          const ask = document.getElementById("ask4");
-          ask.className = "ask done";
-          ask.innerHTML =
-            '<div class="who"><svg class="i" style="color:var(--green)"><use href="#i-check" /></svg><b>Answered</b> · both answers sent to the Implement session, which is working again</div>';
+            '<div class="who"><svg class="i"><use href="#i-x" /></svg><b>Declined</b> · the agent is told you dismissed it</div>';
           return;
         }
         if (t.classList.contains("dismiss")) {
@@ -3436,7 +3229,10 @@
         }
         if (t.id === "send1") {
           const ask = document.getElementById("ask1");
-          const pick = ask.querySelector(".opt.sel .lab").firstChild.textContent.trim();
+          const pick = ask
+            .querySelector(".opt.sel span:last-child")
+            .textContent.split(" · ")[0]
+            .replace(" (recommended)", "");
           ask.className = "ask done";
           ask.innerHTML =
             '<div class="who"><svg class="i" style="color:var(--green)"><use href="#i-check" /></svg><b>Answered</b> · "' +

@@ -1,6 +1,4 @@
 import { useState, useRef, useEffect, type SetStateAction } from "react";
-import { AskCard } from "@/components/common/AskCard";
-import { useAsksQuery } from "@/services/bot.service";
 import { SegmentThumb } from "@/components/common/SegmentThumb";
 import { AnimatePresence, motion } from "framer-motion";
 import { zoomDialogToCard } from "@/components/kanban/taskZoom";
@@ -116,8 +114,6 @@ export const TaskDetailModal = ({ taskId }: TaskDetailModalProps) => {
 
   // Same query key `OutcomeThread` uses, so the count on the tab costs no extra call.
   const { data: comments = [] } = useTaskCommentsQuery(projectId, taskId ?? undefined);
-  const { data: asks } = useAsksQuery(projectId);
-  const taskAsks = (asks ?? []).filter((ask) => ask.task_id != null && ask.task_id === taskId);
 
   const [tab, setTab] = useState<Tab>("details");
   const isLoop = task?.run_mode === "Loop";
@@ -359,12 +355,6 @@ export const TaskDetailModal = ({ taskId }: TaskDetailModalProps) => {
                     Outcome{comments.length > 0 ? ` (${comments.length})` : ""}
                   </TabsTrigger>
                 </TabsList>
-
-                {/* Above every tab's content: the task waits on these, whichever tab is open. */}
-                {projectId !== null &&
-                  taskAsks.map((ask) => (
-                    <AskCard key={ask.id} ask={ask} projectId={projectId} className="shrink-0" />
-                  ))}
 
                 {/* An automation's agent drafted it: nothing runs until the user has read it. */}
                 {task.drafted_by && task.status === "Planning" && (

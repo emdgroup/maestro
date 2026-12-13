@@ -6,35 +6,50 @@ const mutate = vi.fn();
 vi.mock("@/services/bot.service", () => ({
   useAnswerAskMutation: () => ({ mutate, isPending: false }),
 }));
-vi.mock("@/services/execution.service", () => ({
-  useActiveSessionsQuery: () => ({ data: [] }),
-}));
 
-import { AskCard, answerFor } from "./AskCard";
+import { AskCard, NO_ANSWER, askAnswers, askFields } from "./AskCard";
 import { newAsks } from "@/hooks/useAskNotifications";
 
 const ask: Ask = {
   id: 7,
   project_path: "/p",
   session_id: "s1",
-  task_id: 15,
+  context: "export.test.ts fails in the same case.",
   questions: [
     {
-      prompt: "Quarantine export.test.ts too?",
-      options: [{ label: "Yes, in this task" }, { label: "No, only notes-sync" }],
-      recommended: "Yes, in this task",
+      prompt: "Which zone should the fix assume?",
+      options: [{ label: "UTC", detail: "What the server stores." }, { label: "Local" }],
+      recommended: "UTC",
       multi: false,
     },
-    { prompt: "Which zone?", options: [], multi: false },
   ],
   created_at: new Date().toISOString(),
 };
 
-describe("answerFor", () => {
-  it("prefers own words, then the picks, else nothing", () => {
-    expect(answerFor(["UTC"], "  local  ")).toBe("local");
-    expect(answerFor(["a", "b"], " ")).toBe("a, b");
-    expect(answerFor([], "")).toBeNull();
+describe("askFields", () => {
+  it("makes each question a field, marks the recommended option, and keeps free answers free", () => {
+    const { message, fields } = askFields(ask);
+    expect(message).toBe("Which zone should the fix assume?");
+    expect(fields[0].oneOf).toEqual([
+      { const: "UTC", title: "UTC (recommended) · What the server stores." },
+      { const: "Local", title: "Local" },
+    ]);
+    expect(fields[0].description).toBe(ask.context);
+
+    const two = askFields({
+      ...ask,
+      questions: [...ask.questions, { prompt: "Why?", options: [], multi: false }],
+    });
+    expect(two.message).toBe("2 questions");
+    expect(two.fields[1]).toMatchObject({ key: "q1", type: "string", title: "Why?" });
+    expect(two.fields[1].oneOf).toBeUndefined();
+  });
+});
+
+describe("askAnswers", () => {
+  it("gives one answer per question, joining picks and filling a skipped one", () => {
+    const three = { ...ask, questions: [ask.questions[0], ask.questions[0], ask.questions[0]] };
+    expect(askAnswers(three, { q0: "UTC", q1: ["a", "b"] })).toEqual(["UTC", "a, b", NO_ANSWER]);
   });
 });
 
@@ -48,32 +63,30 @@ describe("newAsks", () => {
 describe("AskCard", () => {
   beforeEach(() => mutate.mockClear());
 
-  it("sends one answer per question, only once every question has one", () => {
+  it("answers with the option picked, through the elicitation card", () => {
     render(<AskCard ask={ask} projectId={1} />);
-    const send = screen.getByRole("button", { name: /Send/ });
-    expect(send).toHaveProperty("disabled", true);
-    expect(send.textContent).toBe("Send · 0 of 2 answered");
-    expect(screen.getByText("RECOMMENDED")).toBeTruthy();
+    fireEvent.click(screen.getByText("UTC (recommended) · What the server stores."));
+    fireEvent.click(screen.getByText("Submit"));
+    expect(mutate).toHaveBeenCalledWith({ projectId: 1, askId: 7, answers: ["UTC"] });
+  });
 
-    fireEvent.click(screen.getByRole("button", { name: /Yes, in this task/ }));
-    expect(send.textContent).toBe("Send · 1 of 2 answered");
-    fireEvent.change(screen.getByLabelText("Answer to: Which zone?"), {
-      target: { value: "UTC" },
+  it("answers in the user's own words through Other", () => {
+    render(<AskCard ask={ask} projectId={1} />);
+    fireEvent.click(screen.getByText("Other"));
+    fireEvent.change(screen.getByPlaceholderText("Answer in your own words"), {
+      target: { value: "Whatever the user set" },
     });
-    expect(send).toHaveProperty("disabled", false);
-
-    fireEvent.click(send);
+    fireEvent.click(screen.getByText("Submit"));
     expect(mutate).toHaveBeenCalledWith({
       projectId: 1,
       askId: 7,
-      answers: ["Yes, in this task", "UTC"],
+      answers: ["Whatever the user set"],
     });
   });
 
-  it("dismisses with no answers, and says a closed task session hands over to Outcome", () => {
+  it("dismisses on Decline", () => {
     render(<AskCard ask={ask} projectId={1} />);
-    expect(screen.getByText(/goes into Outcome/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    fireEvent.click(screen.getByText("Decline"));
     expect(mutate).toHaveBeenCalledWith({ projectId: 1, askId: 7, answers: null });
   });
 });

@@ -511,13 +511,9 @@ export function AgentActivityPanel({
       onPermissionRespond={handlePermissionRespond}
     />
   ) : sessionAsk && selectedProject ? (
-    // A question left with `leave_question` takes the composer's place the way a live request
-    // does: the session is waiting on it. Dismiss gives the composer back.
-    <AskCard
-      ask={sessionAsk}
-      projectId={selectedProject.id}
-      className="max-h-[60vh] overflow-y-auto border-0 bg-transparent p-0"
-    />
+    // A question left with `leave_question` takes the composer's place the way a live question
+    // does, with the same card: the session is waiting on it. Decline gives the composer back.
+    <AskCard key={sessionAsk.id} ask={sessionAsk} projectId={selectedProject.id} />
   ) : null;
 
   const sharedComposeBarProps = {

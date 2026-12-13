@@ -20,7 +20,7 @@ import { useAsksQuery, useDeleteBotMutation, useSaveBotMutation } from "@/servic
 import { useAutomationsQuery } from "@/services/automation.service";
 import { useActiveSessionsQuery } from "@/services/execution.service";
 import { useNavigate } from "@/store/navigationStore";
-import { formatTimeAgoCompact, plural } from "@/lib/format-utils";
+import { formatTimeAgoCompact, plural, relativeAge } from "@/lib/format-utils";
 import { useNow } from "@/hooks/useNow";
 import { AutomationsPanel } from "../automations/AutomationsPanel";
 import { describeNextRun, describeSchedule } from "../automations/schedule";
@@ -42,6 +42,14 @@ function seedFor(bot: Bot): Partial<Automation> {
     effort: bot.effort ?? null,
     permission_mode: bot.permission_mode ?? null,
   };
+}
+
+/** Where an answer goes, said before it is sent, since a closed session changes what it does. */
+function destination(ask: Ask, live: boolean): string {
+  if (live) return "Its session is still open, so the answer goes straight back to it.";
+  if (ask.run_id != null)
+    return "Its run has closed, so the answer starts a new run with the question quoted.";
+  return "Its session has closed, so the answer is kept on record only.";
 }
 
 /**
@@ -66,6 +74,7 @@ function HomeTab({
   const navigate = useNavigate();
   const { data: sessions } = useActiveSessionsQuery(projectId);
   const own = (sessions ?? []).filter((session) => session.bot_id === bot.id);
+  const live = (ask: Ask) => (sessions ?? []).some((s) => s.session_id === ask.session_id);
   const now = useNow(30_000);
   return (
     <div className="flex min-h-0 flex-1 gap-4 overflow-y-auto p-4">
@@ -76,7 +85,15 @@ function HomeTab({
               Needs you <span className="font-normal">{asks.length}</span>
             </div>
             {asks.map((ask) => (
-              <AskCard key={ask.id} ask={ask} projectId={projectId} who={bot.name} />
+              <div key={ask.id}>
+                <p className="mb-1.5 text-[11px] text-muted-foreground">
+                  Asked {relativeAge(ask.created_at, now)} ago. {destination(ask, live(ask))}
+                </p>
+                {/* The sheet a live question gets in the session's composer slot. */}
+                <div className="rounded-xl border border-accent/30 bg-gradient-to-br from-accent/20 to-accent/3 px-3.5 pb-2.5 pt-3 dark:from-accent/10 dark:to-transparent">
+                  <AskCard ask={ask} projectId={projectId} />
+                </div>
+              </div>
             ))}
           </div>
         )}
