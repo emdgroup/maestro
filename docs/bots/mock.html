@@ -1318,6 +1318,74 @@
         font-weight: 500;
         color: var(--mut);
       }
+      /* a bot's card in the Agents list: folded, it keeps only the runs that need the user */
+      .bc {
+        margin: 6px 2px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--card);
+        overflow: hidden;
+      }
+      .bc.need {
+        border-left: 3px solid var(--amber);
+      }
+      .bc .bh {
+        display: flex;
+        gap: 9px;
+        align-items: center;
+        padding: 8px 9px 4px;
+      }
+      .bc .bh .nm {
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .bc .bh .sub {
+        font-size: 11px;
+        color: var(--mut);
+      }
+      .bc .bh .live {
+        font-size: 11px;
+        font-weight: 550;
+        padding: 1px 8px;
+        border-radius: 99px;
+        white-space: nowrap;
+      }
+      .bc .rl {
+        padding: 0 4px 4px;
+      }
+      .bc .run {
+        display: flex;
+        gap: 7px;
+        align-items: center;
+        padding: 4px 6px;
+        border-radius: 7px;
+        font-size: 12.5px;
+      }
+      .bc .run.on {
+        background: rgba(255, 255, 255, 0.06);
+      }
+      .bc .run .t {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .bc .run .d {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        flex: none;
+      }
+      .bc .bf {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        border-top: 1px solid var(--line);
+        padding: 6px 10px;
+        font-size: 11px;
+        color: var(--mut);
+      }
       /* what an option changes, on the Home screen and in the Agents list */
       .chg {
         position: relative;
@@ -2388,56 +2456,69 @@
                 </div>
               </div>
               <div class="chg">
-                <span class="dtag">NEW: Bots section</span>
-                <div class="lh">BOTS <span>3</span></div>
-                <div class="gh">
-                  <svg class="i s"><use href="#i-chev" /></svg>
-                  <div class="av c1 xs">
-                    <svg><use href="#face" /></svg>
-                  </div>
-                  Scout
-                </div>
-                <div class="si on">
-                  <div class="av sq c1">
-                    <svg><use href="#face" /></svg>
-                  </div>
-                  <div class="sb">
-                    <div class="n">
-                      <span>Morning CI digest #21</span><span class="h mono">#7a1c03e2</span>
+                <span class="dtag">BOTS: ONE CARD PER BOT</span>
+                <div class="lh">BOTS <span>5</span></div>
+                <div
+                  class="bc need"
+                  title="Folded: only the runs that need you stay in view. The chevron unfolds the rest."
+                >
+                  <div class="bh">
+                    <div class="av c1">
+                      <svg><use href="#face" /></svg>
                     </div>
-                    <div class="s">
-                      <span class="stg">Scout</span
-                      ><span style="color: var(--amber)">Needs you</span
-                      ><span class="ago mono">2h ago</span>
+                    <div style="flex: 1; min-width: 0">
+                      <div class="nm">Scout</div>
+                      <div class="sub">Claude Code · 3 sessions</div>
                     </div>
+                    <span
+                      class="live"
+                      style="color: var(--amber); background: rgba(245, 177, 61, 0.14)"
+                      >Needs you</span
+                    ><svg class="i s faint" style="transform: rotate(-90deg)">
+                      <use href="#i-chev" />
+                    </svg>
                   </div>
-                </div>
-                <div class="si">
-                  <div class="av sq c1">
-                    <svg><use href="#face" /></svg>
-                  </div>
-                  <div class="sb">
-                    <div class="n">
-                      <span>Triage new issues #12</span><span class="h mono">#15452986</span>
-                    </div>
-                    <div class="s">
-                      <span class="stg">Scout</span><span style="color: var(--green)">Done</span
-                      ><span class="ago mono">3h ago</span>
+                  <div class="rl">
+                    <div class="run on">
+                      <svg class="i s faint"><use href="#i-clock" /></svg
+                      ><span class="t">Morning CI digest <span class="mono faint">#21</span></span
+                      ><span class="d" style="background: var(--amber)"></span
+                      ><span class="ago mono">2h</span>
                     </div>
                   </div>
                 </div>
-                <div class="si">
-                  <div class="av sq c5">
-                    <svg><use href="#face" /></svg>
+                <div class="bc" title="Unfolded: every session as the bot, then its look-around.">
+                  <div class="bh">
+                    <div class="av c5">
+                      <svg><use href="#face" /></svg>
+                    </div>
+                    <div style="flex: 1; min-width: 0">
+                      <div class="nm">Quill</div>
+                      <div class="sub">Codex · 2 sessions</div>
+                    </div>
+                    <span
+                      class="live"
+                      style="color: var(--blue); background: rgba(96, 165, 250, 0.14)"
+                      >Working</span
+                    ><svg class="i s faint"><use href="#i-chev" /></svg>
                   </div>
-                  <div class="sb">
-                    <div class="n">
-                      <span>Release notes 0.31 #7</span><span class="h mono">#c09d41aa</span>
+                  <div class="rl">
+                    <div class="run">
+                      <svg class="i s faint"><use href="#i-clock" /></svg
+                      ><span class="t">Release notes 0.31 <span class="mono faint">#7</span></span
+                      ><span class="d" style="background: var(--blue)"></span
+                      ><span class="ago mono">2m</span>
                     </div>
-                    <div class="s">
-                      <span class="stg">Quill</span><span style="color: var(--green)">Working</span
-                      ><span class="ago mono">2m ago</span>
+                    <div class="run">
+                      <svg class="i s faint"><use href="#i-msg" /></svg
+                      ><span class="t">Tone of the 0.30 notes</span><span class="ago mono">3h</span>
                     </div>
+                  </div>
+                  <div class="bf">
+                    <svg class="i s"><use href="#i-eye" /></svg>Look-around off<span
+                      style="flex: 1"
+                    ></span
+                    ><svg class="i s"><use href="#i-right" /></svg>
                   </div>
                 </div>
               </div>
