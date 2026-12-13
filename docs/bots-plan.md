@@ -518,6 +518,17 @@ What the build settled (2026-12-14):
 - Bot automations go behind the usage-limit gate that tasks already have (loops phase 3 left
   automations out). A gated run waits for the reset instead of failing.
 
+Answers locked on 2026-12-14:
+
+- **A finish wakes the bot with a run.** A new session as the bot, prompted with a short note: the
+  task, its outcome and its pull request. It may remember, ask, queue a follow-up or stay quiet.
+  Each finish is one run, shown on the bot's card as a wake.
+- **Review, Done and a halt wake it.** A halt is a task stopped, failed, or waiting on a question.
+- **A bot's task runs on the bot's agent and model, as a plain task.** It goes through the pipeline
+  without the bot's soul or memory: only the bot keeps memory.
+- **A run that comes due while its agent's usage-limit gate is closed waits for the reset**, for
+  every automation, since the gate is per agent. "Try now" opens the gate early.
+
 ## Phase 6: templates and their skills
 
 - Built-in bot templates in `src-tauri/assets/builtin-templates.json` (new kind `bot`): soul seed,
