@@ -146,6 +146,51 @@ export function useFileTreeState({
     return () => clearTimeout(id);
   }, [panelOpen, selected]);
 
+  // Bumped by `revealSelected`. The rows it waits for arrive as each newly expanded folder lists,
+  // so it watches the tree until the open file's row is drawn rather than guessing at a delay.
+  const [revealCount, setRevealCount] = useState(0);
+  useEffect(() => {
+    const tree = treeRef.current;
+    if (!revealCount || !tree) return;
+    let scroll: ReturnType<typeof setTimeout> | undefined;
+    const land = () => {
+      const row = tree.querySelector<HTMLElement>(".selected-file-item");
+      if (!row) return false;
+      row.focus({ preventScroll: true });
+      // After the folders' opening animation, or the scroll stops short of a row still moving.
+      scroll = setTimeout(() => row.scrollIntoView({ block: "center", behavior: "smooth" }), 250);
+      return true;
+    };
+    if (land()) return () => clearTimeout(scroll);
+    const observer = new MutationObserver(() => {
+      if (land()) observer.disconnect();
+    });
+    observer.observe(tree, { childList: true, subtree: true });
+    // A folder that fails to list never draws the row; stop watching rather than forever.
+    const giveUp = setTimeout(() => observer.disconnect(), 5000);
+    return () => {
+      observer.disconnect();
+      clearTimeout(giveUp);
+      clearTimeout(scroll);
+    };
+  }, [revealCount]);
+
+  /** Whether `revealSelected` has a row to reach: a file outside the workspace has none. */
+  const canRevealSelected = selected != null && !isAbsolutePath(selected);
+
+  /** Expands every folder above the open file, then scrolls to its row and focuses it. */
+  function revealSelected() {
+    if (selected == null || isAbsolutePath(selected)) return;
+    const folders = selected.split("/").slice(0, -1);
+    const next = new Set(expandedFolders);
+    folders.forEach((_, i) => next.add(`${workspacePath}/${folders.slice(0, i + 1).join("/")}`));
+    setExpandedFolders(next);
+    setSelectedFolder(folderOf(selected, workspacePath));
+    // A dotted name anywhere on the path is listed only with hidden files shown.
+    if (selected.split("/").some((part) => part.startsWith("."))) setShowHidden(true);
+    setRevealCount((n) => n + 1);
+  }
+
   /** The tree and the mutations speak absolute paths; `selected` is relative to the workspace. */
   function toSelection(absolutePath: string): string {
     const prefix = `${workspacePath}/`;
@@ -239,6 +284,8 @@ export function useFileTreeState({
     deleteTarget,
     setDeleteTarget,
     handleRefresh,
+    canRevealSelected,
+    revealSelected,
     handleTreeAction,
     createInTarget,
     handleNameConfirm,

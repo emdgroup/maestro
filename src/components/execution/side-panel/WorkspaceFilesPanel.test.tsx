@@ -616,6 +616,53 @@ describe("WorkspaceFilesPanel create destination", () => {
     expect(screen.getByRole("button", { name: "docs" })).not.toHaveClass("text-accent");
   });
 
+  /** Clicking another folder used to take the accent off the open file's path. */
+  it("keeps the open file's folders highlighted, collapsed or not", async () => {
+    listContents.mockImplementation((_conn: unknown, path: string) =>
+      Promise.resolve(
+        {
+          [WORKSPACE]: [
+            { name: "src", is_dir: true },
+            { name: "docs", is_dir: true },
+          ],
+          [`${WORKSPACE}/src`]: [{ name: "lib", is_dir: true }],
+        }[path] ?? [],
+      ),
+    );
+    renderPanel({ openRequest: request("src/lib/deep.ts") });
+    await userEvent.click(await screen.findByRole("button", { name: "docs" }));
+
+    expect(screen.getByRole("button", { name: "src" })).toHaveClass("text-accent");
+    expect(screen.getByRole("button", { name: "docs" })).toHaveClass("text-accent");
+  });
+
+  it("reveals the open file: expands its folders and focuses its row", async () => {
+    listContents.mockImplementation((_conn: unknown, path: string) =>
+      Promise.resolve(
+        {
+          [WORKSPACE]: [{ name: "src", is_dir: true }],
+          [`${WORKSPACE}/src`]: [{ name: "lib", is_dir: true }],
+          [`${WORKSPACE}/src/lib`]: [{ name: "deep.ts", is_dir: false }],
+        }[path] ?? [],
+      ),
+    );
+    renderPanel({ openRequest: request("src/lib/deep.ts") });
+    resizeFilesGrid(1600);
+    const reveal = await screen.findByRole("button", { name: "Reveal open file" });
+    expect(reveal).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "deep.ts" })).not.toBeInTheDocument();
+
+    await userEvent.click(reveal);
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "deep.ts" })).toHaveFocus());
+  });
+
+  it("offers no reveal while no file is open", async () => {
+    renderPanel({ openRequest: undefined });
+
+    expect(await screen.findByRole("button", { name: "Reveal open file" })).toBeDisabled();
+  });
+
   it("creates in the highlighted folder, not the root", async () => {
     createFileAt.mockResolvedValue(null);
     renderPanel({ openRequest: undefined });
