@@ -117,7 +117,7 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 | 0     | Data model, protocol, bot home on disk                      | Built    |
 | 1     | Preamble, memory tools, Bots page, "New session as"         | Built    |
 | 2     | `leave_question`: durable asks and Needs you                | Built    |
-| 3     | Look-around and Suggestions                                 | Locked   |
+| 3     | Look-around and Suggestions                                 | Built    |
 | 3b    | The Bots dashboard, one per connection                      | Locked   |
 | 4     | Memory upkeep                                               | Proposed |
 | 5     | Workers are tasks: queue, wake on outcome, usage-limit gate | Proposed |
@@ -337,6 +337,38 @@ Settled without a question (2026-12-13):
 - **Turned on and edited from the bot's Home rail** (mock screen 8): a switch on the Look around
   box, and Edit opening a dialog with the automation editor's `CronEditor` (default
   `0 8-20/4 * * 1-5`) and the focus. "Look around now" in the bot's header runs it at once.
+
+What 3a settled (built on 2026-12-13):
+
+- `automations.kind` and the `suggestions` table are part of `automations.db`'s `V2_BOTS`, and
+  `tasks.bot_id` of `projects.db`'s `V15_BOTS`: one step each for the whole branch. Requests
+  `ListSuggestions`, `StartSuggestion` and `DismissSuggestion`, and the `SuggestionsChanged` push,
+  sent once when a look-around ends. `PROTOCOL_VERSION` stays 23.
+- The read-only mode is `default`, else `readonly`, else `plan`. An agent with none of them keeps
+  its own mode: the permission branch still settles every request it sends, and the gateway still
+  refuses every Maestro tool that writes.
+- A look-around's prompt is its focus and may be empty.
+- `suggest` is listed in every bot session and refused outside a look-around. Agents can still see
+  the hidden look-around through the MCP automation tools.
+- A started suggestion's task runs on the project's default agent and only records `bot_id`.
+  Running it as the bot is phase 5.
+
+What the phase 3 UI settled (built on 2026-12-13):
+
+- App commands `list_suggestions`, `start_suggestion` and `dismiss_suggestion`; the push becomes
+  the `suggestions-changed` event.
+- `useAutomationsQuery` leaves look-arounds out, so the Automations page, the Bots list and the
+  bot's Automations tab and rail never see one. `useLookAroundQuery` reads the bot's from the same
+  cached list.
+- The look-around's id is `look-around-<bot id>`. The rail switch saves it on first use, off by
+  default; Edit opens it turned on; "Look around now" saves it off if it does not exist yet, then
+  runs it.
+- The rail's Last line counts the open suggestions of the last run, so a started one leaves it.
+- "Tasks Scout started" lists the project's tasks with the bot's `bot_id`, with their column and
+  Open. The live chips (acting, PR checks) and the wake note wait for phase 5.
+- The toast counts titles the bot had not suggested before, since a look-around repeats the open
+  ones still true as new rows. Open is a `{ botId }` navigation target that opens Collections on
+  the bot's Home.
 
 ## Phase 3b: the Bots dashboard, one per connection
 

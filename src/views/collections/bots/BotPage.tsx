@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Cog, CornerDownRight, MessageSquare, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Cog, CornerDownRight, MessageSquare, Play, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
@@ -16,8 +16,14 @@ import {
 } from "@/ui/alert-dialog";
 import { BotAvatar } from "@/components/common/BotAvatar";
 import { AskCard } from "@/components/common/AskCard";
-import { useAsksQuery, useDeleteBotMutation, useSaveBotMutation } from "@/services/bot.service";
-import { useAutomationsQuery } from "@/services/automation.service";
+import {
+  useAsksQuery,
+  useDeleteBotMutation,
+  useSaveBotMutation,
+  useSuggestionsQuery,
+} from "@/services/bot.service";
+import { useAutomationsQuery, useLookAroundQuery } from "@/services/automation.service";
+import { useTasksQuery } from "@/services/task.service";
 import { useActiveSessionsQuery } from "@/services/execution.service";
 import { useNavigate } from "@/store/navigationStore";
 import { formatTimeAgoCompact, plural, relativeAge } from "@/lib/format-utils";
@@ -27,7 +33,14 @@ import { describeNextRun, describeSchedule } from "../automations/schedule";
 import { BotFields, describeRunsOn } from "./BotEditorDialog";
 import { BotMemoryTab, BotSoulTab } from "./BotFileTabs";
 import { useNewSessionAs } from "./useNewSessionAs";
-import type { Ask, Automation, Bot, ConnectionKey } from "@/types/bindings";
+import {
+  LookAroundDialog,
+  LookAroundRail,
+  StartedTasksSection,
+  SuggestionsSection,
+  useLookAroundNow,
+} from "./LookAround";
+import type { Ask, Automation, Bot, ConnectionKey, Suggestion, Task } from "@/types/bindings";
 
 type BotTab = "home" | "automations" | "memory" | "soul" | "settings";
 
@@ -53,23 +66,31 @@ function destination(ask: Ask, live: boolean): string {
 }
 
 /**
- * Home: the questions the bot left for the user, its sessions open now, and its automations.
- * Suggestions and the tasks it started join it in later phases of `docs/bots-plan.md`.
+ * Home: the questions the bot left for the user, what its look-around suggests, the tasks those
+ * became, its sessions open now, and on the rail its automations and its look-around.
  */
 function HomeTab({
   bot,
   projectId,
   automations,
   asks,
+  lookAround,
+  suggestions,
+  tasks,
   onNewAutomation,
   onNewSession,
+  onEditLookAround,
 }: {
   bot: Bot;
   projectId: number;
   automations: Automation[];
   asks: Ask[];
+  lookAround: Automation | null;
+  suggestions: Suggestion[];
+  tasks: Task[];
   onNewAutomation: () => void;
   onNewSession: () => void;
+  onEditLookAround: () => void;
 }) {
   const navigate = useNavigate();
   const { data: sessions } = useActiveSessionsQuery(projectId);
@@ -97,6 +118,8 @@ function HomeTab({
             ))}
           </div>
         )}
+        <SuggestionsSection projectId={projectId} suggestions={suggestions} />
+        <StartedTasksSection bot={bot} tasks={tasks} />
         <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
           Sessions as {bot.name} <span className="font-normal">{own.length}</span>
         </div>
@@ -161,6 +184,16 @@ function HomeTab({
             <Plus className="size-3" />
             New automation for {bot.name}
           </button>
+        </div>
+        <div className="pt-3">
+          <LookAroundRail
+            bot={bot}
+            projectId={projectId}
+            lookAround={lookAround}
+            suggestions={suggestions}
+            now={now}
+            onEdit={onEditLookAround}
+          />
         </div>
       </div>
     </div>
@@ -313,6 +346,13 @@ export function BotPage({
   const { data: allAsks } = useAsksQuery(projectId);
   const asks = (allAsks ?? []).filter((ask) => ask.bot_id === bot.id);
   const newSession = useNewSessionAs(projectId, projectPath, connection);
+  const lookAround = useLookAroundQuery(projectId, bot.id).data ?? null;
+  const lookNow = useLookAroundNow(projectId, bot, lookAround);
+  const [lookAroundOpen, setLookAroundOpen] = useState(false);
+  const { data: allSuggestions } = useSuggestionsQuery(projectId);
+  const suggestions = (allSuggestions ?? []).filter((s) => s.bot_id === bot.id);
+  const { data: allTasks } = useTasksQuery(projectId);
+  const tasks = (allTasks ?? []).filter((task) => task.bot_id === bot.id);
 
   const newAutomation = () => {
     setTab("automations");
@@ -328,6 +368,16 @@ export function BotPage({
           All bots
         </Button>
         <span className="flex-1" />
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 rounded-xl px-4 text-xs"
+          disabled={lookNow.busy}
+          onClick={() => void lookNow.start()}
+        >
+          <Play className="size-3.5" />
+          Look around now
+        </Button>
         <Button
           size="sm"
           className="h-8 rounded-xl px-4 bg-clip-border text-xs"
@@ -383,10 +433,22 @@ export function BotPage({
           projectId={projectId}
           automations={automations}
           asks={asks}
+          lookAround={lookAround}
+          suggestions={suggestions}
+          tasks={tasks}
           onNewAutomation={newAutomation}
           onNewSession={() => newSession.start(bot)}
+          onEditLookAround={() => setLookAroundOpen(true)}
         />
       )}
+      <LookAroundDialog
+        open={lookAroundOpen}
+        onOpenChange={setLookAroundOpen}
+        bot={bot}
+        projectId={projectId}
+        lookAround={lookAround}
+        agents={agents}
+      />
       {tab === "automations" && (
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex justify-end px-4 pt-3">

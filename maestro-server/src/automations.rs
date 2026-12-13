@@ -344,7 +344,8 @@ pub fn validate(automation: &Automation) -> Result<(), String> {
     if automation.name.trim().is_empty() {
         return Err("Every automation needs a name".to_string());
     }
-    if automation.prompt.trim().is_empty() {
+    // A look-around's prompt is its focus, which it may go without.
+    if automation.prompt.trim().is_empty() && automation.kind != AutomationKind::LookAround {
         return Err(format!("Automation '{}' has no prompt", automation.name));
     }
     if automation.agent_id.trim().is_empty() {

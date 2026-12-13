@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { Bot as BotIcon, ChevronRight, MessageCircleQuestion, MessageSquare } from "lucide-react";
 import { toast } from "sonner";
@@ -13,6 +13,7 @@ import { useNow } from "@/hooks/useNow";
 import { BotEditorDialog, describeRunsOn } from "./BotEditorDialog";
 import { BotPage } from "./BotPage";
 import { useNewSessionAs } from "./useNewSessionAs";
+import { useNavigationActions, usePendingBotId } from "@/store/navigationStore";
 import type { ConnectionKey } from "@/types/bindings";
 
 const LINK = "cursor-pointer font-medium text-accent underline-offset-2 hover:underline";
@@ -45,6 +46,13 @@ export function BotsPanel({
   const newSession = useNewSessionAs(projectId, projectPath, connection);
   const agents = discovery?.agents ?? [];
   const [openId, setOpenId] = useState<string | null>(null);
+  // A link to a bot, from the new suggestions toast: opened in the same frame, cleared after.
+  const pendingBotId = usePendingBotId();
+  const { clearPendingBot } = useNavigationActions();
+  if (pendingBotId && openId !== pendingBotId) setOpenId(pendingBotId);
+  useEffect(() => {
+    if (pendingBotId) clearPendingBot();
+  }, [pendingBotId, clearPendingBot]);
   const open = bots?.find((bot) => bot.id === openId);
   const now = useNow(30_000);
 

@@ -107,3 +107,59 @@ pub async fn answer_ask(
     )
     .await
 }
+
+/// The project's open suggestions, made by its bots' look-arounds, newest first.
+#[tauri::command]
+pub async fn list_suggestions(
+    app_state: State<'_, Arc<AppState>>,
+    project_id: i32,
+) -> Result<Vec<maestro_protocol::Suggestion>, String> {
+    let (connection_key, project_path) = target(&app_state, project_id).await?;
+    query_via_server(
+        connection_key,
+        &app_state,
+        ServerRequest::ListSuggestions(maestro_protocol::ListSuggestionsRequest { project_path }),
+        reply!(ServerResponse::ListSuggestionsOk(list) => list.suggestions),
+    )
+    .await
+}
+
+/// Queue a task from one, the bot's, with the suggestion's `ask` as its description. Returns its id.
+#[tauri::command]
+pub async fn start_suggestion(
+    app_state: State<'_, Arc<AppState>>,
+    project_id: i32,
+    suggestion_id: i32,
+) -> Result<i32, String> {
+    let (connection_key, project_path) = target(&app_state, project_id).await?;
+    query_via_server(
+        connection_key,
+        &app_state,
+        ServerRequest::StartSuggestion(maestro_protocol::SettleSuggestionRequest {
+            project_path,
+            suggestion_id,
+        }),
+        reply!(ServerResponse::StartSuggestionOk(task) => task.id),
+    )
+    .await
+}
+
+/// Dismiss one, so the bot's next look-around is told never to suggest it again.
+#[tauri::command]
+pub async fn dismiss_suggestion(
+    app_state: State<'_, Arc<AppState>>,
+    project_id: i32,
+    suggestion_id: i32,
+) -> Result<(), String> {
+    let (connection_key, project_path) = target(&app_state, project_id).await?;
+    query_via_server(
+        connection_key,
+        &app_state,
+        ServerRequest::DismissSuggestion(maestro_protocol::SettleSuggestionRequest {
+            project_path,
+            suggestion_id,
+        }),
+        reply!(ServerResponse::DismissSuggestionOk => ()),
+    )
+    .await
+}

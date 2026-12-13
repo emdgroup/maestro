@@ -494,6 +494,12 @@ export const commands = {
 	listAsks: (projectId: number, options?: InvokeOptions) => typedError<Ask[], string>(__TAURI_INVOKE("list_asks", { projectId }, options)),
 	/** Answer one, an answer per question, or dismiss it with `None`. The daemon delivers it. */
 	answerAsk: (projectId: number, askId: number, answers: string[] | null, options?: InvokeOptions) => typedError<Ask, string>(__TAURI_INVOKE("answer_ask", { projectId, askId, answers }, options)),
+	/** The project's open suggestions, made by its bots' look-arounds, newest first. */
+	listSuggestions: (projectId: number, options?: InvokeOptions) => typedError<Suggestion[], string>(__TAURI_INVOKE("list_suggestions", { projectId }, options)),
+	/** Queue a task from one, the bot's, with the suggestion's `ask` as its description. Returns its id. */
+	startSuggestion: (projectId: number, suggestionId: number, options?: InvokeOptions) => typedError<number, string>(__TAURI_INVOKE("start_suggestion", { projectId, suggestionId }, options)),
+	/** Dismiss one, so the bot's next look-around is told never to suggest it again. */
+	dismissSuggestion: (projectId: number, suggestionId: number, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("dismiss_suggestion", { projectId, suggestionId }, options)),
 	listTemplates: (options?: InvokeOptions) => typedError<Template[], string>(__TAURI_INVOKE("list_templates", undefined, options)),
 	/** Create a template, or replace the one `id` names. */
 	saveTemplate: (id: number | null, name: string, tag: string | null, body: TemplateBody, options?: InvokeOptions) => typedError<Template, string>(__TAURI_INVOKE("save_template", { id, name, tag, body }, options)),
@@ -2912,6 +2918,36 @@ export type StartTaskResult = {
 	/**  The attachments the prompt went without, each as `<file>: <why>`. */
 	skipped_attachments: string[],
 };
+
+/**  Something a bot's look-around suggests the user do next. */
+export type Suggestion = {
+	id: number,
+	bot_id: string,
+	project_path: string,
+	/**  The look-around run that made it. */
+	run_id?: string | null,
+	title: string,
+	why: string,
+	/**
+	 *  The prompt the user would send, written as them. A started suggestion's task gets it as
+	 *  its description.
+	 */
+	ask: string,
+	link?: string | null,
+	created_at: string,
+	state: SuggestionState,
+	settled_at?: string | null,
+	task_id?: number | null,
+};
+
+/**  Where a suggestion stands. */
+export type SuggestionState = "open" | 
+/**  The user pressed Start, and `task_id` is the task it became. */
+"started" | 
+/**  The user dismissed it, so it is never suggested again. */
+"dismissed" | 
+/**  A later look-around of the bot did not repeat it. */
+"retired";
 
 export type Task = {
 	id: number,

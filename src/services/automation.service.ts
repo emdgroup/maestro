@@ -44,6 +44,23 @@ export function useAutomationsQuery(projectId: number | null) {
     // The list is only stale in one way that matters — `next_due_at` moves past — and a run
     // arriving invalidates it anyway.
     staleTime: 60_000,
+    // A bot's look-around is its own setting on the bot's Home, not an automation the user made.
+    select: (list) => ({
+      ...list,
+      automations: list.automations.filter((automation) => automation.kind !== "look_around"),
+    }),
+  });
+}
+
+/** A bot's look-around, the hidden automation its Home rail turns on and edits, if it has one. */
+export function useLookAroundQuery(projectId: number | null, botId: string) {
+  return useQuery({
+    queryKey: automationQueryKeys.list(projectId),
+    queryFn: () => api.listAutomations(projectId!),
+    enabled: projectId != null,
+    staleTime: 60_000,
+    select: (list) =>
+      list.automations.find((a) => a.kind === "look_around" && a.bot_id === botId) ?? null,
   });
 }
 

@@ -9,6 +9,8 @@ export const botQueryKeys = {
   list: (projectId: number | null) => [...botQueryKeys.base, "list", projectId] as const,
   asksAll: () => [...botQueryKeys.base, "asks"] as const,
   asks: (projectId: number | null) => [...botQueryKeys.asksAll(), projectId] as const,
+  suggestionsAll: () => [...botQueryKeys.base, "suggestions"] as const,
+  suggestions: (projectId: number | null) => [...botQueryKeys.suggestionsAll(), projectId] as const,
 };
 
 /** The project's bots, as the background server holds them. Asked on every read: no mirror. */
@@ -83,5 +85,40 @@ export function useAnswerAskMutation() {
       void queryClient.invalidateQueries({ queryKey: botQueryKeys.asks(projectId) });
     },
     onError: createErrorToastHandler("Failed to send the answer"),
+  });
+}
+
+/** The project's open suggestions, newest first. Refetched on the server's `suggestions-changed`. */
+export function useSuggestionsQuery(projectId: number | null) {
+  return useQuery({
+    queryKey: botQueryKeys.suggestions(projectId),
+    queryFn: () => api.listSuggestions(projectId!),
+    enabled: projectId != null,
+  });
+}
+
+/** Start one: the server queues a task of the bot's with the suggestion's ask as its description. */
+export function useStartSuggestionMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ projectId, suggestionId }: { projectId: number; suggestionId: number }) =>
+      api.startSuggestion(projectId, suggestionId),
+    onSuccess: (_data, { projectId }) => {
+      void queryClient.invalidateQueries({ queryKey: botQueryKeys.suggestions(projectId) });
+    },
+    onError: createErrorToastHandler("Failed to start the suggestion"),
+  });
+}
+
+/** Dismiss one, so the bot is never offered it again. */
+export function useDismissSuggestionMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ projectId, suggestionId }: { projectId: number; suggestionId: number }) =>
+      api.dismissSuggestion(projectId, suggestionId),
+    onSuccess: (_data, { projectId }) => {
+      void queryClient.invalidateQueries({ queryKey: botQueryKeys.suggestions(projectId) });
+    },
+    onError: createErrorToastHandler("Failed to dismiss the suggestion"),
   });
 }

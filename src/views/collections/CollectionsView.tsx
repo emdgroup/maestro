@@ -1,4 +1,5 @@
 import { useState, type ComponentType } from "react";
+import { usePendingBotId } from "@/store/navigationStore";
 import {
   BookOpen,
   Bot,
@@ -93,6 +94,9 @@ export function CollectionsView({
   connection: ConnectionKey;
 }) {
   const [section, setSection] = useState<Section>("automations");
+  // A link to a bot opens Bots; `BotsPanel` opens the bot and clears the link.
+  const pendingBotId = usePendingBotId();
+  if (pendingBotId && section !== "bots") setSection("bots");
   const [tab, setTab] = useState<AutomationsTab>("dashboard");
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<Automation | null>(null);
