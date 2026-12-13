@@ -135,7 +135,12 @@ pub fn read_only_command(command: &str) -> bool {
     {
         return false;
     }
-    let words: Vec<&str> = command.split_whitespace().collect();
+    let mut words: Vec<&str> = command.split_whitespace().collect();
+    // `rtk` and `rtk proxy` only run the command after them, condensing its output.
+    if words.first() == Some(&"rtk") {
+        let skip = if words.get(1) == Some(&"proxy") { 2 } else { 1 };
+        words.drain(..skip);
+    }
     READ_COMMANDS
         .iter()
         .any(|prefix| words.len() >= prefix.len() && words[..prefix.len()] == **prefix)
@@ -220,7 +225,8 @@ pub fn prompt(conn: &Connection, bot_id: &str, focus: &str) -> String {
     format!(
         "This is a look-around. Look at where the project stands and suggest what the user could \
          do next. You are read-only: you may read, search, fetch, and run read-only gh, glab and \
-         git commands; everything else is refused.\n\n{focus}Call `suggest` once for each \
+         git commands; everything else is refused. Run each command on its own: one with a pipe, \
+         `;`, `&&` or a redirect is refused whole.\n\n{focus}Call `suggest` once for each \
          suggestion, at most {MAX_PER_RUN}, then end your turn. Write `ask` as the prompt the user \
          would send, in their words. Suggest nothing when nothing is worth doing.\n\n\
          Open suggestions. Repeat one only if it still holds; the ones you do not repeat are \
@@ -543,6 +549,9 @@ mod tests {
         assert!(!read_only_command("git log $(rm -rf x)"));
         assert!(!read_only_command("git status > out.txt"));
         assert!(!read_only_command("rm -rf /"));
+        assert!(read_only_command("rtk git diff --stat"));
+        assert!(read_only_command("rtk proxy gh run list --limit 5"));
+        assert!(!read_only_command("rtk git push"));
     }
 
     #[test]

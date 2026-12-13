@@ -348,6 +348,9 @@ What 3a settled (built on 2026-12-13):
   its own mode: the permission branch still settles every request it sends, and the gateway still
   refuses every Maestro tool that writes.
 - A look-around's prompt is its focus and may be empty.
+- Claude Code chains commands and wraps them in `rtk` where the user's instructions say so. A
+  leading `rtk` or `rtk proxy` is skipped before the allowlist is checked, and the prompt says that
+  a chained command is refused whole. Found in the first real run.
 - `suggest` is listed in every bot session and refused outside a look-around. Agents can still see
   the hidden look-around through the MCP automation tools.
 - A started suggestion's task runs on the project's default agent and only records `bot_id`.

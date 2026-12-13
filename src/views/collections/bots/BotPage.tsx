@@ -22,7 +22,11 @@ import {
   useSaveBotMutation,
   useSuggestionsQuery,
 } from "@/services/bot.service";
-import { useAutomationsQuery, useLookAroundQuery } from "@/services/automation.service";
+import {
+  useAutomationRunEvents,
+  useAutomationsQuery,
+  useLookAroundQuery,
+} from "@/services/automation.service";
 import { useTasksQuery } from "@/services/task.service";
 import { useActiveSessionsQuery } from "@/services/execution.service";
 import { useNavigate } from "@/store/navigationStore";
@@ -97,6 +101,9 @@ function HomeTab({
   const own = (sessions ?? []).filter((session) => session.bot_id === bot.id);
   const live = (ask: Ask) => (sessions ?? []).some((s) => s.session_id === ask.session_id);
   const now = useNow(30_000);
+  // The rail's last look-around and "Look around now" follow runs as they open and close. Here and
+  // not on the page: the Automations tab's panel listens for itself.
+  useAutomationRunEvents(projectId);
   return (
     <div className="flex min-h-0 flex-1 gap-4 overflow-y-auto p-4">
       <div className="min-w-0 flex-1 space-y-2">
