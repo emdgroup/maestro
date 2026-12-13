@@ -18,7 +18,8 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
-import { describeSchedule, localTimezone } from "@/views/collections/automations/schedule";
+import { describeSchedule } from "@/views/collections/automations/schedule";
+import { localTimezone } from "@/lib/format-utils";
 import builtins from "../../../../src-tauri/assets/builtin-templates.json";
 import type { Automation, AutomationTemplate, Template, TemplateBody } from "@/types/bindings";
 

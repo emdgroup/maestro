@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { localTimezone } from "@/views/collections/automations/schedule";
+import { localTimezone } from "@/lib/format-utils";
 import {
   BUILTIN_TEMPLATES,
   automationFieldsOf,

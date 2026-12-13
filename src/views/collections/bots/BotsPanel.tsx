@@ -12,7 +12,7 @@ import { formatTimeAgoCompact, plural } from "@/lib/format-utils";
 import { useNow } from "@/hooks/useNow";
 import { BotEditorDialog, describeRunsOn } from "./BotEditorDialog";
 import { BotPage } from "./BotPage";
-import { useNewSessionAs } from "./useNewSessionAs";
+import { useNewSessionAs } from "@/hooks/useNewSessionAs";
 import { useNavigationActions, usePendingBotId } from "@/store/navigationStore";
 import type { ConnectionKey } from "@/types/bindings";
 

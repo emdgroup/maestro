@@ -471,6 +471,7 @@ export const AgentsView: React.FC<AgentsViewProps> = ({ projectId, repoPath, con
           agentNames={agentNames}
           onClose={handleCloseSession}
           projectId={projectId}
+          projectPath={repoPath}
           onSpawnShell={spawnShell}
           connection={connection}
           emptyState={

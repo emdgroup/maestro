@@ -1326,8 +1326,22 @@
         background: var(--card);
         overflow: hidden;
       }
-      .bc.need {
-        border-left: 3px solid var(--amber);
+      /* the bot's avatar takes its most pressing session's ring, as a session row's does */
+      .bc .ring {
+        position: relative;
+        flex: none;
+      }
+      .bc .ring::before {
+        content: "";
+        position: absolute;
+        inset: -3px;
+        border-radius: 12px;
+        border: 2.5px solid var(--amber);
+        box-shadow: 0 0 10px rgba(245, 177, 61, 0.4);
+      }
+      .bc .ring.work::before {
+        border-color: var(--blue);
+        box-shadow: none;
       }
       .bc .bh {
         display: flex;
@@ -2459,12 +2473,14 @@
                 <span class="dtag">BOTS: ONE CARD PER BOT</span>
                 <div class="lh">BOTS <span>5</span></div>
                 <div
-                  class="bc need"
+                  class="bc"
                   title="Folded: only the runs that need you stay in view. The chevron unfolds the rest."
                 >
                   <div class="bh">
-                    <div class="av c1">
-                      <svg><use href="#face" /></svg>
+                    <div class="ring">
+                      <div class="av c1">
+                        <svg><use href="#face" /></svg>
+                      </div>
                     </div>
                     <div style="flex: 1; min-width: 0">
                       <div class="nm">Scout</div>
@@ -2473,7 +2489,7 @@
                     <span
                       class="live"
                       style="color: var(--amber); background: rgba(245, 177, 61, 0.14)"
-                      >Needs you</span
+                      >1 needs you</span
                     ><svg class="i s faint" style="transform: rotate(-90deg)">
                       <use href="#i-chev" />
                     </svg>
@@ -2489,17 +2505,19 @@
                 </div>
                 <div class="bc" title="Unfolded: every session as the bot, then its look-around.">
                   <div class="bh">
-                    <div class="av c5">
-                      <svg><use href="#face" /></svg>
+                    <div class="ring work">
+                      <div class="av c5">
+                        <svg><use href="#face" /></svg>
+                      </div>
                     </div>
                     <div style="flex: 1; min-width: 0">
                       <div class="nm">Quill</div>
                       <div class="sub">Codex · 2 sessions</div>
                     </div>
                     <span
-                      class="live"
-                      style="color: var(--blue); background: rgba(96, 165, 250, 0.14)"
-                      >Working</span
+                      class="d"
+                      style="width: 8px; height: 8px; border-radius: 50%; background: var(--blue)"
+                    ></span
                     ><svg class="i s faint"><use href="#i-chev" /></svg>
                   </div>
                   <div class="rl">

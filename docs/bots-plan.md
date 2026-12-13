@@ -376,11 +376,12 @@ What the phase 3 UI settled (built on 2026-12-13):
 Reviewed on 2026-12-13, to build next: **one card per bot in the Agents tab** (mock screen 3,
 chosen from four layouts on the canvas `bot-groups`, then three card variants on `bot-cards`).
 The group header becomes a card: the bot's avatar (opens its page), name, agent and session
-count, a live chip (Needs you or Working), and a chevron. Folded, the card keeps only the runs
+count, and a chevron. Folded, the card keeps only the runs
 that need the user, so it no longer has to open itself; unfolded it lists every session as the
 bot and ends on a look-around line (next run, or off). Each run is one line: an icon for
 automation, look-around or chat, the title without the bot's name, the run number, a state dot
-and the age. A card with a run waiting on the user has an amber left edge. "New session as" and
+and the age. The bot's avatar takes the ring of its most pressing session, as a session row's avatar does
+(no coloured edge), and the header ends on a group header's "1 needs you" pill or working dot. "New session as" and
 "Look around now" show on hover in the header.
 
 ## Phase 3b: the Bots dashboard, one per connection

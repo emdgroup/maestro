@@ -27,7 +27,7 @@ import { CronEditor } from "./cron/CronEditor";
 import { WebhookSection } from "./WebhookSection";
 import { describeExpression } from "./cron/describe";
 import { DEFAULT_CRON } from "./cron/templates";
-import { localTimezone } from "./schedule";
+import { localTimezone } from "@/lib/format-utils";
 import type {
   Automation,
   ConnectionKey,

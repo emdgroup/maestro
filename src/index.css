@@ -443,6 +443,11 @@
   pointer-events: auto;
   transition: opacity 0.15s 0.1s;
 }
+/* A bot's card keeps only its avatar on the folded rail, like a row. */
+.session-sidebar[data-state="collapsed"]:not(:hover) .bot-card {
+  border-color: transparent;
+  background: transparent;
+}
 /* Row geometry is identical collapsed and expanded, so hover-expanding never
    shifts an avatar: the avatar column is exactly the collapsed rail width. */
 /* Fixed, not min-height: while the rail animates, the text column is squeezed

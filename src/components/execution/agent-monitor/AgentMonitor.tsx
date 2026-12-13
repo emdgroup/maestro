@@ -12,7 +12,21 @@ import {
 } from "react";
 import { motion } from "framer-motion";
 import { useShallow } from "zustand/shallow";
-import { BotOff, ChevronDown, FolderOpen, GitBranch, RotateCw, Terminal, X } from "lucide-react";
+import {
+  BotOff,
+  ChevronDown,
+  ChevronRight,
+  Clock,
+  Eye,
+  FolderOpen,
+  GitBranch,
+  MessageSquare,
+  MessageSquarePlus,
+  RotateCw,
+  Terminal,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/ui/button";
 import { Empty, EmptyDescription } from "@/ui/empty";
@@ -22,7 +36,7 @@ import { TerminalComponent } from "@/components/execution/terminal/Terminal";
 import { AgentActivityPanel } from "@/components/execution/agent-activity-panel/AgentActivityPanel";
 import { FileSessionPanel } from "./FileSessionPanel";
 import { SessionUsageMeters } from "./SessionUsageMeters";
-import type { ConnectionKey } from "@/types/bindings";
+import type { AutomationRun, Bot, ConnectionKey } from "@/types/bindings";
 import type { FileSession, MonitorSession } from "@/store/fileSessionStore";
 import {
   useSessionActivity,
@@ -42,11 +56,16 @@ import {
 } from "@/components/execution/activity/sessionRuntime";
 import { STAGE_NAMES } from "@/lib/default-profiles";
 import { useAgentProfilesQuery } from "@/services/project.service";
-import { useAutomationRunsQuery } from "@/services/automation.service";
+import { useAutomationRunsQuery, useLookAroundQuery } from "@/services/automation.service";
 import { useBotsQuery } from "@/services/bot.service";
 import { BotAvatar } from "@/components/common/BotAvatar";
 import { ACTIVITY_DOT } from "@/components/execution/shared/activityStatus";
 import { ElapsedTime } from "@/components/execution/shared/ElapsedTime";
+import { describeNextRun, plural } from "@/lib/format-utils";
+import { useNavigate } from "@/store/navigationStore";
+import { useNewSessionAs } from "@/hooks/useNewSessionAs";
+import { useLookAroundNow } from "@/hooks/useLookAroundNow";
+import { useNow } from "@/hooks/useNow";
 import { AgentIcon } from "@/components/common/AgentIcon";
 import { activityRank, groupSessions } from "./sessionGroups";
 
@@ -347,7 +366,6 @@ function ListHeader({
   className?: string;
   children: ReactNode;
 }) {
-  const waiting = ranks.filter((rank) => rank === 0).length;
   return (
     <li>
       <button
@@ -366,17 +384,237 @@ function ListHeader({
           <span className="flex min-w-0 flex-1 items-center gap-1.5 text-foreground/90">
             {children}
           </span>
-          {waiting > 0 ? (
-            <span className="shrink-0 rounded-full bg-warning/15 px-1.5 text-[11px] font-medium normal-case tracking-normal text-warning">
-              {waiting === 1 ? "1 needs you" : `${waiting} need you`}
-            </span>
-          ) : (
-            ranks.includes(1) && (
-              <span className={cn("size-2 shrink-0 rounded-full", ACTIVITY_DOT.thinking)} />
-            )
-          )}
+          <RankSummary ranks={ranks} />
         </span>
       </button>
+    </li>
+  );
+}
+
+/** "2 need you" when something waits on the user, else a dot when something is at work. */
+function RankSummary({ ranks }: { ranks: number[] }) {
+  const waiting = ranks.filter((rank) => rank === 0).length;
+  if (waiting > 0)
+    return (
+      <span className="shrink-0 rounded-full bg-warning/15 px-1.5 text-[11px] font-medium normal-case tracking-normal text-warning">
+        {waiting === 1 ? "1 needs you" : `${waiting} need you`}
+      </span>
+    );
+  if (ranks.includes(1))
+    return <span className={cn("size-2 shrink-0 rounded-full", ACTIVITY_DOT.thinking)} />;
+  return null;
+}
+
+/** One session in a bot's card: what started it, its name, its state and its age. */
+function BotRunRow({
+  session,
+  label,
+  icon: Icon,
+  isSelected,
+  onSelect,
+  onClose,
+}: {
+  session: MonitorSession;
+  label: string;
+  icon: LucideIcon;
+  isSelected: boolean;
+  onSelect: (sessionId: string) => void;
+  onClose?: (session: MonitorSession) => void;
+}) {
+  const activityInfo = useSessionActivity(session.session_id);
+  const dot = getStatusDot(session, activityInfo);
+  return (
+    <div
+      data-bot-run={session.session_id}
+      onClick={() => onSelect(session.session_id)}
+      className={cn(
+        "group/run relative flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-[13px] hover:bg-foreground/6",
+        isSelected && "bg-foreground/10 hover:bg-foreground/10",
+      )}
+    >
+      <Icon className="size-3.5 shrink-0 text-muted-foreground" />
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {dot && <span className={cn("size-2 shrink-0 rounded-full", dot)} />}
+      {activityInfo && (
+        <span className="text-[11px] text-muted-foreground transition-opacity group-hover/run:opacity-0">
+          <ElapsedTime status={activityInfo.status} stateChangedAt={activityInfo.stateChangedAt} />
+        </span>
+      )}
+      {onClose && (
+        <button
+          type="button"
+          aria-label="Close session"
+          className="absolute right-1.5 opacity-0 text-muted-foreground transition-opacity hover:text-foreground group-hover/run:opacity-100"
+          onClick={(e) => {
+            e.stopPropagation();
+            onClose(session);
+          }}
+        >
+          <X className="size-3.5" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A bot's sessions in the Bots section, as one card. Folded, it keeps only the runs that need the
+ * user, so it never has to open itself; unfolded it lists them all and ends on the look-around.
+ * The bot's avatar takes the ring of its most pressing session, as a session's own avatar does.
+ */
+function BotCard({
+  bot,
+  sessions,
+  open,
+  onToggle,
+  rankOf,
+  runOf,
+  selectedSessionId,
+  onSelect,
+  onClose,
+  agentName,
+  projectId,
+  projectPath,
+  connection,
+}: {
+  bot: Bot;
+  /** Sorted, most pressing first. */
+  sessions: MonitorSession[];
+  open: boolean;
+  onToggle: () => void;
+  rankOf: (session: MonitorSession) => number;
+  runOf: (session: MonitorSession) => AutomationRun | undefined;
+  selectedSessionId: string | null;
+  onSelect: (sessionId: string) => void;
+  onClose?: (session: MonitorSession) => void;
+  agentName: string;
+  projectId: number;
+  projectPath: string;
+  connection: ConnectionKey;
+}) {
+  const navigate = useNavigate();
+  const ringClass = getAvatarRingClass(useSessionActivity(sessions[0].session_id));
+  const newSession = useNewSessionAs(projectId, projectPath, connection);
+  const lookAround = useLookAroundQuery(projectId, bot.id).data ?? null;
+  const lookNow = useLookAroundNow(projectId, bot, lookAround);
+  const now = useNow(60_000);
+  const shown = open ? sessions : sessions.filter((s) => rankOf(s) === 0);
+  const action =
+    "size-6 rounded-md p-1 text-muted-foreground hover:bg-foreground/8 hover:text-foreground disabled:opacity-50";
+
+  return (
+    <li className="bot-card group/card mx-1 my-1.5 overflow-hidden rounded-xl border border-border/60 bg-card/50">
+      <div onClick={onToggle} className="flex h-12 cursor-pointer items-center">
+        <div
+          className="flex shrink-0 items-center justify-center"
+          style={{ width: "calc(var(--sidebar-width-icon, 52px) - 5px)" }}
+        >
+          <button
+            type="button"
+            aria-label={`Open ${bot.name}'s page`}
+            className="relative size-8"
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate({ botId: bot.id });
+            }}
+          >
+            {ringClass && <div className={ringClass} />}
+            <BotAvatar color={bot.color} className="relative size-8 rounded-md" />
+          </button>
+        </div>
+        <div className="session-text-col flex min-w-0 flex-1 items-center gap-1.5 pr-2.5">
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-medium">{bot.name}</div>
+            <div className="truncate text-xs text-muted-foreground">
+              {agentName} · {plural(sessions.length, "session")}
+            </div>
+          </div>
+          <span className="hidden items-center group-hover/card:flex">
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-label={`New session as ${bot.name}`}
+                    className={action}
+                    disabled={newSession.starting}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      newSession.start(bot);
+                    }}
+                  />
+                }
+              >
+                <MessageSquarePlus className="size-full" />
+              </TooltipTrigger>
+              <TooltipContent>New session as {bot.name}</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-label="Look around now"
+                    className={action}
+                    disabled={lookNow.busy}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void lookNow.start();
+                    }}
+                  />
+                }
+              >
+                <Eye className="size-full" />
+              </TooltipTrigger>
+              <TooltipContent>Look around now</TooltipContent>
+            </Tooltip>
+          </span>
+          <RankSummary ranks={sessions.map(rankOf)} />
+          <ChevronDown
+            className={cn(
+              "size-3.5 shrink-0 text-muted-foreground transition-transform",
+              !open && "-rotate-90",
+            )}
+          />
+        </div>
+      </div>
+      {shown.length > 0 && (
+        <div className="session-text-col px-1 pb-1">
+          {shown.map((session) => {
+            const run = runOf(session);
+            const look = run?.automation_id === `look-around-${bot.id}`;
+            const title = look
+              ? "Look-around"
+              : (run?.automation_name ?? session.session_name ?? "Session");
+            return (
+              <BotRunRow
+                key={session.session_id}
+                session={session}
+                label={run?.ordinal != null ? `${title} #${run.ordinal}` : title}
+                icon={look ? Eye : run ? Clock : MessageSquare}
+                isSelected={session.session_id === selectedSessionId}
+                onSelect={onSelect}
+                onClose={onClose}
+              />
+            );
+          })}
+        </div>
+      )}
+      {open && (
+        <button
+          type="button"
+          onClick={() => navigate({ botId: bot.id })}
+          className="session-text-col flex w-full items-center gap-1.5 border-t border-border/60 px-3 py-1.5 text-left text-[11px] text-muted-foreground hover:text-foreground"
+        >
+          <Eye className="size-3" />
+          <span className="flex-1 truncate">
+            {lookAround?.enabled && lookAround.next_due_at
+              ? `Next look-around ${describeNextRun(new Date(lookAround.next_due_at), new Date(now))}`
+              : "Look-around off"}
+          </span>
+          <ChevronRight className="size-3" />
+        </button>
+      )}
     </li>
   );
 }
@@ -443,6 +681,8 @@ interface AgentMonitorProps {
   agentIcons?: Record<string, string>;
   agentNames?: Record<string, string>;
   projectId?: number;
+  /** The project's repository, where "New session as" opens a bot's session. */
+  projectPath?: string;
   newSessionId?: string | null;
   onSpawnShell?: (
     branchName: string | null,
@@ -464,6 +704,7 @@ export function AgentMonitor({
   agentIcons,
   agentNames,
   projectId,
+  projectPath,
   newSessionId,
   onSpawnShell,
   connection,
@@ -836,6 +1077,26 @@ export function AgentMonitor({
                             groupTitle={groupTitle}
                           />
                         );
+                        const bot = group.bot && bots?.find((b) => b.id === group.bot?.id);
+                        if (bot && projectId != null && projectPath != null)
+                          return (
+                            <BotCard
+                              key={group.key}
+                              bot={bot}
+                              sessions={group.sessions}
+                              open={searching || !collapsed.has(group.key)}
+                              onToggle={() => toggleCollapsed(group.key)}
+                              rankOf={rankOf}
+                              runOf={runOf}
+                              selectedSessionId={selectedSessionId}
+                              onSelect={onSelect}
+                              onClose={state === "collapsed" && !railExpanded ? undefined : onClose}
+                              agentName={agentNames?.[bot.agent_id] ?? bot.agent_id}
+                              projectId={projectId}
+                              projectPath={projectPath}
+                              connection={connection}
+                            />
+                          );
                         if (group.sessions.length === 1 && !group.bot) return row(first);
                         const title = group.bot?.name ?? runOf(first)?.automation_name ?? "";
                         const groupRanks = group.sessions.map(rankOf);

@@ -33,16 +33,17 @@ import { useNavigate } from "@/store/navigationStore";
 import { formatTimeAgoCompact, plural, relativeAge } from "@/lib/format-utils";
 import { useNow } from "@/hooks/useNow";
 import { AutomationsPanel } from "../automations/AutomationsPanel";
-import { describeNextRun, describeSchedule } from "../automations/schedule";
+import { describeSchedule } from "../automations/schedule";
+import { describeNextRun } from "@/lib/format-utils";
 import { BotFields, describeRunsOn } from "./BotEditorDialog";
 import { BotMemoryTab, BotSoulTab } from "./BotFileTabs";
-import { useNewSessionAs } from "./useNewSessionAs";
+import { useNewSessionAs } from "@/hooks/useNewSessionAs";
+import { useLookAroundNow } from "@/hooks/useLookAroundNow";
 import {
   LookAroundDialog,
   LookAroundRail,
   StartedTasksSection,
   SuggestionsSection,
-  useLookAroundNow,
 } from "./LookAround";
 import type { Ask, Automation, Bot, ConnectionKey, Suggestion, Task } from "@/types/bindings";
 
