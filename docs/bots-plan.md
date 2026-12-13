@@ -433,6 +433,18 @@ screens 6 and 7. Locked on 2026-12-12, after options A and B for Home were turne
   bot's page in its project. _Today_: the day's bot events newest first (runs started, asks,
   memory lines, look-arounds, tidy-ups with Undo).
 
+Answers locked on 2026-12-13:
+
+- **Cost comes from the daemon.** `BotsSummary` sums the daemon's own usage turns by the bot of
+  their session (`sessions.bot_id`), per day for the last 7 days. The app's usage mirror is left
+  alone.
+- **Today has the day's remembered lines** beside runs, questions and look-arounds: the daemon reads
+  each bot's memory files for lines dated today. Tidy-ups join it in phase 4.
+- **Home's line rides on the Home summary** the daemon already sends per connection: the bots'
+  avatars and the open question and suggestion counts. No extra request on Home.
+- **Tasks bots started shows no live chips yet**: id, title, bot, project and column. The chips
+  arrive with phase 5, on the bot page and here at once.
+
 ## Phase 4: memory upkeep
 
 - Nightly after 03:00 (or weekly), only on a day with new runs for the bot. A run with `role =
