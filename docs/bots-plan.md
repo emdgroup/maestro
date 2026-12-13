@@ -472,6 +472,18 @@ What the build settled (2026-12-13):
   provenance (which run or session added it).
 - A missed night catches up on the next daemon start.
 
+Answers locked on 2026-12-13:
+
+- **Per bot, nightly by default.** Each bot has its own setting: nightly at 03:00, weekly, or off.
+  A tidy-up is skipped when no line was added since the last one.
+- **It may rewrite MEMORY.md and the topic files**, as the mock shows (moving CI details into
+  `memory/ci.md`). Every file it touches goes to `.history/` first, and Undo restores them all.
+- **It runs like a look-around**: a hidden automation of its own kind, whose runs show on the bot's
+  card in the Agents tab, in the dashboard's Today (`tidied its memory: −3 +1`, with Undo) and on
+  the Memory tab.
+- **A destructive answer is refused**: an empty one, or one that keeps less than half the lines.
+  The run fails with a note and nothing changes. Anything else is applied, with Undo.
+
 ## Phase 5: workers are tasks
 
 - A bot hands code work to a task: `create_task` then `update_task status=Queue`, as any agent can
