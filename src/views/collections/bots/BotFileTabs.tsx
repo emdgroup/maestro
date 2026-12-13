@@ -13,6 +13,7 @@ import {
 import { createErrorToastHandler } from "@/lib/error-utils";
 import { plural } from "@/lib/format-utils";
 import { botHome, memoryLines, withoutLine } from "@/lib/bot-memory";
+import { LastTidyUp } from "./MemoryUpkeep";
 import type { Bot, ConnectionKey } from "@/types/bindings";
 
 /**
@@ -119,10 +120,12 @@ function RailBox({
  */
 export function BotMemoryTab({
   bot,
+  projectId,
   projectPath,
   connection,
 }: {
   bot: Bot;
+  projectId: number;
   projectPath: string;
   connection: ConnectionKey;
 }) {
@@ -144,6 +147,7 @@ export function BotMemoryTab({
   return (
     <div className="flex min-h-0 flex-1 gap-4 overflow-y-auto p-4">
       <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <LastTidyUp bot={bot} projectId={projectId} />
         <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
           <span className="font-medium uppercase tracking-wide">{file}</span>
           <span>{plural(lines.length, "line")}</span>
@@ -238,6 +242,10 @@ export function BotMemoryTab({
             <li>Each line remember writes says when and where it was learned.</li>
             <li>A line that looks like a key or a token is refused.</li>
             <li>MEMORY.md holds at most 200 lines; past that, remember asks for a topic.</li>
+            <li>
+              A tidy-up may only call rewrite_memory. One that keeps less than half the lines is
+              refused, and the old files are kept for Undo.
+            </li>
           </ul>
         </RailBox>
         <RailBox icon={MessageSquare} title={`What ${bot.name} is told`}>

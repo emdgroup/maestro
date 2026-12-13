@@ -1,23 +1,41 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { Bot as BotIcon, ChevronRight, MessageCircleQuestion, MessageSquare } from "lucide-react";
+import {
+  Bot as BotIcon,
+  Brain,
+  ChevronRight,
+  Eye,
+  MessageCircleQuestion,
+  MessageSquare,
+} from "lucide-react";
 import { toast } from "sonner";
 import { RevealRow } from "@/components/common/Reveal";
 import { BotAvatar } from "@/components/common/BotAvatar";
 import { Button } from "@/ui/button";
 import { useAsksQuery, useBotsQuery, useSaveBotMutation } from "@/services/bot.service";
-import { useAutomationRunsQuery, useAutomationsQuery } from "@/services/automation.service";
+import {
+  useAutomationRunsQuery,
+  useAutomationsQuery,
+  useBotSettingsQuery,
+} from "@/services/automation.service";
 import { useActiveSessionsQuery, useAgentDiscoveryQuery } from "@/services/execution.service";
 import { formatTimeAgoCompact, plural } from "@/lib/format-utils";
 import { useNow } from "@/hooks/useNow";
 import { BotEditorDialog, describeRunsOn } from "./BotEditorDialog";
 import { BotPage } from "./BotPage";
+import { describeSchedule } from "../automations/schedule";
 import { useNewSessionAs } from "@/hooks/useNewSessionAs";
 import { useNavigationActions, usePendingBotId } from "@/store/navigationStore";
 import type { ConnectionKey } from "@/types/bindings";
 
 const LINK = "cursor-pointer font-medium text-accent underline-offset-2 hover:underline";
 const CHIP = "rounded bg-foreground/7 px-1.5 py-0.5";
+
+/** A schedule as the rest of a sentence: `at 08:00, on Monday through Friday`. */
+const sentence = (cron: string | null | undefined) => {
+  const text = describeSchedule(cron);
+  return text.charAt(0).toLowerCase() + text.slice(1);
+};
 
 /**
  * The project's bots: one row each, and the bot's page in place of the list once one is opened.
@@ -38,6 +56,7 @@ export function BotsPanel({
 }) {
   const { data: bots } = useBotsQuery(projectId);
   const { data: automations } = useAutomationsQuery(projectId);
+  const { data: settings } = useBotSettingsQuery(projectId);
   const { data: runs } = useAutomationRunsQuery(projectId);
   const { data: sessions } = useActiveSessionsQuery(projectId);
   const { data: asks } = useAsksQuery(projectId);
@@ -123,6 +142,10 @@ export function BotsPanel({
                   .pop();
                 const live = (sessions ?? []).some((s) => s.bot_id === bot.id);
                 const questions = (asks ?? []).filter((ask) => ask.bot_id === bot.id).length;
+                const setting = (kind: string) =>
+                  (settings ?? []).find((a) => a.bot_id === bot.id && a.kind === kind && a.enabled);
+                const look = setting("look_around");
+                const tidy = setting("memory_tidy");
                 return (
                   <RevealRow key={bot.id}>
                     <div
@@ -159,6 +182,20 @@ export function BotsPanel({
                         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
                           <span className={CHIP}>{describeRunsOn(bot, agents)}</span>
                           <span className={CHIP}>{plural(own.length, "automation")}</span>
+                          <span className={`${CHIP} inline-flex items-center gap-1`}>
+                            <Eye className="size-3" />
+                            {look ? `Looks around ${sentence(look.cron)}` : "Look-around off"}
+                          </span>
+                          <span className={`${CHIP} inline-flex items-center gap-1`}>
+                            <Brain className="size-3" />
+                            {!tidy
+                              ? "Memory upkeep off"
+                              : tidy.cron === "0 3 * * *"
+                                ? "Memory tidied nightly"
+                                : tidy.cron === "0 3 * * 1"
+                                  ? "Memory tidied weekly"
+                                  : `Memory tidied ${sentence(tidy.cron)}`}
+                          </span>
                           {lastRun && <span>last run {formatTimeAgoCompact(lastRun, now)}</span>}
                         </div>
                       </div>

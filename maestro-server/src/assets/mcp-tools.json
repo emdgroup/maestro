@@ -874,6 +874,31 @@
           }
         }
       }
+    },
+    {
+      "name": "rewrite_memory",
+      "description": "Replace memory files with tidied versions, in a memory tidy-up only. Give the whole new contents of each file you change; leave out the ones you do not. Keep every line as `- <date> · <text> · <where>`; a merged or rewritten line takes the newest date of the lines it replaces and `tidy-up` as its where. Give a topic file empty contents to delete it; MEMORY.md cannot be emptied. Refused when it keeps less than half of the lines. Call it once.",
+      "inputSchema": {
+        "type": "object",
+        "required": ["note", "files"],
+        "properties": {
+          "note": { "type": "string", "description": "What you did, in one sentence." },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["path", "content"],
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "`MEMORY.md` or `memory/<topic>.md`, the topic in lowercase words joined by dashes."
+                },
+                "content": { "type": "string", "description": "The file's whole new contents." }
+              }
+            }
+          }
+        }
+      }
     }
   ]
 }

@@ -344,8 +344,9 @@ pub fn validate(automation: &Automation) -> Result<(), String> {
     if automation.name.trim().is_empty() {
         return Err("Every automation needs a name".to_string());
     }
-    // A look-around's prompt is its focus, which it may go without.
-    if automation.prompt.trim().is_empty() && automation.kind != AutomationKind::LookAround {
+    // A look-around's prompt is its focus, which it may go without; a tidy-up's is composed when
+    // it runs.
+    if automation.prompt.trim().is_empty() && automation.kind == AutomationKind::Plain {
         return Err(format!("Automation '{}' has no prompt", automation.name));
     }
     if automation.agent_id.trim().is_empty() {
@@ -373,9 +374,9 @@ pub fn validate(automation: &Automation) -> Result<(), String> {
             )
         })?;
     }
-    if automation.kind == AutomationKind::LookAround && automation.bot_id.is_none() {
+    if automation.kind != AutomationKind::Plain && automation.bot_id.is_none() {
         return Err(format!(
-            "Automation '{}' is a look-around and needs a bot",
+            "Automation '{}' is a bot's and needs a bot",
             automation.name
         ));
     }
@@ -424,6 +425,7 @@ pub(crate) fn row_to_automation(row: &rusqlite::Row<'_>) -> rusqlite::Result<Aut
         bot_id: row.get("bot_id")?,
         kind: match row.get::<_, Option<String>>("kind")?.as_deref() {
             Some("look_around") => AutomationKind::LookAround,
+            Some("memory_tidy") => AutomationKind::MemoryTidy,
             _ => AutomationKind::Plain,
         },
     })
@@ -537,7 +539,11 @@ pub fn save(
             automation.webhook_enabled as i64,
             overlap_name(automation.webhook_overlap),
             automation.bot_id,
-            (automation.kind == AutomationKind::LookAround).then_some("look_around"),
+            match automation.kind {
+                AutomationKind::Plain => None,
+                AutomationKind::LookAround => Some("look_around"),
+                AutomationKind::MemoryTidy => Some("memory_tidy"),
+            },
         ],
     )
     .map_err(|e| format!("cannot save the automation: {e}"))?;

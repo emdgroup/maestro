@@ -227,6 +227,26 @@ pub(crate) async fn handle_host_tool_call(
         return;
     }
 
+    if crate::memory_tidy::is(&call.session_id) {
+        let answer = match call.name.as_str() {
+            "rewrite_memory" => crate::memory_tidy::rewrite_call(&call, automation_store).await,
+            _ => Err("A memory tidy-up may only call rewrite_memory; this tool is refused".into()),
+        };
+        let _ = reply_tx.send(match answer {
+            Ok(text) => HostToolResult {
+                session_id: call.session_id.clone(),
+                request_id: call.request_id.clone(),
+                result: serde_json::json!({ "text": text }),
+                error: None,
+            },
+            Err(message) => fail(&call, &message),
+        });
+        return;
+    } else if call.name == "rewrite_memory" {
+        let _ = reply_tx.send(fail(&call, "Only a memory tidy-up can rewrite memory"));
+        return;
+    }
+
     if crate::bot_memory::MEMORY_TOOLS.contains(&call.name.as_str()) {
         let meta = session.project.as_ref().map(|project| &project.meta);
         let answer = memory_call(

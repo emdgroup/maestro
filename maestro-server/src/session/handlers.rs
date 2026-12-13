@@ -282,6 +282,11 @@ impl ConnectionHandlers {
             let answer = crate::look_around::decide(&payload);
             return responder.respond(RequestPermissionResponse::new(outcome(answer)));
         }
+        // A tidy-up may only rewrite the memory.
+        if crate::memory_tidy::is(&maestro_sid) {
+            let answer = crate::memory_tidy::decide(&payload);
+            return responder.respond(RequestPermissionResponse::new(outcome(answer)));
+        }
 
         // A task session's request is settled here when it can be, and never reaches a window.
         let bound = super::task_gate::task_of(&state, &maestro_sid).await;

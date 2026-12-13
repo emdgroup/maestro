@@ -7,6 +7,7 @@ import {
   useBotsSummaryQuery,
   useDismissSuggestionMutation,
   useStartSuggestionMutation,
+  useUndoMemoryTidyMutation,
 } from "@/services/bot.service";
 import { AskCard } from "@/components/common/AskCard";
 import { BotAvatar } from "@/components/common/BotAvatar";
@@ -48,6 +49,8 @@ function eventText(event: BotEvent): string {
       return `asked "${event.label}"`;
     case "remembered":
       return `remembered ${plural(event.count ?? 0, "line")}`;
+    case "tidied_memory":
+      return `tidied its memory: ${event.label} lines`;
   }
 }
 
@@ -448,6 +451,14 @@ export function BotsDashboard({
                   <span className="min-w-0 truncate">
                     <b>{byId.get(event.bot_id)?.bot.name}</b> {eventText(event)}
                   </span>
+                  {event.kind === "tidied_memory" && (
+                    <UndoTidy
+                      projectId={
+                        projectOf(byId.get(event.bot_id)?.bot.project_path ?? "")?.project_id
+                      }
+                      botId={event.bot_id}
+                    />
+                  )}
                 </div>
               ))
             )}
@@ -455,6 +466,22 @@ export function BotsDashboard({
         </div>
       </section>
     </>
+  );
+}
+
+function UndoTidy({ projectId, botId }: { projectId?: number | null; botId: string }) {
+  const undo = useUndoMemoryTidyMutation();
+  if (projectId == null) return null;
+  return (
+    <Button
+      variant="ghost"
+      size="xs"
+      className="ml-auto text-xs"
+      disabled={undo.isPending}
+      onClick={() => undo.mutate({ projectId, botId })}
+    >
+      Undo
+    </Button>
   );
 }
 

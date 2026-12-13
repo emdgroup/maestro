@@ -81,7 +81,7 @@ output.
 
 /// Whether `text` holds something shaped like a credential. A short list rather than a scanner:
 /// it catches the common accidents, and the preamble's rule covers the rest.
-fn looks_like_secret(text: &str) -> bool {
+pub(crate) fn looks_like_secret(text: &str) -> bool {
     const PREFIXES: &[&str] = &[
         "ghp_",
         "gho_",

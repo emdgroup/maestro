@@ -113,6 +113,8 @@ export function useServerEventSync(projectId: number | undefined) {
     ]) {
       on(event, () => invalidate(projectQueryKeys.home()));
     }
+    // A tidy-up's rewrite lands before its run ends, so the run's change is when to look again.
+    on("automation-run-changed", () => invalidate(botQueryKeys.tidyAll()));
 
     let capacityTimer: ReturnType<typeof setTimeout> | undefined;
     // Keyed on the project, so there is nothing to listen for until one is open.

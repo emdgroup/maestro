@@ -35,6 +35,7 @@ mod mcp_config;
 mod mcp_gateway;
 mod mcp_stdio;
 mod mcp_store;
+mod memory_tidy;
 mod pipeline_settings;
 mod profiles;
 mod project_locks;
@@ -512,6 +513,9 @@ async fn run_server(
                     format!("[automation] closed out {closed} run(s) left by an earlier server"),
                 ),
                 Err(e) => send_diag("warn", format!("[automation] {e}")),
+            }
+            if let Err(e) = memory_tidy::ensure_all(&conn) {
+                send_diag("warn", format!("[memory-tidy] {e}"));
             }
             Arc::new(tokio::sync::Mutex::new(conn))
         })

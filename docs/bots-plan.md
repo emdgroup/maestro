@@ -64,7 +64,7 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 | Items: planned / working / waiting / needs you / done / canceled  | Tasks with five columns, Needs me filter                 | Not copied. Tasks are the items (phase 5)           |
 | Needs you asks: up to 5 questions, 8 options, a recommended one   | Live elicitation and permission prompts, counted on Home | Phase 2 (`leave_question`, durable)                 |
 | Look-around: read-only scheduled run, Suggestions, dismissed list | Nothing                                                  | Phase 3                                             |
-| Memory upkeep: nightly, no tools, Undo                            | Nothing                                                  | Phase 4                                             |
+| Memory upkeep: nightly, no tools, Undo                            | Nothing                                                  | Phase 4 (one tool, `rewrite_memory`)                |
 | Workers in their own worktree, report back as mail                | Tasks run in worktrees through the pipeline              | Phase 5 (bot queues tasks, is woken on Review/Done) |
 | 24 templates, 13 small skills (`ci-failure-triage`, …)            | Built-in automation templates, Collections skills        | Phase 6                                             |
 | Usage-limit wait on items                                         | Usage-limit gate for tasks (loops phase 3)               | Exists for tasks. Bot automations: phase 5          |
@@ -120,7 +120,7 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 | 3     | Look-around and Suggestions                                 | Built    |
 | 3c    | The Bot tab in a bot session's side panel                   | Built    |
 | 3b    | The Bots dashboard, one per connection                      | Built    |
-| 4     | Memory upkeep                                               | Proposed |
+| 4     | Memory upkeep                                               | Built    |
 | 5     | Workers are tasks: queue, wake on outcome, usage-limit gate | Proposed |
 | 6     | Templates and their skills                                  | Proposed |
 | 7     | Docs                                                        | Proposed |
@@ -483,6 +483,31 @@ Answers locked on 2026-12-13:
   the Memory tab.
 - **A destructive answer is refused**: an empty one, or one that keeps less than half the lines.
   The run fails with a note and nothing changes. Anything else is applied, with Undo.
+
+What the build settled (2026-12-14):
+
+- **The answer arrives through a tool, not as text.** The tidy-up's session may call one MCP tool,
+  `rewrite_memory` (`note` and `files: [{path, content}]`), once; every other tool call and
+  permission request is refused. A structured call is checked before anything is written, which
+  parsing a free-form answer could not promise. A run that finds nothing to change ends with no
+  rewrite and succeeds, its answer saying why; one whose rewrite was refused fails with the
+  reason.
+- **The guard** refuses a path outside `MEMORY.md` and `memory/<topic>.md`, an empty `MEMORY.md`,
+  a line that looks like a key or a token, and a rewrite that keeps none, or less than half, of
+  the lines across every file it touches.
+- **History is one JSON file per tidy-up** in `.history/<stamp>-<run>.json`: the note, and each
+  changed file before and after. Ten are kept. Undo restores the before and keeps every line written
+  since the tidy-up, so a night's undo does not lose the morning's `remember`.
+- **"Worth running" is a marker file.** `.history/checked` is touched when a tidy-up ends or is
+  undone. The automation fires only when a memory file is newer than it; with no marker, when there
+  is any line at all.
+- **The automation is `memory-tidy-<bot>`**, kind `memory_tidy`, made with the bot and at daemon
+  start for bots made before. Unlike any other automation, a missed occurrence is not dropped: its
+  last fire, not the server's start, is where catching up begins.
+- **It is not one of the bot's automations** anywhere the user counts them: the automation lists,
+  the dashboard's next run, Paused and run events leave it out. Its runs show on the bot's card as
+  "Memory tidy-up" and in Today as `tidied its memory: −3 +1 lines` with Undo. The Bots list rows
+  gained the mock's look-around and memory chips at the same time.
 
 ## Phase 5: workers are tasks
 

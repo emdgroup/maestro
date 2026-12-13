@@ -179,8 +179,9 @@ pub fn save(conn: &Connection, project_path: &str, bot: &Bot) -> Result<Bot, Str
     )
     .map_err(|e| format!("cannot record the project: {e}"))?;
 
-    let slug = match get(conn, &bot.id)? {
-        Some(existing) => existing.slug,
+    let existing = get(conn, &bot.id)?;
+    let slug = match &existing {
+        Some(existing) => existing.slug.clone(),
         None => {
             let slug = free_slug(conn, project_path, &bot.name)?;
             make_home(&home(project_path, &slug), bot)?;
@@ -220,7 +221,11 @@ pub fn save(conn: &Connection, project_path: &str, bot: &Bot) -> Result<Bot, Str
         ],
     )
     .map_err(|e| format!("cannot save the bot: {e}"))?;
-    get(conn, &bot.id)?.ok_or_else(|| "the bot vanished as it was written".to_string())
+    let saved = get(conn, &bot.id)?.ok_or("the bot vanished as it was written")?;
+    if existing.is_none() {
+        crate::memory_tidy::ensure(conn, &saved)?;
+    }
+    Ok(saved)
 }
 
 /// Delete a bot, its home, and its automations or only their link to it.
@@ -237,9 +242,10 @@ pub fn delete(conn: &Connection, bot_id: &str, delete_automations: bool) -> Resu
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(e) => return Err(format!("cannot remove {dir:?}: {e}")),
     }
-    // The look-around goes with the bot either way: it is the bot's, not one of the user's.
+    // The look-around and the tidy-up go with the bot either way: they are the bot's, not the
+    // user's.
     let ids: Vec<String> = conn
-        .prepare("SELECT id FROM automations WHERE bot_id = ?1 AND (?2 OR kind = 'look_around')")
+        .prepare("SELECT id FROM automations WHERE bot_id = ?1 AND (?2 OR kind IS NOT NULL)")
         .and_then(|mut statement| {
             statement
                 .query_map(params![bot_id, delete_automations], |row| row.get(0))?
@@ -331,6 +337,17 @@ mod tests {
             "edited"
         );
         assert_eq!(list(&conn, &project).unwrap().len(), 1);
+        let tidy = crate::automations::get(&conn, "memory-tidy-a")
+            .unwrap()
+            .expect("tidy-up");
+        assert_eq!(
+            (tidy.kind, tidy.enabled, tidy.cron.as_deref()),
+            (
+                maestro_protocol::AutomationKind::MemoryTidy,
+                true,
+                Some("0 3 * * *")
+            )
+        );
     }
 
     #[test]

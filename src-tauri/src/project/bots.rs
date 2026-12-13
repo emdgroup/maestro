@@ -164,6 +164,40 @@ pub async fn dismiss_suggestion(
     .await
 }
 
+/// The bot's last memory tidy-up that changed anything, undone or not.
+#[tauri::command]
+pub async fn last_memory_tidy(
+    app_state: State<'_, Arc<AppState>>,
+    project_id: i32,
+    bot_id: String,
+) -> Result<Option<maestro_protocol::MemoryTidy>, String> {
+    let (connection_key, _) = target(&app_state, project_id).await?;
+    query_via_server(
+        connection_key,
+        &app_state,
+        ServerRequest::LastMemoryTidy(maestro_protocol::MemoryTidyRequest { bot_id }),
+        reply!(ServerResponse::LastMemoryTidyOk(last) => last.tidy),
+    )
+    .await
+}
+
+/// Put back what the bot's last tidy-up changed, keeping the lines remembered since.
+#[tauri::command]
+pub async fn undo_memory_tidy(
+    app_state: State<'_, Arc<AppState>>,
+    project_id: i32,
+    bot_id: String,
+) -> Result<(), String> {
+    let (connection_key, _) = target(&app_state, project_id).await?;
+    query_via_server(
+        connection_key,
+        &app_state,
+        ServerRequest::UndoMemoryTidy(maestro_protocol::MemoryTidyRequest { bot_id }),
+        reply!(ServerResponse::UndoMemoryTidyOk => ()),
+    )
+    .await
+}
+
 /// A project the Bots dashboard names, and this app's id for it when it has one.
 #[derive(Debug, Clone, serde::Serialize, specta::Type)]
 pub struct BotsProject {

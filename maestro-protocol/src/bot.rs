@@ -186,6 +186,8 @@ pub enum BotEventKind {
     Asked,
     /// `count` is the lines added to its memory today, `at` when the last was written.
     Remembered,
+    /// `label` is the lines it took out and put in, `−3 +1`.
+    TidiedMemory,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -199,4 +201,44 @@ pub struct BotEvent {
     pub label: String,
     #[serde(default)]
     pub count: u32,
+}
+
+/// Names one bot: its last memory tidy-up, or undoing it.
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+pub struct MemoryTidyRequest {
+    pub bot_id: String,
+}
+
+/// One file a tidy-up changed. `None` is a file that did not exist on that side.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct TidiedFile {
+    /// `MEMORY.md` or `memory/<topic>.md`, in the bot's home.
+    pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after: Option<String>,
+}
+
+/// What a memory tidy-up did, kept in the bot's `.history/` for Undo.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct MemoryTidy {
+    pub run_id: String,
+    /// RFC 3339.
+    pub at: String,
+    /// What the bot says it did, in a sentence.
+    pub note: String,
+    pub files: Vec<TidiedFile>,
+    #[serde(default)]
+    pub undone: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct LastMemoryTidy {
+    /// `None` before its first tidy-up that changed anything.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tidy: Option<MemoryTidy>,
 }

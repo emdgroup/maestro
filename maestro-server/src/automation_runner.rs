@@ -457,8 +457,11 @@ pub async fn start(
             .ok_or_else(|| format!("no automation with id {automation_id}"))?
     };
     let look_around = automation.kind == maestro_protocol::AutomationKind::LookAround;
+    let tidy = automation.kind == maestro_protocol::AutomationKind::MemoryTidy;
     let automation = if look_around {
         crate::look_around::as_run(&*store.lock().await, automation)?
+    } else if tidy {
+        crate::memory_tidy::as_run(&*store.lock().await, automation)?
     } else {
         automation
     };
@@ -495,6 +498,9 @@ pub async fn start(
 
     if look_around {
         crate::look_around::mark(&session_id);
+    }
+    if tidy {
+        crate::memory_tidy::mark(&session_id);
     }
 
     tokio::spawn(async move {
@@ -572,7 +578,7 @@ pub async fn start(
         // Applied before the prompt and not waited on: each is a request the agent answers in
         // order, and the prompt queued behind them cannot overtake them on one command channel.
         let mut permission_mode = automation.permission_mode.clone();
-        if look_around {
+        if look_around || tidy {
             let modes = crate::task_runner::capabilities(
                 result.models.as_ref(),
                 result.modes.as_ref(),
@@ -685,6 +691,11 @@ pub async fn finish_for_session(
     // A run that left a question waits on the user, however the turn ended.
     let (status, error) = match stop_reason.as_str() {
         _ if crate::asks::waiting(&session_id) => (AutomationRunStatus::Waiting, None),
+        // A tidy-up whose rewrite was refused changed nothing, whatever the agent says after.
+        _ if crate::memory_tidy::failure(&session_id).is_some() => (
+            AutomationRunStatus::Failed,
+            crate::memory_tidy::failure(&session_id),
+        ),
         "end_turn" => (AutomationRunStatus::Succeeded, None),
         other => (
             AutomationRunStatus::Failed,
@@ -703,6 +714,10 @@ pub async fn finish_for_session(
     if crate::look_around::is(&session_id) {
         let succeeded = matches!(status, AutomationRunStatus::Succeeded);
         crate::look_around::finished(store, stdout, &run, succeeded).await;
+    }
+    if crate::memory_tidy::is(&session_id) {
+        let succeeded = matches!(status, AutomationRunStatus::Succeeded);
+        crate::memory_tidy::finished(store, &run.automation_id, succeeded).await;
     }
     trim_in_background(store, &run.project_path);
 }
@@ -784,9 +799,13 @@ fn due_now(conn: &Connection, floor: DateTime<Utc>, now: DateTime<Utc>) -> Vec<S
             if automations::is_running(conn, &automation.id) {
                 return false;
             }
-            let since = automations::last_fired_at(conn, &automation.id)
-                .unwrap_or(floor)
-                .max(floor);
+            // A tidy-up is the exception: a night missed while the server was down is caught up
+            // as soon as it starts.
+            let last = automations::last_fired_at(conn, &automation.id);
+            let since = match automation.kind {
+                maestro_protocol::AutomationKind::MemoryTidy => last.unwrap_or(floor),
+                _ => last.unwrap_or(floor).max(floor),
+            };
             automations::next_due(expression, &automation.timezone, since)
                 .is_some_and(|next| next <= now)
         })
@@ -805,7 +824,14 @@ pub async fn tick(store: &Store, floor: DateTime<Utc>, spawner: Spawner<'_>) {
                 send_diag("warn", format!("[automation] {e}"));
             }
         }
-        due
+        // A tidy-up with nothing new to tidy is passed over, its occurrence spent all the same.
+        due.into_iter()
+            .filter(|id| {
+                !id.starts_with(crate::memory_tidy::ID_PREFIX)
+                    || crate::memory_tidy::home_of(&conn, id)
+                        .is_some_and(|home| crate::memory_tidy::worth_running(&home))
+            })
+            .collect::<Vec<_>>()
     };
 
     let Spawner {

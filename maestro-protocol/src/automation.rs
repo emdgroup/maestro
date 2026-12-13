@@ -33,6 +33,10 @@ pub enum AutomationKind {
     /// A bot's look-around: read-only, its prompt the focus, its output suggestions. One per bot,
     /// left out of the Automations page. See phase 3 of `docs/bots-plan.md`.
     LookAround,
+    /// A bot's memory tidy-up: its only tool `rewrite_memory`, its prompt composed from the bot's
+    /// memory files when it runs. One per bot, made with the bot, left out of the Automations
+    /// page. See phase 4 of `docs/bots-plan.md`.
+    MemoryTidy,
 }
 
 /// One automation, whole.

@@ -589,11 +589,45 @@ pub(crate) async fn dispatch_message(
                     crate::bots_summary::midnight(now),
                 )?;
                 crate::bots_summary::from_projects(&*projects.lock().await, &mut summary, now)?;
-                crate::bots_summary::remembered(&mut summary, &now.format("%Y-%m-%d").to_string());
+                crate::bots_summary::remembered(
+                    &mut summary,
+                    &now.format("%Y-%m-%d").to_string(),
+                    crate::bots_summary::midnight(now),
+                );
                 crate::bots_summary::finish(&mut summary, &request.project_paths);
                 Ok(ServerResponse::BotsSummaryOk(summary))
             };
             reply(stdout, &Box::pin(read).await.unwrap_or_else(error_response)).await;
+        }
+
+        ServerRequest::LastMemoryTidy(request) => {
+            let response = match automation_store {
+                Some(store) => crate::bots::get(&*store.lock().await, &request.bot_id).map(|bot| {
+                    ServerResponse::LastMemoryTidyOk(maestro_protocol::LastMemoryTidy {
+                        tidy: bot.and_then(|bot| {
+                            crate::memory_tidy::last(&crate::bots::home(
+                                &bot.project_path,
+                                &bot.slug,
+                            ))
+                        }),
+                    })
+                }),
+                None => Err(crate::automations::UNAVAILABLE.to_string()),
+            };
+            reply(stdout, &response.unwrap_or_else(error_response)).await;
+        }
+
+        ServerRequest::UndoMemoryTidy(request) => {
+            let response = match automation_store {
+                Some(store) => crate::bots::get(&*store.lock().await, &request.bot_id)
+                    .and_then(|bot| bot.ok_or_else(|| "This bot no longer exists".to_string()))
+                    .and_then(|bot| {
+                        crate::memory_tidy::undo(&crate::bots::home(&bot.project_path, &bot.slug))
+                    })
+                    .map(|()| ServerResponse::UndoMemoryTidyOk),
+                None => Err(crate::automations::UNAVAILABLE.to_string()),
+            };
+            reply(stdout, &response.unwrap_or_else(error_response)).await;
         }
 
         ServerRequest::DismissSuggestion(request) => {

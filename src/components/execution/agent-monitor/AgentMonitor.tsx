@@ -14,6 +14,7 @@ import { motion } from "framer-motion";
 import { useShallow } from "zustand/shallow";
 import {
   BotOff,
+  Brain,
   ChevronDown,
   ChevronRight,
   Clock,
@@ -583,15 +584,18 @@ function BotCard({
           {shown.map((session) => {
             const run = runOf(session);
             const look = run?.automation_id === `look-around-${bot.id}`;
+            const tidy = run?.automation_id === `memory-tidy-${bot.id}`;
             const title = look
               ? "Look-around"
-              : (run?.automation_name ?? session.session_name ?? "Session");
+              : tidy
+                ? "Memory tidy-up"
+                : (run?.automation_name ?? session.session_name ?? "Session");
             return (
               <BotRunRow
                 key={session.session_id}
                 session={session}
                 label={run?.ordinal != null ? `${title} #${run.ordinal}` : title}
-                icon={look ? Eye : run ? Clock : MessageSquare}
+                icon={look ? Eye : tidy ? Brain : run ? Clock : MessageSquare}
                 isSelected={session.session_id === selectedSessionId}
                 onSelect={onSelect}
                 onClose={onClose}

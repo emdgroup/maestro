@@ -66,7 +66,11 @@ pub fn from_automations(
     midnight: DateTime<Utc>,
 ) -> Result<(), String> {
     let mut statement = conn
-        .prepare("SELECT * FROM automations WHERE bot_id IS NOT NULL")
+        // The tidy-up is upkeep, shown in Today as what it changed rather than as a run.
+        .prepare(
+            "SELECT * FROM automations
+              WHERE bot_id IS NOT NULL AND kind IS NOT 'memory_tidy'",
+        )
         .map_err(fail)?;
     let automations = statement
         .query_map([], row_to_automation)
@@ -91,7 +95,8 @@ pub fn from_automations(
         .prepare(
             "SELECT r.id, a.bot_id, a.kind, r.automation_name, r.ordinal, r.status, r.started_at
                FROM runs r JOIN automations a ON a.id = r.automation_id
-              WHERE a.bot_id IS NOT NULL ORDER BY r.started_at DESC",
+              WHERE a.bot_id IS NOT NULL AND a.kind IS NOT 'memory_tidy'
+              ORDER BY r.started_at DESC",
         )
         .map_err(fail)?;
     let runs = statement
@@ -278,9 +283,9 @@ pub fn midnight(now: DateTime<Local>) -> DateTime<Utc> {
         .map_or_else(|| now.with_timezone(&Utc), |at| at.with_timezone(&Utc))
 }
 
-/// The lines each bot remembered today, by the date `remember` writes on them, and when the last
-/// file holding one was written.
-pub fn remembered(summary: &mut BotsSummary, today: &str) {
+/// Each bot's tidy-up today, and the lines it remembered today, by the date `remember` writes
+/// on them, at the time the last file holding one was written.
+pub fn remembered(summary: &mut BotsSummary, today: &str, midnight: DateTime<Utc>) {
     let prefix = format!("- {today} · ");
     for glance in &summary.bots {
         let home = crate::bots::home(&glance.bot.project_path, &glance.bot.slug);
@@ -297,6 +302,17 @@ pub fn remembered(summary: &mut BotsSummary, today: &str) {
                 count += lines;
                 let written = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
                 last = last.max(written);
+            }
+        }
+        if let Some(tidy) = crate::memory_tidy::last(&home).filter(|t| !t.undone) {
+            if parse(&tidy.at).is_some_and(|at| at >= midnight) {
+                summary.today.push(BotEvent {
+                    at: tidy.at.clone(),
+                    bot_id: glance.bot.id.clone(),
+                    kind: BotEventKind::TidiedMemory,
+                    label: crate::memory_tidy::delta(&tidy),
+                    count: 0,
+                });
             }
         }
         if count > 0 {
@@ -425,7 +441,7 @@ mod tests {
         let mut summary = BotsSummary::default();
         from_automations(&automations, &mut summary, midnight(now)).unwrap();
         from_projects(&projects, &mut summary, now).unwrap();
-        remembered(&mut summary, &today);
+        remembered(&mut summary, &today, midnight(now));
         finish(&mut summary, &[]);
 
         let glance = &summary.bots[0];

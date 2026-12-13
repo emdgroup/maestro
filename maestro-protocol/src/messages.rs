@@ -115,6 +115,10 @@ pub enum ServerRequest {
     DismissSuggestion(SettleSuggestionRequest),
     /// Every bot on this machine, what they wait on, suggest and started, and what they did today.
     BotsSummary(BotsSummaryRequest),
+    /// A bot's last memory tidy-up that changed anything.
+    LastMemoryTidy(MemoryTidyRequest),
+    /// Put back what a bot's last tidy-up changed, keeping lines remembered since.
+    UndoMemoryTidy(MemoryTidyRequest),
     /// What a conversation's recorded turns used, oldest first.
     SessionUsage(SessionUsageRequest),
     /// Recorded turns after a turn id, oldest first, a page at a time: how the app mirrors usage.
@@ -300,6 +304,8 @@ pub enum ServerResponse {
     StartSuggestionOk(Task),
     DismissSuggestionOk,
     BotsSummaryOk(BotsSummary),
+    LastMemoryTidyOk(LastMemoryTidy),
+    UndoMemoryTidyOk,
     SessionUsageOk(SessionUsageResponse),
     UsageTurnsOk(UsageTurnsResponse),
     UsageHoursOk(UsageHoursResponse),
@@ -479,6 +485,8 @@ impl ServerResponse {
             | Self::StartSuggestionOk(_)
             | Self::DismissSuggestionOk
             | Self::BotsSummaryOk(_)
+            | Self::LastMemoryTidyOk(_)
+            | Self::UndoMemoryTidyOk
             | Self::SessionUsageOk(_)
             | Self::UsageTurnsOk(_)
             | Self::UsageHoursOk(_)

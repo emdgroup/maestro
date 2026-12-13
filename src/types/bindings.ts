@@ -505,6 +505,10 @@ export const commands = {
 	 * every project it holds.
 	 */
 	getBotsSummary: (connection: ConnectionKey, options?: InvokeOptions) => typedError<BotsDashboard, string>(__TAURI_INVOKE("get_bots_summary", { connection }, options)),
+	/** The bot's last memory tidy-up that changed anything, undone or not. */
+	lastMemoryTidy: (projectId: number, botId: string, options?: InvokeOptions) => typedError<MemoryTidy | null, string>(__TAURI_INVOKE("last_memory_tidy", { projectId, botId }, options)),
+	/** Put back what the bot's last tidy-up changed, keeping the lines remembered since. */
+	undoMemoryTidy: (projectId: number, botId: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("undo_memory_tidy", { projectId, botId }, options)),
 	listTemplates: (options?: InvokeOptions) => typedError<Template[], string>(__TAURI_INVOKE("list_templates", undefined, options)),
 	/** Create a template, or replace the one `id` names. */
 	saveTemplate: (id: number | null, name: string, tag: string | null, body: TemplateBody, options?: InvokeOptions) => typedError<Template, string>(__TAURI_INVOKE("save_template", { id, name, tag, body }, options)),
@@ -1526,7 +1530,13 @@ export type AutomationKind =
  *  A bot's look-around: read-only, its prompt the focus, its output suggestions. One per bot,
  *  left out of the Automations page. See phase 3 of `docs/bots-plan.md`.
  */
-"look_around";
+"look_around" | 
+/**
+ *  A bot's memory tidy-up: its only tool `rewrite_memory`, its prompt composed from the bot's
+ *  memory files when it runs. One per bot, made with the bot, left out of the Automations
+ *  page. See phase 4 of `docs/bots-plan.md`.
+ */
+"memory_tidy";
 
 export type AutomationRun = {
 	id: string,
@@ -1739,7 +1749,9 @@ export type BotEventKind =
 /**  `label` is the first question. */
 "asked" | 
 /**  `count` is the lines added to its memory today, `at` when the last was written. */
-"remembered";
+"remembered" | 
+/**  `label` is the lines it took out and put in, `−3 +1`. */
+"tidied_memory";
 
 export type BotGlance = {
 	bot: Bot,
@@ -2536,6 +2548,17 @@ export type McpTestResult = {
 	error?: string | null,
 };
 
+/**  What a memory tidy-up did, kept in the bot's `.history/` for Undo. */
+export type MemoryTidy = {
+	run_id: string,
+	/**  RFC 3339. */
+	at: string,
+	/**  What the bot says it did, in a sentence. */
+	note: string,
+	files: TidiedFile[],
+	undone?: boolean,
+};
+
 /**  Typed response for approve_task_and_merge IPC command */
 export type MergeResult = {
 	success: boolean,
@@ -3232,6 +3255,14 @@ export type TemplateBody = {
 } & AutomationTemplate;
 
 export type TerminalColorMode = "follow_theme" | "default";
+
+/**  One file a tidy-up changed. `None` is a file that did not exist on that side. */
+export type TidiedFile = {
+	/**  `MEMORY.md` or `memory/<topic>.md`, in the bot's home. */
+	path: string,
+	before?: string | null,
+	after?: string | null,
+};
 
 export type ToolCheckEntry = {
 	tool: string,

@@ -13,6 +13,9 @@ export const botQueryKeys = {
   asks: (projectId: number | null) => [...botQueryKeys.asksAll(), projectId] as const,
   suggestionsAll: () => [...botQueryKeys.base, "suggestions"] as const,
   suggestions: (projectId: number | null) => [...botQueryKeys.suggestionsAll(), projectId] as const,
+  tidyAll: () => [...botQueryKeys.base, "tidy"] as const,
+  tidy: (projectId: number, botId: string) =>
+    [...botQueryKeys.tidyAll(), projectId, botId] as const,
 };
 
 /** The project's bots, as the background server holds them. Asked on every read: no mirror. */
@@ -134,5 +137,27 @@ export function useBotsSummaryQuery(connection: ConnectionKey) {
     queryKey: [...projectQueryKeys.homeFor(connectionKeyStr(connection)), "bots"],
     queryFn: () => api.getBotsSummary(connection),
     refetchInterval: 15_000,
+  });
+}
+
+/** The bot's last memory tidy-up that changed anything. Refetched when any run changes. */
+export function useLastMemoryTidyQuery(projectId: number, botId: string) {
+  return useQuery({
+    queryKey: botQueryKeys.tidy(projectId, botId),
+    queryFn: () => api.lastMemoryTidy(projectId, botId),
+  });
+}
+
+/** Put back what the last tidy-up changed; lines remembered since stay. */
+export function useUndoMemoryTidyMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ projectId, botId }: { projectId: number; botId: string }) =>
+      api.undoMemoryTidy(projectId, botId),
+    onSuccess: (_data, { projectId, botId }) => {
+      void queryClient.invalidateQueries({ queryKey: botQueryKeys.tidy(projectId, botId) });
+      void queryClient.invalidateQueries({ queryKey: projectQueryKeys.home() });
+    },
+    onError: createErrorToastHandler("Failed to undo the tidy-up"),
   });
 }

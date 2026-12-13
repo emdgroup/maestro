@@ -267,8 +267,9 @@ pub(crate) fn canvas_payload(name: &str, arguments: &Value) -> Value {
 
 // --- Tool definitions ---
 
-/// The tools this session is offered: all of them, less the bot tools (memory and `suggest`)
-/// outside a bot. The gateway refuses `suggest` outside a look-around.
+/// The tools this session is offered: all of them, less the bot tools (memory, `suggest` and
+/// `rewrite_memory`) outside a bot. The gateway refuses `suggest` outside a look-around and
+/// `rewrite_memory` outside a tidy-up.
 fn listed(shim: &Shim) -> impl Iterator<Item = &'static Value> + '_ {
     tools().iter().filter(|tool| {
         shim.bot
@@ -276,7 +277,9 @@ fn listed(shim: &Shim) -> impl Iterator<Item = &'static Value> + '_ {
                 .get("name")
                 .and_then(Value::as_str)
                 .is_some_and(|name| {
-                    crate::bot_memory::MEMORY_TOOLS.contains(&name) || name == "suggest"
+                    crate::bot_memory::MEMORY_TOOLS.contains(&name)
+                        || name == "suggest"
+                        || name == "rewrite_memory"
                 })
     })
 }

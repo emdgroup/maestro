@@ -37,6 +37,7 @@ import { describeSchedule } from "../automations/schedule";
 import { describeNextRun } from "@/lib/format-utils";
 import { BotFields, describeRunsOn } from "./BotEditorDialog";
 import { BotMemoryTab, BotSoulTab } from "./BotFileTabs";
+import { MemoryUpkeepRail } from "./MemoryUpkeep";
 import { useNewSessionAs } from "@/hooks/useNewSessionAs";
 import { useLookAroundNow } from "@/hooks/useLookAroundNow";
 import {
@@ -85,6 +86,7 @@ function HomeTab({
   onNewAutomation,
   onNewSession,
   onEditLookAround,
+  onReviewMemory,
 }: {
   bot: Bot;
   projectId: number;
@@ -96,6 +98,7 @@ function HomeTab({
   onNewAutomation: () => void;
   onNewSession: () => void;
   onEditLookAround: () => void;
+  onReviewMemory: () => void;
 }) {
   const navigate = useNavigate();
   const { data: sessions } = useActiveSessionsQuery(projectId);
@@ -202,6 +205,9 @@ function HomeTab({
             now={now}
             onEdit={onEditLookAround}
           />
+        </div>
+        <div className="pt-3">
+          <MemoryUpkeepRail bot={bot} projectId={projectId} onReview={onReviewMemory} />
         </div>
       </div>
     </div>
@@ -447,6 +453,7 @@ export function BotPage({
           onNewAutomation={newAutomation}
           onNewSession={() => newSession.start(bot)}
           onEditLookAround={() => setLookAroundOpen(true)}
+          onReviewMemory={() => setTab("memory")}
         />
       )}
       <LookAroundDialog
@@ -489,7 +496,12 @@ export function BotPage({
         </div>
       )}
       {tab === "memory" && (
-        <BotMemoryTab bot={bot} projectPath={projectPath} connection={connection} />
+        <BotMemoryTab
+          bot={bot}
+          projectId={projectId}
+          projectPath={projectPath}
+          connection={connection}
+        />
       )}
       {tab === "soul" && <BotSoulTab bot={bot} projectPath={projectPath} connection={connection} />}
       {tab === "settings" && (

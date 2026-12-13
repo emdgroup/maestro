@@ -2245,7 +2245,7 @@
                       <svg class="i"><use href="#i-brain" /></svg
                       ><span
                         >Merged two duplicates and moved CI details to
-                        <span class="mono">memory/ci.md</span>. No tools, answer only.</span
+                        <span class="mono">memory/ci.md</span>.</span
                       ><span style="flex: 1"></span
                       ><button class="btn sm">
                         <svg class="i s"><use href="#i-undo" /></svg>Undo
@@ -2380,8 +2380,8 @@
                     A line that looks like a key or a token is refused.
                   </div>
                   <div style="padding: 3px 0">
-                    The tidy-up runs with every tool call refused, and the old file is kept for
-                    Undo.
+                    A tidy-up may only call <span class="mono">rewrite_memory</span>. One that keeps
+                    less than half the lines is refused, and the old files are kept for Undo.
                   </div>
                 </div>
                 <h4>
