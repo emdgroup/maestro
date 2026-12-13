@@ -12,13 +12,8 @@ import {
 } from "@/services/connection.service";
 import { createErrorToastHandler } from "@/lib/error-utils";
 import { plural } from "@/lib/format-utils";
-import { memoryLines, withoutLine } from "./memory";
+import { botHome, memoryLines, withoutLine } from "@/lib/bot-memory";
 import type { Bot, ConnectionKey } from "@/types/bindings";
-
-/** Where a bot's files are. Forward slashes work on every host, Windows included. */
-export function botHome(projectPath: string, bot: Bot): string {
-  return `${projectPath.replace(/[\\/]+$/, "")}/.maestro/bots/${bot.slug ?? ""}`;
-}
 
 /**
  * One of the bot's files, read and written with the commands the Files tab uses. Polled while shown,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { memoryLines, withoutLine } from "./memory";
+import { memoryLines, withoutLine } from "./bot-memory";
 
 describe("memoryLines", () => {
   it("reads the remember shape and keeps a hand-written line whole", () => {

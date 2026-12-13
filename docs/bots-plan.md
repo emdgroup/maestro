@@ -118,6 +118,7 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 | 1     | Preamble, memory tools, Bots page, "New session as"         | Built    |
 | 2     | `leave_question`: durable asks and Needs you                | Built    |
 | 3     | Look-around and Suggestions                                 | Built    |
+| 3c    | The Bot tab in a bot session's side panel                   | Built    |
 | 3b    | The Bots dashboard, one per connection                      | Locked   |
 | 4     | Memory upkeep                                               | Proposed |
 | 5     | Workers are tasks: queue, wake on outcome, usage-limit gate | Proposed |
@@ -383,6 +384,24 @@ automation, look-around or chat, the title without the bot's name, the run numbe
 and the age. The bot's avatar takes the ring of its most pressing session, as a session row's avatar does
 (no coloured edge), and the header ends on a group header's "1 needs you" pill or working dot. "New session as" and
 "Look around now" show on hover in the header.
+
+## Phase 3c: the Bot tab in a bot session's side panel
+
+Drawn in mock screen 3 from the start but left out of the phases until the phase 3 review; asked
+and built on 2026-12-13, before 3b.
+
+- **A bot's session leads with a Bot tab**, opened first; Overview and the rest follow. It is added
+  once the session's row names the bot, so it is not closeable and the user's pick of another tab
+  stands.
+- **Contents**: the bot's avatar, name and purpose; what started the session (the automation and
+  run, or "New session as"); how many memory lines it remembered; how many questions it left open
+  (this session's only); **Added this run**, the lines themselves; **Open <bot>'s page**.
+- **No "Memory read" row.** What `MEMORY.md` held when the session started is not kept anywhere, and
+  current counts would say something else.
+- **A line is the session's when its source names it**, as `remember` writes it (`run <automation>
+  #<n>` or `session <name>`), read from `MEMORY.md` and every topic file, polled while the tab is on
+  screen. A renamed session no longer finds its own lines.
+- **Forget it** removes the line from its file at once, with Undo in the toast.
 
 ## Phase 3b: the Bots dashboard, one per connection
 

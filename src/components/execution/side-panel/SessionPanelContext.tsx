@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { ArtifactFile, ConnectionKey } from "@/types/bindings";
+import type { ActiveSessionInfo, ArtifactFile, Bot, ConnectionKey } from "@/types/bindings";
 import type { CanvasSurface, PlanEntry, ToolCallItem } from "@/components/execution/activity/types";
 import type { PendingCanvasAwait } from "@/components/execution/activity/canvas/await-matching";
 import type { Annotation } from "@/store/annotationStore";
@@ -29,6 +29,8 @@ export interface SessionPanelValue {
   onImportCanvas: (path: string) => void;
   workingFiles: ArtifactFile[];
   taskId: number | null;
+  /** The bot the session runs as, with the session's row, for the Bot tab. */
+  botSession?: { bot: Bot; session: ActiveSessionInfo } | null;
   workspacePath: string;
   connection: ConnectionKey;
   planEntries?: PlanEntry[] | null;

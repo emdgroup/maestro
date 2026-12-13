@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { AskCard } from "@/components/common/AskCard";
-import { useAsksQuery } from "@/services/bot.service";
+import { useAsksQuery, useBotsQuery } from "@/services/bot.service";
 import { toast } from "sonner";
 import { useAcpActivity } from "../activity/useAcpActivity";
 import { useAcpSessionLifecycle } from "../activity/useAcpSessionLifecycle";
@@ -158,6 +158,9 @@ export function AgentActivityPanel({
   const { data: activeSessions } = useActiveSessionsQuery(selectedProject?.id);
   const sessionInfo = activeSessions?.find((s) => s.session_id === sessionId);
   const taskId = sessionInfo?.task_id ?? null;
+  const { data: bots } = useBotsQuery(selectedProject?.id ?? null);
+  const bot = bots?.find((b) => b.id === sessionInfo?.bot_id);
+  const botSession = bot && sessionInfo ? { bot, session: sessionInfo } : null;
   const startedAtMs = sessionInfo ? Date.parse(sessionInfo.started_at) : NaN;
 
   const isSessionActive = isSelected && activeTab === "agents";
@@ -259,6 +262,7 @@ export function AgentActivityPanel({
     unseenTabIds,
     markTabSeen,
   } = useSidePanelTabs({
+    isBot: botSession != null,
     hasPlan: !!sidePanelPlan,
     canvasMap: liveState.canvasMap,
     hasArtifacts: artifactFiles.length > 0,
@@ -692,6 +696,7 @@ export function AgentActivityPanel({
                   onImportCanvas: canvasImport.importFile,
                   workingFiles: artifactFiles,
                   taskId,
+                  botSession,
                   workspacePath,
                   connection,
                   planEntries: liveState.plan,

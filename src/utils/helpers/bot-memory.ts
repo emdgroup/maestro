@@ -1,3 +1,10 @@
+import type { Bot } from "@/types/bindings";
+
+/** Where a bot's files are. Forward slashes work on every host, Windows included. */
+export function botHome(projectPath: string, bot: Bot): string {
+  return `${projectPath.replace(/[\\/]+$/, "")}/.maestro/bots/${bot.slug ?? ""}`;
+}
+
 /** One line of `MEMORY.md` as `remember` writes it: `- <date> · <text> · <where>`. */
 export interface MemoryLine {
   /** The line as it is in the file, to remove it by. */
