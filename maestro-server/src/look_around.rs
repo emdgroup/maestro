@@ -247,7 +247,7 @@ fn state_name(state: SuggestionState) -> &'static str {
     }
 }
 
-fn from_row(row: &rusqlite::Row) -> rusqlite::Result<Suggestion> {
+pub(crate) fn from_row(row: &rusqlite::Row) -> rusqlite::Result<Suggestion> {
     let state: String = row.get("state")?;
     Ok(Suggestion {
         id: row.get("id")?,

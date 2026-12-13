@@ -398,7 +398,7 @@ pub fn validate_schedule(expression: &str, timezone: &str) -> Result<(), String>
     Ok(())
 }
 
-fn row_to_automation(row: &rusqlite::Row<'_>) -> rusqlite::Result<Automation> {
+pub(crate) fn row_to_automation(row: &rusqlite::Row<'_>) -> rusqlite::Result<Automation> {
     let workspace: String = row.get("workspace")?;
     Ok(Automation {
         id: row.get("id")?,
@@ -430,7 +430,7 @@ fn row_to_automation(row: &rusqlite::Row<'_>) -> rusqlite::Result<Automation> {
 }
 
 /// Fill in when each of these next comes round, so no client has to parse cron.
-fn with_next_due(mut automations: Vec<Automation>) -> Vec<Automation> {
+pub(crate) fn with_next_due(mut automations: Vec<Automation>) -> Vec<Automation> {
     let now = Utc::now();
     for automation in &mut automations {
         automation.next_due_at = automation

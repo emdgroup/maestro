@@ -576,6 +576,26 @@ pub(crate) async fn dispatch_message(
             reply(stdout, &response.unwrap_or_else(error_response)).await;
         }
 
+        ServerRequest::BotsSummary(request) => {
+            let read = async {
+                let (Some(automations), Some(projects)) = (automation_store, project_store) else {
+                    return Err(crate::automations::UNAVAILABLE.to_string());
+                };
+                let now = chrono::Local::now();
+                let mut summary = maestro_protocol::BotsSummary::default();
+                crate::bots_summary::from_automations(
+                    &*automations.lock().await,
+                    &mut summary,
+                    crate::bots_summary::midnight(now),
+                )?;
+                crate::bots_summary::from_projects(&*projects.lock().await, &mut summary, now)?;
+                crate::bots_summary::remembered(&mut summary, &now.format("%Y-%m-%d").to_string());
+                crate::bots_summary::finish(&mut summary, &request.project_paths);
+                Ok(ServerResponse::BotsSummaryOk(summary))
+            };
+            reply(stdout, &Box::pin(read).await.unwrap_or_else(error_response)).await;
+        }
+
         ServerRequest::DismissSuggestion(request) => {
             let path = crate::project_path::canonical_project_path(&request.project_path);
             let dismissed = match automation_store {
@@ -1276,13 +1296,21 @@ pub(crate) async fn dispatch_message(
                 if let Some(store) = project_store {
                     summaries.project_store(&*store.lock().await)?;
                 }
-                let running_runs = match automation_store {
+                let mut bot_questions = 0;
+                if let Some(store) = project_store {
+                    bot_questions = crate::bots_summary::open_questions(&*store.lock().await)?;
+                }
+                let (running_runs, bots, bot_suggestions) = match automation_store {
                     Some(store) => {
                         let conn = store.lock().await;
                         summaries.automations(&conn)?;
-                        crate::automations::count_running(&conn)
+                        (
+                            crate::automations::count_running(&conn),
+                            crate::bots_summary::all_bots(&conn)?,
+                            crate::bots_summary::open_suggestions(&conn)?,
+                        )
                     }
-                    None => 0,
+                    None => (0, Vec::new(), 0),
                 };
                 summaries.sessions(sessions).await;
                 let locks = stdout
@@ -1291,7 +1319,11 @@ pub(crate) async fn dispatch_message(
                     .list_projects(summaries.lock_query())
                     .await;
                 summaries.locks(locks);
-                Ok::<_, String>((summaries.into_vec(), running_runs))
+                Ok::<_, String>((
+                    summaries.into_vec(),
+                    running_runs,
+                    (bots, bot_questions, bot_suggestions),
+                ))
             })
             .await;
             let live_sessions = sessions.len();
@@ -1299,13 +1331,16 @@ pub(crate) async fn dispatch_message(
             // `autostart::current` runs systemctl and crontab, which do not belong on the loop.
             tokio::spawn(async move {
                 let response = match read {
-                    Ok((projects, running_runs)) => {
+                    Ok((projects, running_runs, (bots, bot_questions, bot_suggestions))) => {
                         let autostart = tokio::task::spawn_blocking(crate::autostart::current)
                             .await
                             .unwrap_or(None);
                         ServerResponse::HomeSummaryOk(maestro_protocol::HomeSummaryResponse {
                             status: server_status(live_sessions, running_runs, autostart),
                             projects,
+                            bots,
+                            bot_questions,
+                            bot_suggestions,
                         })
                     }
                     Err(e) => error_response(e),

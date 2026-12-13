@@ -62,7 +62,7 @@ pub fn home(project_path: &str, slug: &str) -> PathBuf {
         .join(slug)
 }
 
-fn row_to_bot(row: &rusqlite::Row<'_>) -> rusqlite::Result<Bot> {
+pub(crate) fn row_to_bot(row: &rusqlite::Row<'_>) -> rusqlite::Result<Bot> {
     Ok(Bot {
         id: row.get("id")?,
         project_path: row.get("project_path")?,

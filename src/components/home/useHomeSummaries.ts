@@ -1,5 +1,5 @@
 import { connectionKeyStr } from "@/lib/connection-utils";
-import type { ConnectionKey, HomeProject } from "@/types/bindings";
+import type { Bot, ConnectionKey, HomeProject } from "@/types/bindings";
 import { useHomeSummaryQueries } from "@/services/project.service";
 import type { ProjectCard } from "./ProjectTile";
 
@@ -8,6 +8,9 @@ export interface ConnectionSummary {
   runningAutomations: number;
   server: { version: string; startedAt: string };
   hostname: string | null;
+  bots: Bot[];
+  botQuestions: number;
+  botSuggestions: number;
 }
 
 export function toCard(project: HomeProject): ProjectCard {
@@ -37,6 +40,9 @@ export function useHomeSummaries(connections: ConnectionKey[]): Map<string, Conn
       runningAutomations: data.running_runs,
       server: { version: data.version, startedAt: data.started_at },
       hostname: data.hostname ?? null,
+      bots: data.bots,
+      botQuestions: data.bot_questions,
+      botSuggestions: data.bot_suggestions,
     });
   });
   return summaries;

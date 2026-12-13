@@ -163,3 +163,64 @@ pub async fn dismiss_suggestion(
     )
     .await
 }
+
+/// A project the Bots dashboard names, and this app's id for it when it has one.
+#[derive(Debug, Clone, serde::Serialize, specta::Type)]
+pub struct BotsProject {
+    pub project_id: Option<i32>,
+    pub path: String,
+    /// The folder's name.
+    pub name: String,
+}
+
+#[derive(Debug, serde::Serialize, specta::Type)]
+pub struct BotsDashboard {
+    pub summary: maestro_protocol::BotsSummary,
+    /// Every project the summary's bots are in.
+    pub projects: Vec<BotsProject>,
+}
+
+/// Every bot on one connection, for the Bots dashboard. One round trip: the daemon answers from
+/// every project it holds.
+#[tauri::command]
+pub async fn get_bots_summary(
+    app_state: State<'_, Arc<AppState>>,
+    connection: crate::acp::ConnectionKey,
+) -> Result<BotsDashboard, String> {
+    let recent: Vec<(i32, String)> = {
+        let conn = app_state.db()?;
+        crate::project::crud::fetch_projects_from_db(&conn, connection)?
+            .into_iter()
+            .map(|project| (project.id, project.path))
+            .collect()
+    };
+    let summary = query_via_server(
+        connection,
+        &app_state,
+        ServerRequest::BotsSummary(maestro_protocol::BotsSummaryRequest {
+            project_paths: recent.iter().map(|(_, path)| path.clone()).collect(),
+        }),
+        reply!(ServerResponse::BotsSummaryOk(summary) => summary),
+    )
+    .await?;
+    let mut paths: Vec<&String> = summary
+        .bots
+        .iter()
+        .map(|glance| &glance.bot.project_path)
+        .collect();
+    paths.sort();
+    paths.dedup();
+    let projects = paths
+        .into_iter()
+        .map(|path| BotsProject {
+            project_id: recent.iter().find(|(_, p)| p == path).map(|(id, _)| *id),
+            name: path
+                .rsplit(['/', '\\'])
+                .find(|part| !part.is_empty())
+                .unwrap_or(path)
+                .to_string(),
+            path: path.clone(),
+        })
+        .collect();
+    Ok(BotsDashboard { summary, projects })
+}

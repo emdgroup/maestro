@@ -21,6 +21,7 @@ mod automations;
 mod autostart;
 mod bot_memory;
 mod bots;
+mod bots_summary;
 mod client_sink;
 mod daemon;
 mod dispatch;

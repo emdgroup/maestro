@@ -500,6 +500,11 @@ export const commands = {
 	startSuggestion: (projectId: number, suggestionId: number, options?: InvokeOptions) => typedError<number, string>(__TAURI_INVOKE("start_suggestion", { projectId, suggestionId }, options)),
 	/** Dismiss one, so the bot's next look-around is told never to suggest it again. */
 	dismissSuggestion: (projectId: number, suggestionId: number, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("dismiss_suggestion", { projectId, suggestionId }, options)),
+	/**
+	 * Every bot on one connection, for the Bots dashboard. One round trip: the daemon answers from
+	 * every project it holds.
+	 */
+	getBotsSummary: (connection: ConnectionKey, options?: InvokeOptions) => typedError<BotsDashboard, string>(__TAURI_INVOKE("get_bots_summary", { connection }, options)),
 	listTemplates: (options?: InvokeOptions) => typedError<Template[], string>(__TAURI_INVOKE("list_templates", undefined, options)),
 	/** Create a template, or replace the one `id` names. */
 	saveTemplate: (id: number | null, name: string, tag: string | null, body: TemplateBody, options?: InvokeOptions) => typedError<Template, string>(__TAURI_INVOKE("save_template", { id, name, tag, body }, options)),
@@ -1717,6 +1722,76 @@ export type Bot = {
 	created_at?: string,
 };
 
+export type BotEvent = {
+	/**  RFC 3339. */
+	at: string,
+	bot_id: string,
+	kind: BotEventKind,
+	label?: string,
+	count?: number,
+};
+
+export type BotEventKind = 
+/**  `label` is the run, `Nightly #3`. */
+"run_started" | 
+/**  `count` is what it suggested. */
+"looked_around" | 
+/**  `label` is the first question. */
+"asked" | 
+/**  `count` is the lines added to its memory today, `at` when the last was written. */
+"remembered";
+
+export type BotGlance = {
+	bot: Bot,
+	/**  When the run going now started. */
+	running_since?: string | null,
+	last_run_at?: string | null,
+	/**  The next scheduled run of any of its automations, its look-around included. */
+	next_run_at?: string | null,
+	next_look_around_at?: string | null,
+	/**  It has automations and every one is switched off. */
+	paused?: boolean,
+	/**  What its sessions cost each of the last 7 days, today last. */
+	cost: (number | null)[],
+};
+
+export type BotTask = {
+	project_path: string,
+	id: number,
+	title: string,
+	bot_id: string,
+	status: TaskStatus,
+};
+
+export type BotsDashboard = {
+	summary: BotsSummary,
+	/**  Every project the summary's bots are in. */
+	projects: BotsProject[],
+};
+
+/**  A project the Bots dashboard names, and this app's id for it when it has one. */
+export type BotsProject = {
+	project_id?: number | null,
+	path: string,
+	/**  The folder's name. */
+	name: string,
+};
+
+export type BotsSummary = {
+	/**  By name. */
+	bots: BotGlance[],
+	/**  The bots' questions nobody has answered or dismissed, newest first. */
+	asks: Ask[],
+	/**  Open, newest first. */
+	suggestions: Suggestion[],
+	/**  Tasks a bot started that are not done, cancelled or archived. */
+	tasks: BotTask[],
+	/**  What the bots did today, by this machine's clock, newest first. */
+	today: BotEvent[],
+	/**  The run each open ask was asked in, `Nightly #3`, by run id. */
+	runs?: { [key in string]: string },
+};
+
 export type BranchList = {
 	local: string[],
 	remote: string[],
@@ -2120,6 +2195,11 @@ export type HomeSummary = {
 	/**  This machine's name, for This computer only. */
 	hostname?: string | null,
 	projects: HomeProject[],
+	/**  Every bot on the connection, by name. */
+	bots: Bot[],
+	/**  The bots' questions nobody has answered yet. */
+	bot_questions: number,
+	bot_suggestions: number,
 };
 
 /**  Returned to frontend via IPC — NEVER includes raw token (per D-01 security constraint) */

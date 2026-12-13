@@ -112,6 +112,7 @@ pub fn create_builder() -> Builder<tauri::Wry> {
         crate::project::bots::list_suggestions,
         crate::project::bots::start_suggestion,
         crate::project::bots::dismiss_suggestion,
+        crate::project::bots::get_bots_summary,
         crate::templates::list_templates,
         crate::templates::save_template,
         crate::templates::delete_template,

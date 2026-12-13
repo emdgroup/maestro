@@ -2,7 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/tauri-utils";
 import { createErrorToastHandler } from "@/lib/error-utils";
 import { automationQueryKeys } from "@/services/automation.service";
-import type { Bot } from "@/types/bindings";
+import { connectionKeyStr } from "@/lib/connection-utils";
+import { projectQueryKeys } from "@/services/project.service";
+import type { Bot, ConnectionKey } from "@/types/bindings";
 
 export const botQueryKeys = {
   base: ["bots"] as const,
@@ -120,5 +122,17 @@ export function useDismissSuggestionMutation() {
       void queryClient.invalidateQueries({ queryKey: botQueryKeys.suggestions(projectId) });
     },
     onError: createErrorToastHandler("Failed to dismiss the suggestion"),
+  });
+}
+
+/**
+ * Every bot on one connection, for the Bots dashboard. Under Home's key, so whatever refreshes
+ * Home's summaries (a task, a run, an ask or a suggestion changing) refreshes this too.
+ */
+export function useBotsSummaryQuery(connection: ConnectionKey) {
+  return useQuery({
+    queryKey: [...projectQueryKeys.homeFor(connectionKeyStr(connection)), "bots"],
+    queryFn: () => api.getBotsSummary(connection),
+    refetchInterval: 15_000,
   });
 }

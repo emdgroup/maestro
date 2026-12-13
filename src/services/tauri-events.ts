@@ -109,6 +109,7 @@ export function useServerEventSync(projectId: number | undefined) {
       "automation-run-changed",
       "project-locks-changed",
       "asks-changed",
+      "suggestions-changed",
     ]) {
       on(event, () => invalidate(projectQueryKeys.home()));
     }

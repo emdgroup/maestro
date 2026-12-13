@@ -130,7 +130,7 @@ pub fn insert(conn: &Connection, ask: NewAsk) -> Result<i32, String> {
     Ok(conn.last_insert_rowid() as i32)
 }
 
-fn from_row(row: &rusqlite::Row) -> rusqlite::Result<Ask> {
+pub(crate) fn from_row(row: &rusqlite::Row) -> rusqlite::Result<Ask> {
     let payload: String = row.get("payload")?;
     let payload: Value = serde_json::from_str(&payload).unwrap_or_default();
     let answer: Option<String> = row.get("answer")?;

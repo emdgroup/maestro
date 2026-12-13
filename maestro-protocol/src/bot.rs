@@ -116,3 +116,87 @@ pub struct SettleSuggestionRequest {
     pub project_path: String,
     pub suggestion_id: i32,
 }
+
+/// Every bot on this machine at a glance, for the Bots dashboard. Phase 3b of `docs/bots-plan.md`.
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+pub struct BotsSummaryRequest {
+    /// The client's own projects on this connection. A project path in the answer is given as the
+    /// client sent it when it canonicalizes to one of these, so the client can match it.
+    pub project_paths: Vec<String>,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize, PartialEq)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct BotsSummary {
+    /// By name.
+    pub bots: Vec<BotGlance>,
+    /// The bots' questions nobody has answered or dismissed, newest first.
+    pub asks: Vec<crate::Ask>,
+    /// Open, newest first.
+    pub suggestions: Vec<Suggestion>,
+    /// Tasks a bot started that are not done, cancelled or archived.
+    pub tasks: Vec<BotTask>,
+    /// What the bots did today, by this machine's clock, newest first.
+    pub today: Vec<BotEvent>,
+    /// The run each open ask was asked in, `Nightly #3`, by run id.
+    #[serde(default)]
+    pub runs: std::collections::BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct BotGlance {
+    pub bot: Bot,
+    /// When the run going now started.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub running_since: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_run_at: Option<String>,
+    /// The next scheduled run of any of its automations, its look-around included.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_run_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_look_around_at: Option<String>,
+    /// It has automations and every one is switched off.
+    #[serde(default)]
+    pub paused: bool,
+    /// What its sessions cost each of the last 7 days, today last.
+    pub cost: Vec<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct BotTask {
+    pub project_path: String,
+    pub id: i32,
+    pub title: String,
+    pub bot_id: String,
+    pub status: crate::TaskStatus,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum BotEventKind {
+    /// `label` is the run, `Nightly #3`.
+    RunStarted,
+    /// `count` is what it suggested.
+    LookedAround,
+    /// `label` is the first question.
+    Asked,
+    /// `count` is the lines added to its memory today, `at` when the last was written.
+    Remembered,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct BotEvent {
+    /// RFC 3339.
+    pub at: String,
+    pub bot_id: String,
+    pub kind: BotEventKind,
+    #[serde(default)]
+    pub label: String,
+    #[serde(default)]
+    pub count: u32,
+}

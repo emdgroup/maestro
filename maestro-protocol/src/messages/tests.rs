@@ -1032,6 +1032,9 @@ fn roundtrip_home_summary() {
                 ..ProjectSummary::default()
             },
         ],
+        bots: Vec::new(),
+        bot_questions: 1,
+        bot_suggestions: 4,
     });
     assert!(response.is_reply());
     for message in [request, AnyMessage::Response(response)] {

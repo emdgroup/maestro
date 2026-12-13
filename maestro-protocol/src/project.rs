@@ -328,6 +328,15 @@ pub struct HomeSummaryResponse {
     /// The requested projects and every one the server holds tasks, sessions or automations for,
     /// once each by canonical path.
     pub projects: Vec<ProjectSummary>,
+    /// Every bot on this machine, by name: Home stacks their avatars.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bots: Vec<crate::Bot>,
+    /// The bots' questions nobody has answered or dismissed yet.
+    #[serde(default)]
+    pub bot_questions: u32,
+    /// The bots' open suggestions.
+    #[serde(default)]
+    pub bot_suggestions: u32,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]

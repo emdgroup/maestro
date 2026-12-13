@@ -119,7 +119,7 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 | 2     | `leave_question`: durable asks and Needs you                | Built    |
 | 3     | Look-around and Suggestions                                 | Built    |
 | 3c    | The Bot tab in a bot session's side panel                   | Built    |
-| 3b    | The Bots dashboard, one per connection                      | Locked   |
+| 3b    | The Bots dashboard, one per connection                      | Built    |
 | 4     | Memory upkeep                                               | Proposed |
 | 5     | Workers are tasks: queue, wake on outcome, usage-limit gate | Proposed |
 | 6     | Templates and their skills                                  | Proposed |
@@ -444,6 +444,23 @@ Answers locked on 2026-12-13:
   avatars and the open question and suggestion counts. No extra request on Home.
 - **Tasks bots started shows no live chips yet**: id, title, bot, project and column. The chips
   arrive with phase 5, on the bot page and here at once.
+
+What the build settled (2026-12-13):
+
+- `BotsSummary` is `maestro-server/src/bots_summary.rs`, read from `automations.db` then
+  `projects.db`, never both locks at once. It takes the client's project paths, as `HomeSummary`
+  does, and answers every path as the client sent it, so the app matches projects without knowing
+  how the daemon canonicalizes. The app's `get_bots_summary` adds its project id to each.
+- A bot's state reads Needs you (an open question), Working (a run going), Paused (every
+  automation off), else Idle, which the mock did not draw.
+- A remembered line carries a date and no time, so Today shows one "remembered N lines" per bot,
+  at the time its last memory file holding one was written.
+- An ask's caption names its run (`asked 2 h ago in Morning CI digest #21`). It does not say
+  whether the run is still open: that needs the project's live sessions, which Home does not hold.
+  `Open the run` opens the project on the asking session, or its task.
+- The connection in the title is a control only when another attached connection has bots.
+- Clicking into a project (a bot row, a task, Open the run) opens it as a Home tile does, then
+  goes to the bot's page, the task or the session.
 
 ## Phase 4: memory upkeep
 

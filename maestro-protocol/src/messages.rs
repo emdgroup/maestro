@@ -113,6 +113,8 @@ pub enum ServerRequest {
     StartSuggestion(SettleSuggestionRequest),
     /// Dismiss a suggestion, so its bot never suggests it again.
     DismissSuggestion(SettleSuggestionRequest),
+    /// Every bot on this machine, what they wait on, suggest and started, and what they did today.
+    BotsSummary(BotsSummaryRequest),
     /// What a conversation's recorded turns used, oldest first.
     SessionUsage(SessionUsageRequest),
     /// Recorded turns after a turn id, oldest first, a page at a time: how the app mirrors usage.
@@ -297,6 +299,7 @@ pub enum ServerResponse {
     ListSuggestionsOk(SuggestionList),
     StartSuggestionOk(Task),
     DismissSuggestionOk,
+    BotsSummaryOk(BotsSummary),
     SessionUsageOk(SessionUsageResponse),
     UsageTurnsOk(UsageTurnsResponse),
     UsageHoursOk(UsageHoursResponse),
@@ -475,6 +478,7 @@ impl ServerResponse {
             | Self::ListSuggestionsOk(_)
             | Self::StartSuggestionOk(_)
             | Self::DismissSuggestionOk
+            | Self::BotsSummaryOk(_)
             | Self::SessionUsageOk(_)
             | Self::UsageTurnsOk(_)
             | Self::UsageHoursOk(_)
