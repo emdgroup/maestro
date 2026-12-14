@@ -384,7 +384,7 @@
     },
     {
       "name": "create_automation",
-      "description": "Create an automation in the current project, from scratch or from a template (see list_templates). With `template_id` the template's name, prompt and trigger are filled in first and any field you pass replaces them. Anything not given comes from the project's defaults, as in the editor. A schedule or webhook is live as soon as it is created, so tell the user what you made.",
+      "description": "Create an automation in the current project, from scratch or from a template (see list_templates). With `template_id` the template's name, prompt and trigger are filled in first and any field you pass replaces them. Anything not given comes from the project's defaults, as in the editor. A schedule or webhook is live as soon as it is created, so tell the user what you made. From a bot's session it is the bot's, and runs on the bot's agent unless you name one.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -453,13 +453,17 @@
             "type": "string",
             "enum": ["refuse", "queue", "parallel"],
             "description": "What a webhook delivery does while a run of this automation is already going."
+          },
+          "check": {
+            "type": ["string", "null"],
+            "description": "A shell command run before each scheduled run, in the project on its host, within 60 seconds. Exit 0 starts the run and passes it what the command printed; any other exit skips it, and so does the same output as the last run started with. Lets a frequent schedule cost nothing when there is nothing to do, for example `gh pr list --search \"status:failure\" --json number,title --jq '.[]'` every 10 minutes. Needs `cron`. Null for none."
           }
         }
       }
     },
     {
       "name": "update_automation",
-      "description": "Change an automation of the current project. Only the fields you pass are touched; pass null to clear `cron`. Set `enabled` to turn its schedule or webhook on or off. Every field means what it does in create_automation.",
+      "description": "Change an automation of the current project. Only the fields you pass are touched; pass null to clear `cron`. Set `enabled` to turn its schedule or webhook on or off. Every field means what it does in create_automation. From a bot's session, only that bot's own automations can be changed.",
       "inputSchema": {
         "type": "object",
         "required": ["id"],
@@ -516,13 +520,16 @@
           "webhook_overlap": {
             "type": "string",
             "enum": ["refuse", "queue", "parallel"]
+          },
+          "check": {
+            "type": ["string", "null"]
           }
         }
       }
     },
     {
       "name": "delete_automation",
-      "description": "Delete an automation of the current project. Its schedule and webhook stop. Past runs stay in the run history.",
+      "description": "Delete an automation of the current project. Its schedule and webhook stop. Past runs stay in the run history. From a bot's session, only that bot's own automations can be deleted.",
       "inputSchema": {
         "type": "object",
         "required": ["id"],

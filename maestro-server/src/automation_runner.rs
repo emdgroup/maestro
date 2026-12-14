@@ -955,24 +955,73 @@ fn due_now(conn: &Connection, floor: DateTime<Utc>, now: DateTime<Utc>) -> Vec<S
 
 /// One turn of the clock.
 pub async fn tick(store: &Store, floor: DateTime<Utc>, spawner: Spawner<'_>) {
+    use crate::automation_check::{self, Checked};
     let now = Utc::now();
-    let due = {
+    // What starts now, with its payload, and the runs of checks that could not run.
+    let mut starting: Vec<(String, Option<String>)> = Vec::new();
+    let mut failed_checks: Vec<(AutomationRun, String)> = Vec::new();
+    {
         let conn = store.lock().await;
+        for (automation_id, command, ran) in automation_check::finished() {
+            // Edited while its check ran: the old command's answer is not the new one's.
+            let current = automations::get(&conn, &automation_id).ok().flatten();
+            if current.and_then(|automation| automation.check).as_deref() != Some(command.as_str())
+            {
+                continue;
+            }
+            let last = automations::check_last(&conn, &automation_id);
+            match automation_check::decide(&command, &ran, last.as_deref()) {
+                Checked::Run(output) => {
+                    if let Some(output) = &output {
+                        if let Err(e) = automations::set_check_last(&conn, &automation_id, output) {
+                            send_diag("warn", format!("[automation] {automation_id}: {e}"));
+                        }
+                    }
+                    let payload = output.map(|output| automation_check::payload(&command, &output));
+                    starting.push((automation_id, payload));
+                }
+                Checked::Skip => send_diag(
+                    "info",
+                    format!("[automation] {automation_id}: its check found nothing to do"),
+                ),
+                Checked::Failed(reason) => {
+                    let opened = automations::get(&conn, &automation_id).and_then(|automation| {
+                        let automation = automation.ok_or("the automation is gone")?;
+                        automations::start_run(&conn, &automation, RunTrigger::Schedule)
+                    });
+                    match opened {
+                        Ok(run) => failed_checks.push((run, reason)),
+                        Err(e) => send_diag("warn", format!("[automation] {automation_id}: {e}")),
+                    }
+                }
+            }
+        }
+
         let due = due_now(&conn, floor, now);
         for automation_id in &due {
             if let Err(e) = automations::mark_fired(&conn, automation_id, now) {
                 send_diag("warn", format!("[automation] {e}"));
             }
         }
-        // A tidy-up with nothing new to tidy is passed over, its occurrence spent all the same.
-        due.into_iter()
-            .filter(|id| {
-                !id.starts_with(crate::memory_tidy::ID_PREFIX)
-                    || crate::memory_tidy::home_of(&conn, id)
-                        .is_some_and(|home| crate::memory_tidy::worth_running(&home))
-            })
-            .collect::<Vec<_>>()
-    };
+        for automation_id in due {
+            // A tidy-up with nothing new to tidy is passed over, its occurrence spent all the same.
+            if automation_id.starts_with(crate::memory_tidy::ID_PREFIX)
+                && !crate::memory_tidy::home_of(&conn, &automation_id)
+                    .is_some_and(|home| crate::memory_tidy::worth_running(&home))
+            {
+                continue;
+            }
+            // One with a check runs it first, and starts on the tick after it finishes.
+            let check = automations::get(&conn, &automation_id)
+                .ok()
+                .flatten()
+                .and_then(|automation| Some((automation.project_path, automation.check?)));
+            match check {
+                Some((dir, command)) => automation_check::spawn(&automation_id, &dir, &command),
+                None => starting.push((automation_id, None)),
+            }
+        }
+    }
 
     let Spawner {
         agents_with_spawn,
@@ -981,7 +1030,11 @@ pub async fn tick(store: &Store, floor: DateTime<Utc>, spawner: Spawner<'_>) {
         spawn_result_tx,
         project_store,
     } = spawner;
-    for automation_id in due {
+    for (run, reason) in failed_checks {
+        announce(stdout, &run).await;
+        fail(store, stdout, &run.id, reason).await;
+    }
+    for (automation_id, payload) in starting {
         send_diag(
             "info",
             format!("[automation] {automation_id} is due, starting it"),
@@ -990,7 +1043,7 @@ pub async fn tick(store: &Store, floor: DateTime<Utc>, spawner: Spawner<'_>) {
             store,
             &automation_id,
             RunTrigger::Schedule,
-            None,
+            payload,
             Spawner {
                 agents_with_spawn,
                 agent_connections,
@@ -1030,6 +1083,7 @@ mod tests {
             webhook_secret: None,
             bot_id: None,
             kind: Default::default(),
+            check: None,
         }
     }
 

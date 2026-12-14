@@ -71,6 +71,7 @@ fn id_samples() -> Vec<AnyMessage> {
             webhook_secret: None,
             bot_id: None,
             kind: Default::default(),
+            check: None,
             next_due_at: None,
         })),
         AnyMessage::Response(ServerResponse::TakeoverRequested(TakeoverRequested {

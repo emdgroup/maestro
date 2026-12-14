@@ -16,6 +16,7 @@ mod agent_gate;
 mod agent_restart;
 mod asks;
 mod auth;
+mod automation_check;
 mod automation_runner;
 mod automations;
 mod autostart;

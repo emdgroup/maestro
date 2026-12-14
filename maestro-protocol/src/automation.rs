@@ -93,6 +93,11 @@ pub struct Automation {
     /// Ignored on save of an automation that already exists.
     #[serde(default)]
     pub kind: AutomationKind,
+    /// A shell command run before each scheduled run, in the project on its host: exit 0 runs it,
+    /// with what the command printed as the run's payload; any other exit skips it, and so does
+    /// output identical to the last that started a run. Only a schedule has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub check: Option<String>,
     /// When this next comes round, RFC 3339. Computed on read and never stored — a stored one
     /// would be wrong the moment the clock or the timezone database moved.
     #[serde(default, skip_serializing_if = "Option::is_none")]

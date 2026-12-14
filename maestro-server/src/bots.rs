@@ -304,6 +304,7 @@ mod tests {
             webhook_secret: None,
             bot_id: bot_id.map(str::to_string),
             kind: Default::default(),
+            check: None,
         }
     }
 

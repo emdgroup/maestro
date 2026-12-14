@@ -122,7 +122,7 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 | 3b    | The Bots dashboard, one per connection                      | Built    |
 | 4     | Memory upkeep                                               | Built    |
 | 5     | Workers are tasks: queue, wake on outcome, usage-limit gate | Built    |
-| 5b    | A check before each run, bots that schedule their own work  | Proposed |
+| 5b    | A check before each run, bots that schedule their own work  | Built    |
 | 6     | Templates and their skills                                  | Proposed |
 | 7     | Docs                                                        | Proposed |
 
@@ -594,6 +594,33 @@ Answers locked on 2026-12-14:
   recorded; a check that cannot run or runs out of time is a failed run with the reason.
 - **An automation made from a bot's session is always the bot's.**
 - **A bot's session changes and deletes only the bot's own automations.**
+
+What the build settled (2026-12-14):
+
+- **A check runs off the clock's loop**, which also serves every client request. It starts on the
+  tick its automation comes due, and the run starts on the tick after it finishes, so up to a
+  minute later. An automation has one check going at a time; an occurrence that comes due while
+  one runs is spent.
+- **It runs in the project's directory**, also for an automation that works in a new worktree, in
+  the user's shell (`sh -c`, or `cmd /D /S /C` on Windows), through the same runner as a loop's
+  command checks. Its output is stdout and stderr as they came, the last 200 lines, capped at
+  100 KB like a webhook body, and fenced the same way under `## Check output`.
+- **"Could not run"** is the time limit, no exit code, or 126 and 127 from `sh` and 9009 from `cmd`
+  (cannot execute, not found). That is a failed run with trigger `schedule` and the output as its
+  error. Any other non-zero exit skips. `cmd /C` exits 1 for a command it cannot find, so on
+  Windows the check runs as `<command> & exit`, which hands back the real errorlevel. A check that
+  finishes after its automation's command was edited is dropped.
+- **Empty output is never the same as last time**, so a check that answers only with its exit
+  code runs every time it passes. A changed command forgets the last output.
+- **A check needs a schedule**: a save with a check and no cron is refused. The editor's "Only run
+  when" field sits under the schedule, and leaving Schedule clears the check and remembers it.
+  Stored as `check_command` and `check_last` by `V4_RUN_CHECKS`.
+- **The daemon says which bot is calling.** Its MCP gateway writes the session's bot into
+  `bot_id` on `create_automation`, `update_automation` and `delete_automation`, over anything the
+  agent passed. The app makes a new automation the bot's, on the bot's agent, model, effort and
+  permission mode unless the agent named an agent, and refuses a change or delete from a bot's
+  session to anything but that bot's own plain automations.
+- **Templates carry no check yet.** Phase 6 adds it to the bot templates that need one.
 
 Left for later: GitHub webhook filters on `X-GitHub-Event` and `action` (the signature check
 already exists), human review comments and a takeover pause in the pull request sweep, and moving

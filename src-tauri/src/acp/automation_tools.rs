@@ -36,7 +36,7 @@ const RUN_OPTION: &str = "run";
 
 /// What an agent may set on an automation. The id, the project path, `next_due_at` and the
 /// webhook secret are the server's.
-const AUTOMATION_FIELDS: [&str; 12] = [
+const AUTOMATION_FIELDS: [&str; 13] = [
     "name",
     "prompt",
     "agent_id",
@@ -49,6 +49,7 @@ const AUTOMATION_FIELDS: [&str; 12] = [
     "workspace",
     "webhook_enabled",
     "webhook_overlap",
+    "check",
 ];
 
 /// What an agent may set on a template's body. Name and tag are the template's own.
@@ -242,6 +243,7 @@ pub(super) async fn create_automation(
         webhook_secret: None,
         bot_id: None,
         kind: Default::default(),
+        check: None,
         next_due_at: None,
     };
 
@@ -259,8 +261,28 @@ pub(super) async fn create_automation(
         automation.webhook_overlap = body.webhook_overlap;
     }
 
-    let automation = overlay(&automation, arguments, &AUTOMATION_FIELDS)?;
+    let mut automation = overlay(&automation, arguments, &AUTOMATION_FIELDS)?;
+    automation.bot_id = session_bot(arguments).map(str::to_string);
     save(app_state, &project, automation).await
+}
+
+/// The bot the calling session runs as. The server writes it into the arguments of every
+/// automation tool call, over anything the agent passed.
+fn session_bot(arguments: &Value) -> Option<&str> {
+    arguments.get("bot_id").and_then(Value::as_str)
+}
+
+/// A bot's session changes only the bot's own automations, and never its hidden ones.
+fn own(arguments: &Value, automation: &Automation) -> Result<(), String> {
+    match session_bot(arguments) {
+        Some(bot)
+            if automation.bot_id.as_deref() != Some(bot)
+                || automation.kind != maestro_protocol::AutomationKind::Plain =>
+        {
+            Err(format!("{} is not this bot's to change", automation.id))
+        }
+        _ => Ok(()),
+    }
 }
 
 pub(super) async fn update_automation(
@@ -269,6 +291,7 @@ pub(super) async fn update_automation(
     arguments: &Value,
 ) -> Result<Value, String> {
     let (project, automation) = find_automation(app_state, session_id, arguments, "id").await?;
+    own(arguments, &automation)?;
     if !AUTOMATION_FIELDS
         .iter()
         .any(|field| arguments.get(*field).is_some())
@@ -285,6 +308,7 @@ pub(super) async fn delete_automation(
     arguments: &Value,
 ) -> Result<Value, String> {
     let (project, automation) = find_automation(app_state, session_id, arguments, "id").await?;
+    own(arguments, &automation)?;
     query_delete_automation_via_server(project.key, automation.id.clone(), app_state).await?;
     crate::core::emit_or_log(&app_state.app_handle, "automations-changed", ());
     Ok(json!({ "deleted": automation.id }))
@@ -632,6 +656,25 @@ pub(super) fn delete_template(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_bot_session_changes_only_its_own_automations() {
+        let automation = |bot: Option<&str>, kind: &str| -> Automation {
+            serde_json::from_value(json!({
+                "id": "a", "project_path": "/p", "name": "A", "prompt": "p",
+                "agent_id": "claude-acp", "timezone": "UTC", "enabled": true,
+                "workspace": { "mode": "repository" }, "webhook_enabled": false,
+                "webhook_overlap": "refuse", "bot_id": bot, "kind": kind,
+            }))
+            .expect("an automation")
+        };
+        let scout = json!({ "id": "a", "bot_id": "scout" });
+        assert!(own(&scout, &automation(Some("scout"), "plain")).is_ok());
+        assert!(own(&scout, &automation(Some("other"), "plain")).is_err());
+        assert!(own(&scout, &automation(None, "plain")).is_err());
+        assert!(own(&scout, &automation(Some("scout"), "look_around")).is_err());
+        assert!(own(&json!({ "id": "a" }), &automation(Some("scout"), "plain")).is_ok());
+    }
 
     #[test]
     fn overlay_writes_only_the_named_fields_and_clears_with_null() {

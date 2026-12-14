@@ -74,7 +74,7 @@ flowchart LR
 
 - **`automations.db`** holds `bots`, the `automations` rows (with `bot_id` and `kind`), `runs`
   (with `payload` and `gated_until`) and `suggestions`. Migrations: `V2_BOTS` (bots, kind,
-  suggestions) and `V3_GATED_RUNS`.
+  suggestions), `V3_GATED_RUNS` and `V4_RUN_CHECKS` (`check_command`, `check_last`).
 - **`projects.db`** holds the `asks`, `tasks.bot_id`, the session rows (whose meta carries
   `bot_id`), `agent_gates` and `usage_turns`. Migration: `V15_BOTS`.
 - **The bot's home** is `.maestro/bots/<slug>/` in the project, on whatever host the project lives
@@ -152,6 +152,17 @@ Any session's refused turn closes its agent's gate in `agent_gates` (existing lo
 run is recorded as `gated`, keeping its agent, payload and `gated_until`. On each tick,
 `resume_gated` starts every gated run whose gate has opened, in place. Try now opens the gate. A run
 refused mid-turn fails, and a gated copy with the same payload waits for the reset.
+
+### A check before each run, and automations a bot makes
+
+A scheduled automation may have a check: a shell command `automation_check` runs in the project,
+off the clock's loop, within 60 seconds, when the automation comes due. On the next tick, exit 0
+starts the run with what the command printed as its payload; the same output as the last run
+started with, or any other exit, skips it without a trace; a check that could not run is a failed
+run. A frequent schedule with a `gh` query thereby acts as an event trigger, with no relay and no
+tunnel. `create_automation` from a bot's session makes an automation of the bot, on its agent:
+the gateway writes the session's bot into the call, and the app lets a bot's session change or
+delete only that bot's own plain automations.
 
 ### Where bots show
 

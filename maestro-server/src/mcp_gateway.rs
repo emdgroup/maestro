@@ -376,8 +376,53 @@ pub(crate) async fn handle_host_tool_call(
         }
     }
 
-    let arguments = call.arguments.clone();
+    let mut arguments = call.arguments.clone();
+    if AUTOMATION_WRITE_TOOLS.contains(&call.name.as_str()) {
+        let bot_id = session
+            .project
+            .as_ref()
+            .and_then(|project| project.meta.bot_id.clone());
+        let bot = match (bot_id, automation_store) {
+            (Some(id), Some(store)) => crate::bots::get(&*store.lock().await, &id).ok().flatten(),
+            _ => None,
+        };
+        stamp_bot(&call.name, &mut arguments, bot.as_ref());
+    }
     forward(&call, arguments, reply_tx, pending_host_tools, stdout).await;
+}
+
+/// The automation tools that make, change or delete one.
+const AUTOMATION_WRITE_TOOLS: [&str; 3] = [
+    "create_automation",
+    "update_automation",
+    "delete_automation",
+];
+
+/// Say which bot, if any, the session calling an automation tool runs as, in `bot_id`: the host
+/// makes the automation that bot's, and lets it change only the bot's own. Never the agent's say,
+/// so whatever it passed there goes. A bot's new automation runs on the bot's agent unless the
+/// agent named one.
+fn stamp_bot(tool: &str, arguments: &mut Value, bot: Option<&maestro_protocol::Bot>) {
+    let Some(object) = arguments.as_object_mut() else {
+        return;
+    };
+    object.remove("bot_id");
+    let Some(bot) = bot else {
+        return;
+    };
+    object.insert("bot_id".into(), bot.id.clone().into());
+    if tool == "create_automation" && !object.contains_key("agent_id") {
+        object.insert("agent_id".into(), bot.agent_id.clone().into());
+        for (field, value) in [
+            ("model", &bot.model),
+            ("effort", &bot.effort),
+            ("permission_mode", &bot.permission_mode),
+        ] {
+            if let Some(value) = value {
+                object.entry(field).or_insert_with(|| value.clone().into());
+            }
+        }
+    }
 }
 
 /// Record a `leave_question` and mark the session waiting. Answers with the project's path.

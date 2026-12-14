@@ -81,6 +81,7 @@ pub fn ensure(conn: &Connection, bot: &Bot) -> Result<(), String> {
             webhook_secret: None,
             bot_id: Some(bot.id.clone()),
             kind: AutomationKind::Wake,
+            check: None,
         },
     )
     .map(|_| ())

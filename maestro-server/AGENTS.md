@@ -531,6 +531,12 @@ expression beside `webhook_enabled`, and the editor offers None, Schedule or Web
 choice. `enabled` is the row switch and pauses whichever it is, so the editor never writes it; with
 None there is nothing to pause, and the switch stays off.
 
+A scheduled automation may have a **check** (`automation_check.rs`, phase 5b of
+`docs/bots-plan.md`): a shell command run before each scheduled run, off the main loop since it
+may take up to a minute. Its result is picked up on the next tick, so a checked run starts a tick
+late. Exit 0 starts the run with the output as its payload, the same output as the last run
+started with skips it, and only a check that could not run leaves a run row.
+
 ## Native subagents are child sessions
 
 Maestro declares `clientCapabilities.subagents`, so an agent runs each subagent as an ACP child

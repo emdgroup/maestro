@@ -809,3 +809,45 @@ async fn memory_tools_write_the_bot_s_memory_and_refuse_a_plain_session() {
     ok(answer(session(), "forget", json!({ "text": "flakes" })).await);
     assert_eq!(std::fs::read_to_string(&memory).unwrap(), "");
 }
+
+#[test]
+fn an_automation_tool_from_a_bot_session_is_stamped_with_the_bot() {
+    let bot = maestro_protocol::Bot {
+        id: "b1".into(),
+        project_path: "/p".into(),
+        slug: "scout".into(),
+        name: "Scout".into(),
+        purpose: String::new(),
+        mascot: String::new(),
+        color: String::new(),
+        agent_id: "claude-acp".into(),
+        model: Some("opus".into()),
+        permission_mode: None,
+        effort: None,
+        created_at: String::new(),
+    };
+
+    let mut made = json!({ "name": "CI", "bot_id": "someone-else" });
+    stamp_bot("create_automation", &mut made, Some(&bot));
+    assert_eq!(
+        made["bot_id"], "b1",
+        "the session's bot, not the agent's say"
+    );
+    assert_eq!(made["agent_id"], "claude-acp");
+    assert_eq!(made["model"], "opus");
+
+    let mut named = json!({ "agent_id": "codex", "model": "o5" });
+    stamp_bot("create_automation", &mut named, Some(&bot));
+    assert_eq!(
+        named["agent_id"], "codex",
+        "an agent the caller named stays"
+    );
+    assert_eq!(named["model"], "o5");
+
+    let mut plain = json!({ "id": "a", "bot_id": "b1" });
+    stamp_bot("delete_automation", &mut plain, None);
+    assert!(
+        plain.get("bot_id").is_none(),
+        "a plain session cannot claim a bot"
+    );
+}

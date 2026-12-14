@@ -141,13 +141,25 @@ CREATE TABLE IF NOT EXISTS webhook_settings (
 ";
 
 /// Append only: a step, once released, is never edited, and a new one goes on the end.
-const MIGRATIONS: &[&str] = &[V1_AUTOMATIONS, crate::bots::V2_BOTS, V3_GATED_RUNS];
+const MIGRATIONS: &[&str] = &[
+    V1_AUTOMATIONS,
+    crate::bots::V2_BOTS,
+    V3_GATED_RUNS,
+    V4_RUN_CHECKS,
+];
 
 /// A run can wait on its agent's usage-limit gate: `payload` is what it starts with when the gate
 /// opens, and `gated_until` when that was expected.
 const V3_GATED_RUNS: &str = "
 ALTER TABLE runs ADD COLUMN payload TEXT;
 ALTER TABLE runs ADD COLUMN gated_until TEXT;
+";
+
+/// A command run before each scheduled run decides whether it starts, and `check_last` is what it
+/// printed the last time it started one, so the same output twice is nothing new.
+const V4_RUN_CHECKS: &str = "
+ALTER TABLE automations ADD COLUMN check_command TEXT;
+ALTER TABLE automations ADD COLUMN check_last TEXT;
 ";
 
 /// Columns added to tables that already existed on machines that had run a daemon, before the file
@@ -381,6 +393,17 @@ pub fn validate(automation: &Automation) -> Result<(), String> {
             )
         })?;
     }
+    if automation
+        .check
+        .as_deref()
+        .is_some_and(|check| !check.trim().is_empty())
+        && automation.cron.is_none()
+    {
+        return Err(format!(
+            "Automation '{}' has a check but no schedule, and only a scheduled run is checked",
+            automation.name
+        ));
+    }
     if automation.kind != AutomationKind::Plain && automation.bot_id.is_none() {
         return Err(format!(
             "Automation '{}' is a bot's and needs a bot",
@@ -436,6 +459,7 @@ pub(crate) fn row_to_automation(row: &rusqlite::Row<'_>) -> rusqlite::Result<Aut
             Some("wake") => AutomationKind::Wake,
             _ => AutomationKind::Plain,
         },
+        check: row.get("check_command")?,
     })
 }
 
@@ -511,8 +535,8 @@ pub fn save(
         "INSERT INTO automations (
             id, project_path, name, prompt, agent_id, cron, timezone, enabled,
             model, permission_mode, effort, workspace, created_at, updated_at, slug,
-            webhook_enabled, webhook_overlap, bot_id, kind
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            webhook_enabled, webhook_overlap, bot_id, kind, check_command
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
             name = excluded.name,
             prompt = excluded.prompt,
@@ -527,6 +551,10 @@ pub fn save(
             webhook_enabled = excluded.webhook_enabled,
             webhook_overlap = excluded.webhook_overlap,
             bot_id = excluded.bot_id,
+            -- A new check's first output is news, whatever the old one last printed.
+            check_last = CASE WHEN check_command IS excluded.check_command
+                              THEN check_last END,
+            check_command = excluded.check_command,
             updated_at = excluded.updated_at",
         params![
             automation.id,
@@ -553,6 +581,11 @@ pub fn save(
                 AutomationKind::MemoryTidy => Some("memory_tidy"),
                 AutomationKind::Wake => Some("wake"),
             },
+            automation
+                .check
+                .as_deref()
+                .map(str::trim)
+                .filter(|check| !check.is_empty()),
         ],
     )
     .map_err(|e| format!("cannot save the automation: {e}"))?;
@@ -1031,6 +1064,26 @@ pub fn set_payload(conn: &Connection, run_id: &str, payload: Option<&str>) -> Re
 }
 
 /// Whether this automation already has a run in flight, or one waiting on its agent's gate.
+/// What the automation's check printed the last time it started a run.
+pub fn check_last(conn: &Connection, automation_id: &str) -> Option<String> {
+    conn.query_row(
+        "SELECT check_last FROM automations WHERE id = ?",
+        [automation_id],
+        |row| row.get(0),
+    )
+    .ok()
+    .flatten()
+}
+
+pub fn set_check_last(conn: &Connection, automation_id: &str, output: &str) -> Result<(), String> {
+    conn.execute(
+        "UPDATE automations SET check_last = ? WHERE id = ?",
+        params![output, automation_id],
+    )
+    .map(|_| ())
+    .map_err(|e| format!("cannot record the check's output: {e}"))
+}
+
 pub fn is_running(conn: &Connection, automation_id: &str) -> bool {
     conn.query_row(
         "SELECT 1 FROM runs WHERE automation_id = ? AND status IN ('running', 'gated') LIMIT 1",
@@ -1224,6 +1277,7 @@ mod tests {
         conn.execute_batch(V1_AUTOMATIONS).expect("schema");
         conn.execute_batch(crate::bots::V2_BOTS).expect("bots");
         conn.execute_batch(V3_GATED_RUNS).expect("gated runs");
+        conn.execute_batch(V4_RUN_CHECKS).expect("checks");
         conn
     }
 
@@ -1345,6 +1399,7 @@ mod tests {
             webhook_secret: None,
             bot_id: None,
             kind: Default::default(),
+            check: None,
         }
     }
 
@@ -1466,6 +1521,7 @@ mod tests {
         conn.execute_batch(&migrated).expect("schema");
         conn.execute_batch(crate::bots::V2_BOTS).expect("bots");
         conn.execute_batch(V3_GATED_RUNS).expect("gated runs");
+        conn.execute_batch(V4_RUN_CHECKS).expect("checks");
 
         let saved = save(&conn, "/p", &automation("a", None)).expect("save");
         let run = start_run(&conn, &saved, RunTrigger::Schedule).expect("start");

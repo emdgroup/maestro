@@ -1516,6 +1516,12 @@ export type Automation = {
 	/**  Ignored on save of an automation that already exists. */
 	kind?: AutomationKind,
 	/**
+	 *  A shell command run before each scheduled run, in the project on its host: exit 0 runs it,
+	 *  with what the command printed as the run's payload; any other exit skips it, and so does
+	 *  output identical to the last that started a run. Only a schedule has one.
+	 */
+	check?: string | null,
+	/**
 	 *  When this next comes round, RFC 3339. Computed on read and never stored — a stored one
 	 *  would be wrong the moment the clock or the timezone database moved.
 	 */
