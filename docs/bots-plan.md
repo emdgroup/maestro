@@ -574,17 +574,26 @@ Proposed:
   fenced as data like a webhook body. Output identical to the last one that started a run skips
   the run as nothing new. A schedule every 5 minutes with `gh pr list --search "status:failure"
   --json number,title` is then a "CI failed" trigger, and the run is told which pull requests.
-- **A skip leaves no run row.** A check every 5 minutes would write 288 rows a day. The automation
-  keeps when it was last checked and what came of it: ran, nothing new, or the check failed (not
-  found, timed out), which shows as a warning on the Automations page and the bot's card.
+- **A skip leaves no run row.** A check every 5 minutes would write 288 rows a day. A check that
+  fails (not found, an error, the time limit) leaves a failed run row saying so.
 - **The editor** gets "Only run when" under the schedule: the command, with a hint that exit 0
   runs and that its output is passed on. The MCP automation tools take `check` too.
 - **A bot schedules its own work.** `create_automation` called from a bot's session makes an
   automation of that bot, as `create_task` makes a task of it: it shows on the bot's Automations
   tab and runs with the bot's preamble. Today it saves `bot_id: None`
-  (`src-tauri/src/acp/automation_tools.rs`).
+  (`src-tauri/src/acp/automation_tools.rs`). From a bot's session, `update_automation` and
+  `delete_automation` reach only that bot's own automations, and never its hidden ones.
 - Phase 6's templates use the check: the CI watcher runs every 10 minutes and only when a check
   finds a failing pull request.
+
+Answers locked on 2026-12-14:
+
+- **The check's output is the payload, and the same output twice is nothing new.** Exit 0 with
+  output identical to the last that started a run skips the run.
+- **Only a failed check leaves a run row.** A skip, for a non-zero exit or for nothing new, is not
+  recorded; a check that cannot run or runs out of time is a failed run with the reason.
+- **An automation made from a bot's session is always the bot's.**
+- **A bot's session changes and deletes only the bot's own automations.**
 
 Left for later: GitHub webhook filters on `X-GitHub-Event` and `action` (the signature check
 already exists), human review comments and a takeover pause in the pull request sweep, and moving
