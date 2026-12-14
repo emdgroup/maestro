@@ -122,6 +122,7 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 | 3b    | The Bots dashboard, one per connection                      | Built    |
 | 4     | Memory upkeep                                               | Built    |
 | 5     | Workers are tasks: queue, wake on outcome, usage-limit gate | Built    |
+| 5b    | A check before each run, bots that schedule their own work  | Proposed |
 | 6     | Templates and their skills                                  | Proposed |
 | 7     | Docs                                                        | Proposed |
 
@@ -553,6 +554,42 @@ What the build settled (2026-12-14):
 - Today shows a wake as `woke: <note>`, and the bot card labels its runs Wake. The Automations
   page shows a gated run as `waits until 14:00` with Try now.
 
+## Phase 5b: a check before each run, and bots that schedule their own work
+
+Drafted on 2026-12-14 from Orca's precheck, event triggers and PR watch. Orca's event triggers go
+through Orca Cloud, which receives GitHub, Linear and Slack events for every user. Maestro runs no
+relay, its webhooks need the user's own tunnel, and its forge tokens live in the app's keychain,
+not the daemon. A command run on the project's host, with that host's own `gh` or `glab` sign-in,
+gets most of the way there with none of the three. It applies to every automation, not only a
+bot's, so `automations-plan.md` points here.
+
+Proposed:
+
+- **A check on an automation.** An optional shell command, saved with the automation (`check`,
+  added by a migration). Before a scheduled run the daemon runs it in the project's directory on
+  the project's host, with a 60-second limit. Exit 0 runs the automation; any other exit, an error
+  or the time limit skips it. Run now bypasses the check, and so do the `answer` and `wake`
+  triggers and a webhook delivery, which are already the event.
+- **Its output can be the payload.** What the check prints, capped, becomes the run's payload,
+  fenced as data like a webhook body. Output identical to the last one that started a run skips
+  the run as nothing new. A schedule every 5 minutes with `gh pr list --search "status:failure"
+  --json number,title` is then a "CI failed" trigger, and the run is told which pull requests.
+- **A skip leaves no run row.** A check every 5 minutes would write 288 rows a day. The automation
+  keeps when it was last checked and what came of it: ran, nothing new, or the check failed (not
+  found, timed out), which shows as a warning on the Automations page and the bot's card.
+- **The editor** gets "Only run when" under the schedule: the command, with a hint that exit 0
+  runs and that its output is passed on. The MCP automation tools take `check` too.
+- **A bot schedules its own work.** `create_automation` called from a bot's session makes an
+  automation of that bot, as `create_task` makes a task of it: it shows on the bot's Automations
+  tab and runs with the bot's preamble. Today it saves `bot_id: None`
+  (`src-tauri/src/acp/automation_tools.rs`).
+- Phase 6's templates use the check: the CI watcher runs every 10 minutes and only when a check
+  finds a failing pull request.
+
+Left for later: GitHub webhook filters on `X-GitHub-Event` and `action` (the signature check
+already exists), human review comments and a takeover pause in the pull request sweep, and moving
+that sweep into the daemon so it runs with the app closed.
+
 ## Phase 6: templates and their skills
 
 - Built-in bot templates in `src-tauri/assets/builtin-templates.json` (new kind `bot`): soul seed,
@@ -571,6 +608,7 @@ enforces and what the bot is only told.
 
 - **Event triggers without a tunnel** (PR opened, check failed, issue labelled). Forge tokens live in
   the app's keychain, not the daemon, so polling from the daemon needs a token hand-off first.
+  Phase 5b's check covers the common cases through the host's own `gh` or `glab`.
 - **Slack.** Socket Mode needs no public URL, so it is possible without a relay; it is a large
   connector and waits for demand.
 - **Who can ask**, groups, team sharing, the mobile app, importing a bot from another app.
