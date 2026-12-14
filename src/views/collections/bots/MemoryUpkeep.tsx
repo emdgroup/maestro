@@ -107,7 +107,14 @@ export function MemoryUpkeepRail({
           <div className="flex gap-2">
             <span className="w-10 shrink-0 text-muted-foreground">Last</span>
             <span className="min-w-0 flex-1">
-              {formatTimeOfDay(last.at)} · {last.undone ? "undone" : <Delta tidy={last} />} lines
+              {formatTimeOfDay(last.at)} ·{" "}
+              {last.undone ? (
+                "undone"
+              ) : (
+                <>
+                  <Delta tidy={last} /> lines
+                </>
+              )}
             </span>
           </div>
         )}

@@ -37,6 +37,9 @@ pub enum AutomationKind {
     /// memory files when it runs. One per bot, made with the bot, left out of the Automations
     /// page. See phase 4 of `docs/bots-plan.md`.
     MemoryTidy,
+    /// A bot's wake: run when a task the bot started reaches Review, Done or a halt, with a note
+    /// saying which. One per bot, never scheduled. See phase 5 of `docs/bots-plan.md`.
+    Wake,
 }
 
 /// One automation, whole.
@@ -107,6 +110,9 @@ pub enum AutomationRunStatus {
     Waiting,
     Succeeded,
     Failed,
+    /// Due while its agent's usage-limit gate was closed, or refused for a usage limit. Starts on
+    /// its own once the gate opens; `gated_until` says when that is expected.
+    Gated,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -170,6 +176,10 @@ pub struct AutomationRun {
     /// What a finished run is read by, so nobody has to open a session to see what it concluded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub result: Option<String>,
+    /// When a gated run's agent is expected to answer again, RFC 3339. Kept after it starts, as
+    /// the record of why it started late.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gated_until: Option<String>,
 }
 
 /// Every request below names a project by the path the client knows it by. The daemon
@@ -281,6 +291,8 @@ pub enum RunTrigger {
     Webhook,
     /// The user answered a question an earlier run left, after that run's session had closed.
     Answer,
+    /// A task the bot started reached Review, Done or a halt.
+    Wake,
 }
 
 /// What a webhook delivery does while a run of the same automation is already going.

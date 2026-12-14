@@ -141,7 +141,14 @@ CREATE TABLE IF NOT EXISTS webhook_settings (
 ";
 
 /// Append only: a step, once released, is never edited, and a new one goes on the end.
-const MIGRATIONS: &[&str] = &[V1_AUTOMATIONS, crate::bots::V2_BOTS];
+const MIGRATIONS: &[&str] = &[V1_AUTOMATIONS, crate::bots::V2_BOTS, V3_GATED_RUNS];
+
+/// A run can wait on its agent's usage-limit gate: `payload` is what it starts with when the gate
+/// opens, and `gated_until` when that was expected.
+const V3_GATED_RUNS: &str = "
+ALTER TABLE runs ADD COLUMN payload TEXT;
+ALTER TABLE runs ADD COLUMN gated_until TEXT;
+";
 
 /// Columns added to tables that already existed on machines that had run a daemon, before the file
 /// kept a version. Each is nullable or defaulted, so a row from before them reads as it did.
@@ -426,6 +433,7 @@ pub(crate) fn row_to_automation(row: &rusqlite::Row<'_>) -> rusqlite::Result<Aut
         kind: match row.get::<_, Option<String>>("kind")?.as_deref() {
             Some("look_around") => AutomationKind::LookAround,
             Some("memory_tidy") => AutomationKind::MemoryTidy,
+            Some("wake") => AutomationKind::Wake,
             _ => AutomationKind::Plain,
         },
     })
@@ -543,6 +551,7 @@ pub fn save(
                 AutomationKind::Plain => None,
                 AutomationKind::LookAround => Some("look_around"),
                 AutomationKind::MemoryTidy => Some("memory_tidy"),
+                AutomationKind::Wake => Some("wake"),
             },
         ],
     )
@@ -640,6 +649,7 @@ fn row_to_run(row: &rusqlite::Row<'_>) -> rusqlite::Result<AutomationRun> {
         status: match status.as_str() {
             "running" => AutomationRunStatus::Running,
             "waiting" => AutomationRunStatus::Waiting,
+            "gated" => AutomationRunStatus::Gated,
             "succeeded" => AutomationRunStatus::Succeeded,
             _ => AutomationRunStatus::Failed,
         },
@@ -648,6 +658,7 @@ fn row_to_run(row: &rusqlite::Row<'_>) -> rusqlite::Result<AutomationRun> {
             Some("manual") => RunTrigger::Manual,
             Some("schedule") => RunTrigger::Schedule,
             Some("answer") => RunTrigger::Answer,
+            Some("wake") => RunTrigger::Wake,
             _ if row.get::<_, i64>("scheduled")? != 0 => RunTrigger::Schedule,
             _ => RunTrigger::Manual,
         },
@@ -671,6 +682,7 @@ fn row_to_run(row: &rusqlite::Row<'_>) -> rusqlite::Result<AutomationRun> {
         worktree_kept: row.get("worktree_kept")?,
         ordinal: row.get("ordinal")?,
         result: row.get("result")?,
+        gated_until: row.get("gated_until")?,
     })
 }
 
@@ -678,6 +690,7 @@ fn status_name(status: AutomationRunStatus) -> &'static str {
     match status {
         AutomationRunStatus::Running => "running",
         AutomationRunStatus::Waiting => "waiting",
+        AutomationRunStatus::Gated => "gated",
         AutomationRunStatus::Succeeded => "succeeded",
         AutomationRunStatus::Failed => "failed",
     }
@@ -691,6 +704,27 @@ pub fn start_run(
     conn: &Connection,
     automation: &Automation,
     trigger: RunTrigger,
+) -> Result<AutomationRun, String> {
+    open_run(conn, automation, trigger, None)
+}
+
+/// Open a run that waits for its agent's usage-limit gate, holding what it starts with.
+pub fn gate_run(
+    conn: &Connection,
+    automation: &Automation,
+    trigger: RunTrigger,
+    payload: Option<&str>,
+    agent_id: &str,
+    until: DateTime<Utc>,
+) -> Result<AutomationRun, String> {
+    open_run(conn, automation, trigger, Some((payload, agent_id, until)))
+}
+
+fn open_run(
+    conn: &Connection,
+    automation: &Automation,
+    trigger: RunTrigger,
+    gated: Option<(Option<&str>, &str, DateTime<Utc>)>,
 ) -> Result<AutomationRun, String> {
     // A counter on the automation rather than a count of its runs, because runs can be deleted and
     // a number, once shown, must not come round again. The count covers the runs recorded before
@@ -716,7 +750,11 @@ pub fn start_run(
         automation_id: automation.id.clone(),
         project_path: automation.project_path.clone(),
         automation_name: automation.name.clone(),
-        status: AutomationRunStatus::Running,
+        status: if gated.is_some() {
+            AutomationRunStatus::Gated
+        } else {
+            AutomationRunStatus::Running
+        },
         trigger,
         started_at: Utc::now().to_rfc3339(),
         finished_at: None,
@@ -734,12 +772,13 @@ pub fn start_run(
         worktree_kept: None,
         ordinal: Some(ordinal),
         result: None,
+        gated_until: gated.map(|(_, _, until)| until.to_rfc3339()),
     };
     conn.execute(
         "INSERT INTO runs (
             id, automation_id, project_path, automation_name, status, scheduled, started_at, ordinal,
-            origin
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            origin, agent_id, payload, gated_until
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         params![
             run.id,
             run.automation_id,
@@ -754,7 +793,11 @@ pub fn start_run(
                 RunTrigger::Manual => "manual",
                 RunTrigger::Webhook => "webhook",
                 RunTrigger::Answer => "answer",
+                RunTrigger::Wake => "wake",
             },
+            gated.map(|(_, agent_id, _)| agent_id),
+            gated.and_then(|(payload, _, _)| payload),
+            run.gated_until,
         ],
     )
     .map_err(|e| format!("cannot record the run: {e}"))?;
@@ -942,10 +985,55 @@ pub fn leave_waiting(
     get_run(conn, run_id)
 }
 
-/// Whether this automation already has a run in flight.
+/// Gated runs, oldest first, with the agent each waits on and what it starts with.
+pub fn gated_runs(conn: &Connection) -> Vec<(AutomationRun, Option<String>)> {
+    let read = || -> rusqlite::Result<Vec<(AutomationRun, Option<String>)>> {
+        let mut statement =
+            conn.prepare("SELECT * FROM runs WHERE status = 'gated' ORDER BY started_at, rowid")?;
+        let rows = statement.query_map([], |row| Ok((row_to_run(row)?, row.get("payload")?)))?;
+        rows.collect()
+    };
+    read().unwrap_or_else(|e| {
+        crate::helpers::send_diag("warn", format!("[automation] cannot read gated runs: {e}"));
+        Vec::new()
+    })
+}
+
+/// Start a gated run: running from now. `false` when it was no longer gated.
+pub fn ungate(conn: &Connection, run_id: &str) -> Result<bool, String> {
+    conn.execute(
+        "UPDATE runs SET status = 'running', started_at = ? WHERE id = ? AND status = 'gated'",
+        params![Utc::now().to_rfc3339(), run_id],
+    )
+    .map(|changed| changed > 0)
+    .map_err(|e| format!("cannot start the gated run: {e}"))
+}
+
+/// What a run started with: a webhook's delivery, an answer, a wake's note.
+pub fn payload_of(conn: &Connection, run_id: &str) -> Option<String> {
+    conn.query_row("SELECT payload FROM runs WHERE id = ?", [run_id], |row| {
+        row.get(0)
+    })
+    .optional()
+    .ok()
+    .flatten()
+    .flatten()
+}
+
+/// Remember what a run started with, so a usage limit can start it again.
+pub fn set_payload(conn: &Connection, run_id: &str, payload: Option<&str>) -> Result<(), String> {
+    conn.execute(
+        "UPDATE runs SET payload = ? WHERE id = ?",
+        params![payload, run_id],
+    )
+    .map(|_| ())
+    .map_err(|e| format!("cannot record the run's payload: {e}"))
+}
+
+/// Whether this automation already has a run in flight, or one waiting on its agent's gate.
 pub fn is_running(conn: &Connection, automation_id: &str) -> bool {
     conn.query_row(
-        "SELECT 1 FROM runs WHERE automation_id = ? AND status = 'running' LIMIT 1",
+        "SELECT 1 FROM runs WHERE automation_id = ? AND status IN ('running', 'gated') LIMIT 1",
         [automation_id],
         |_| Ok(()),
     )
@@ -1135,7 +1223,42 @@ mod tests {
         let conn = Connection::open_in_memory().expect("in-memory database");
         conn.execute_batch(V1_AUTOMATIONS).expect("schema");
         conn.execute_batch(crate::bots::V2_BOTS).expect("bots");
+        conn.execute_batch(V3_GATED_RUNS).expect("gated runs");
         conn
+    }
+
+    #[test]
+    fn a_gated_run_holds_its_payload_until_it_starts() {
+        let conn = store();
+        let saved = save(&conn, "/p", &automation("a", None)).expect("save");
+        let until = Utc::now() + chrono::Duration::hours(2);
+        let run = gate_run(
+            &conn,
+            &saved,
+            RunTrigger::Wake,
+            Some("note"),
+            "bot-agent",
+            until,
+        )
+        .expect("gate");
+        assert_eq!(run.status, AutomationRunStatus::Gated);
+        assert!(
+            is_running(&conn, "a"),
+            "a gated run keeps the next one from stacking up"
+        );
+
+        let gated = gated_runs(&conn);
+        assert_eq!(gated.len(), 1);
+        assert_eq!(gated[0].0.agent_id.as_deref(), Some("bot-agent"));
+        assert_eq!(gated[0].0.trigger, RunTrigger::Wake);
+        assert_eq!(gated[0].1.as_deref(), Some("note"));
+
+        assert!(ungate(&conn, &run.id).expect("ungate"));
+        assert!(!ungate(&conn, &run.id).expect("once"), "a run starts once");
+        let run = get_run(&conn, &run.id).expect("read").expect("run");
+        assert_eq!(run.status, AutomationRunStatus::Running);
+        assert_eq!(run.gated_until, Some(until.to_rfc3339()));
+        assert!(gated_runs(&conn).is_empty());
     }
 
     /// The tables as the earliest build that wrote this file made them, before any late column.
@@ -1342,6 +1465,7 @@ mod tests {
         );
         conn.execute_batch(&migrated).expect("schema");
         conn.execute_batch(crate::bots::V2_BOTS).expect("bots");
+        conn.execute_batch(V3_GATED_RUNS).expect("gated runs");
 
         let saved = save(&conn, "/p", &automation("a", None)).expect("save");
         let run = start_run(&conn, &saved, RunTrigger::Schedule).expect("start");

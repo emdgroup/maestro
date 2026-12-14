@@ -172,6 +172,18 @@ pub struct BotTask {
     pub title: String,
     pub bot_id: String,
     pub status: crate::TaskStatus,
+    /// Where it is in the pipeline, for the live chip: the stage, and whether it runs, waits or
+    /// failed.
+    #[serde(default)]
+    pub phase: Option<crate::TaskPhase>,
+    #[serde(default)]
+    pub phase_status: Option<crate::PhaseStatus>,
+    #[serde(default)]
+    pub ball: Option<crate::TaskBall>,
+    #[serde(default)]
+    pub pull_request_number: Option<i64>,
+    #[serde(default)]
+    pub pull_request_ci: Option<crate::PullRequestCi>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -188,6 +200,8 @@ pub enum BotEventKind {
     Remembered,
     /// `label` is the lines it took out and put in, `−3 +1`.
     TidiedMemory,
+    /// A task it started finished, and it was woken. `label` is the note it was woken with.
+    Woke,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

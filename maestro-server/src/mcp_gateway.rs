@@ -316,21 +316,28 @@ pub(crate) async fn handle_host_tool_call(
         let store = project_store.cloned();
         let automations = automation_store.cloned();
         let stdout = Arc::clone(stdout);
+        let bot_id = session
+            .project
+            .as_ref()
+            .and_then(|project| project.meta.bot_id.clone());
         tokio::spawn(async move {
-            // A task an automation's agent creates says which run it came from.
-            let draft = match (&automations, call.name.as_str()) {
-                (Some(automations), "create_task") => {
-                    let conn = automations.lock().await;
-                    crate::automations::run_for_session(&conn, &call.session_id).map(|run| {
-                        maestro_protocol::TaskDraft {
-                            automation: run.automation_name,
-                            run: run.ordinal,
-                        }
-                    })
-                }
-                _ => None,
-            };
-            let answered = task_tool(store, binding, &call.name, &call.arguments, draft).await;
+            // A task an automation's agent creates says which run it came from, and one a bot
+            // creates is the bot's.
+            let (draft, bot) =
+                match (&automations, call.name.as_str()) {
+                    (Some(automations), "create_task") => {
+                        let conn = automations.lock().await;
+                        let draft = crate::automations::run_for_session(&conn, &call.session_id)
+                            .map(|run| maestro_protocol::TaskDraft {
+                                automation: run.automation_name,
+                                run: run.ordinal,
+                            });
+                        let bot = bot_id.and_then(|id| crate::bots::get(&conn, &id).ok().flatten());
+                        (draft, bot)
+                    }
+                    _ => (None, None),
+                };
+            let answered = task_tool(store, binding, &call.name, &call.arguments, draft, bot).await;
             let result = match answered {
                 Ok((result, pushes)) => {
                     for push in pushes {

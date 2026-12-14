@@ -224,6 +224,7 @@ pub fn save(conn: &Connection, project_path: &str, bot: &Bot) -> Result<Bot, Str
     let saved = get(conn, &bot.id)?.ok_or("the bot vanished as it was written")?;
     if existing.is_none() {
         crate::memory_tidy::ensure(conn, &saved)?;
+        crate::bot_wake::ensure(conn, &saved)?;
     }
     Ok(saved)
 }

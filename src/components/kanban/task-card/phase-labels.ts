@@ -93,3 +93,39 @@ export const CI_TONES: Record<NonNullable<Task["pull_request_ci"]>, string> = {
  * (`@/components/execution/worktree-card/pullRequestCi`).
  */
 export const CI_UNREPORTED = { label: "no checks reported", tone: "text-muted-foreground" };
+
+/**
+ * One chip for where a task stands, for the lists of tasks bots started: the stage it is in, its
+ * pull request's checks, or how it ended. `null` when the column already says it all.
+ */
+export function liveChip(task: {
+  status: Task["status"];
+  phase?: TaskPhase | null;
+  phase_status?: PhaseStatus | null;
+  ball?: Task["ball"] | null;
+  pull_request_number?: number | null;
+  pull_request_ci?: Task["pull_request_ci"];
+  completion?: Task["completion"];
+}): { label: string; tone: string } | null {
+  const pr = task.pull_request_number;
+  if (task.status === "Done") {
+    if (task.completion && COMPLETION_LABELS[task.completion]) {
+      return { label: COMPLETION_LABELS[task.completion]!, tone: "text-muted-foreground" };
+    }
+    return pr != null ? { label: `merged #${pr}`, tone: "text-muted-foreground" } : null;
+  }
+  if (pr != null && (task.phase === "AwaitingMerge" || task.status === "Review")) {
+    const ci = task.pull_request_ci;
+    return ci
+      ? { label: `PR #${pr} · ${CI_LABELS[ci]}`, tone: CI_TONES[ci] }
+      : { label: `PR #${pr} · ${CI_UNREPORTED.label}`, tone: CI_UNREPORTED.tone };
+  }
+  if (!task.phase) return null;
+  const stage = PHASE_LABELS[task.phase];
+  if (task.phase_status === "Failed") return { label: `${stage} failed`, tone: "text-destructive" };
+  if (task.phase_status === "Blocked" || task.ball === "User") {
+    return { label: USER_GATE_LABELS[task.phase] ?? "needs you", tone: "text-warning" };
+  }
+  if (task.phase_status === "Waiting") return { label: "waiting", tone: "text-muted-foreground" };
+  return { label: `● ${stage}`, tone: "text-accent" };
+}

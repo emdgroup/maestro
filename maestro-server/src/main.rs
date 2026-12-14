@@ -20,6 +20,7 @@ mod automation_runner;
 mod automations;
 mod autostart;
 mod bot_memory;
+mod bot_wake;
 mod bots;
 mod bots_summary;
 mod client_sink;
@@ -517,6 +518,9 @@ async fn run_server(
             if let Err(e) = memory_tidy::ensure_all(&conn) {
                 send_diag("warn", format!("[memory-tidy] {e}"));
             }
+            if let Err(e) = bot_wake::ensure_all(&conn) {
+                send_diag("warn", format!("[wake] {e}"));
+            }
             Arc::new(tokio::sync::Mutex::new(conn))
         })
         .map_err(|e| send_diag("warn", format!("[automation] store unavailable: {e}")))
@@ -533,6 +537,7 @@ async fn run_server(
         .ok();
     if let Some(store) = &project_store {
         let _ = project_store::SHARED.set(Arc::clone(store));
+        bot_wake::seed(&*store.lock().await);
     }
 
     // After the runs above are closed out, so a workspace left by a server that died mid-run is
@@ -828,6 +833,7 @@ async fn run_server(
                             agent_connections: &agent_connections,
                             stdout: &stdout,
                             spawn_result_tx: &spawn_result_tx,
+                            project_store: project_store.as_ref(),
                         },
                     ))
                     .await;
@@ -838,6 +844,29 @@ async fn run_server(
                             agent_connections: &agent_connections,
                             stdout: &stdout,
                             spawn_result_tx: &spawn_result_tx,
+                            project_store: project_store.as_ref(),
+                        },
+                    ))
+                    .await;
+                    Box::pin(automation_runner::resume_gated(
+                        store,
+                        automation_runner::Spawner {
+                            agents_with_spawn: &mut agents_with_spawn,
+                            agent_connections: &agent_connections,
+                            stdout: &stdout,
+                            spawn_result_tx: &spawn_result_tx,
+                            project_store: project_store.as_ref(),
+                        },
+                    ))
+                    .await;
+                    Box::pin(bot_wake::wake(
+                        store,
+                        automation_runner::Spawner {
+                            agents_with_spawn: &mut agents_with_spawn,
+                            agent_connections: &agent_connections,
+                            stdout: &stdout,
+                            spawn_result_tx: &spawn_result_tx,
+                            project_store: project_store.as_ref(),
                         },
                     ))
                     .await;
@@ -919,7 +948,12 @@ async fn run_server(
                     );
                 }
                 if let Some(store) = automation_store.as_ref() {
-                    Box::pin(automation_runner::finish_for_session(store, &stdout, ended)).await;
+                    Box::pin(automation_runner::finish_for_session(
+                        store,
+                        &stdout,
+                        ended,
+                        limited_until,
+                    )).await;
                     Box::pin(automation_runner::drain_webhook_queues(
                         store,
                         automation_runner::Spawner {
@@ -927,6 +961,7 @@ async fn run_server(
                             agent_connections: &agent_connections,
                             stdout: &stdout,
                             spawn_result_tx: &spawn_result_tx,
+                            project_store: project_store.as_ref(),
                         },
                     ))
                     .await;
@@ -946,6 +981,7 @@ async fn run_server(
                             agent_connections: &agent_connections,
                             stdout: &stdout,
                             spawn_result_tx: &spawn_result_tx,
+                            project_store: project_store.as_ref(),
                         },
                     ))
                     .await;

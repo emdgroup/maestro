@@ -18,6 +18,7 @@ import { useDismissSuggestionMutation, useStartSuggestionMutation } from "@/serv
 import { useNavigate } from "@/store/navigationStore";
 import { describeNextRun, formatElapsed, formatTimeOfDay, plural } from "@/lib/format-utils";
 import { STATUS_LABELS } from "@/components/kanban/kanban-column/KanbanColumn";
+import { liveChip } from "@/components/kanban/task-card/phase-labels";
 import { CronEditor } from "../automations/cron/CronEditor";
 import { describeSchedule } from "../automations/schedule";
 import { LOOK_AROUND_CRON, newLookAround } from "@/hooks/useLookAroundNow";
@@ -360,6 +361,7 @@ export function StartedTasksSection({ bot, tasks }: { bot: Bot; tasks: Task[] })
             <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
               {STATUS_LABELS[task.status]}
             </span>
+            <LiveChip task={task} />
             <Button
               variant="outline"
               size="xs"
@@ -371,6 +373,20 @@ export function StartedTasksSection({ bot, tasks }: { bot: Bot; tasks: Task[] })
           </div>
         ))}
       </div>
+      <p className="text-[11px] text-muted-foreground">
+        When one of these reaches Review or Done, or stops, {bot.name} is woken with the outcome.
+      </p>
     </div>
+  );
+}
+
+/** Where a task stands, beside its column. */
+export function LiveChip({ task }: { task: Parameters<typeof liveChip>[0] }) {
+  const chip = liveChip(task);
+  if (!chip) return null;
+  return (
+    <span className={`shrink-0 rounded bg-foreground/7 px-1.5 py-0.5 text-[10px] ${chip.tone}`}>
+      {chip.label}
+    </span>
   );
 }

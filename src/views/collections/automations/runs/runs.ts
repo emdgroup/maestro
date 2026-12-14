@@ -10,7 +10,7 @@
 import type { ActiveSessionInfo, AutomationRun, RunTrigger } from "@/types/bindings";
 import type { SessionActivityInfo } from "@/store/sessionActivityStore";
 
-export type RunState = "running" | "awaiting" | "succeeded" | "failed";
+export type RunState = "running" | "awaiting" | "gated" | "succeeded" | "failed";
 
 export interface RunEntry {
   run: AutomationRun;
@@ -137,4 +137,5 @@ export const TRIGGER_LABEL: Record<RunTrigger, string> = {
   manual: "Started with Run now",
   webhook: "Started by a webhook",
   answer: "Started by your answer to an earlier run's question",
+  wake: "Started when a task its bot started finished",
 };

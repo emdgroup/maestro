@@ -415,6 +415,7 @@ pub async fn start(
         id,
         SuggestionState::Started,
     )?;
+    let bot = crate::bots::get(&*automation_store.lock().await, &suggestion.bot_id)?;
     let (base_branch, workspace_mode) =
         crate::mcp_gateway::task_tools::task_defaults(&project_path).await;
     let mut pushes = Vec::new();
@@ -424,6 +425,7 @@ pub async fn start(
             &mut conn,
             &project_path,
             &suggestion,
+            bot.as_ref(),
             base_branch,
             workspace_mode,
             &mut pushes,
@@ -458,6 +460,8 @@ fn queue_task(
     conn: &mut Connection,
     project_path: &str,
     suggestion: &Suggestion,
+    // Its task runs on the bot's agent and model, as a plain task.
+    bot: Option<&maestro_protocol::Bot>,
     base_branch: String,
     workspace_mode: WorkspaceMode,
     pushes: &mut Vec<ServerResponse>,
@@ -470,14 +474,14 @@ fn queue_task(
         skills: Vec::new(),
         labels: Vec::new(),
         base_branch,
-        agent_id: None,
+        agent_id: bot.map(|bot| bot.agent_id.clone()),
         priority: None,
         auto_approve: false,
         workspace_mode,
         workspace_worktree_id: None,
         workspace_branch_mode: maestro_protocol::BranchMode::Create,
         workspace_branch: None,
-        model_override: None,
+        model_override: bot.and_then(|bot| bot.model.clone()),
         run_mode: Default::default(),
         loop_config: None,
     });

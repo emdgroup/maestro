@@ -188,6 +188,8 @@ pub(super) async fn task_tool(
     name: &str,
     arguments: &Value,
     draft: Option<TaskDraft>,
+    // The bot whose session this is: its task runs on the bot's agent and model, and is its.
+    bot: Option<maestro_protocol::Bot>,
 ) -> Result<(Value, Vec<ServerResponse>), String> {
     let binding =
         binding.ok_or_else(|| "this session is not attached to a Maestro project".to_string())?;
@@ -224,14 +226,14 @@ pub(super) async fn task_tool(
                 skills: Vec::new(),
                 labels: string_list_argument(arguments, "labels")?.unwrap_or_default(),
                 base_branch,
-                agent_id: None,
+                agent_id: bot.as_ref().map(|bot| bot.agent_id.clone()),
                 priority,
                 auto_approve: false,
                 workspace_mode,
                 workspace_worktree_id: None,
                 workspace_branch_mode: maestro_protocol::BranchMode::Create,
                 workspace_branch: None,
-                model_override: None,
+                model_override: bot.as_ref().and_then(|bot| bot.model.clone()),
                 run_mode: fields.run_mode.unwrap_or_default(),
                 loop_config,
             });
@@ -240,6 +242,9 @@ pub(super) async fn task_tool(
             else {
                 return Err(UNEXPECTED.to_string());
             };
+            if let Some(bot) = &bot {
+                crate::task_store::set_bot(&conn, &task.project_path, task.id, &bot.id)?;
+            }
             if let Some(checks) = fields.checks.filter(|_| looping) {
                 let request =
                     ServerRequest::SetLoopChecks(maestro_protocol::SetLoopChecksRequest {

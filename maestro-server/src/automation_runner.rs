@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
 use maestro_protocol::{
-    AutomationRun, AutomationRunStatus, AutomationWorkspace, RunTrigger, ServerRequest,
+    Automation, AutomationRun, AutomationRunStatus, AutomationWorkspace, RunTrigger, ServerRequest,
     ServerResponse,
 };
 use rusqlite::Connection;
@@ -35,6 +35,9 @@ pub struct Spawner<'a> {
     pub agent_connections: &'a crate::sessions::SharedAgentConnections,
     pub stdout: &'a crate::ClientOut,
     pub spawn_result_tx: &'a tokio::sync::mpsc::Sender<(String, ActiveSession)>,
+    /// Where the agents' usage-limit gates are. `None` while that store is unavailable, and then
+    /// no run waits on a gate.
+    pub project_store: Option<&'a crate::project_store::Store>,
 }
 
 /// Answer an automation or webhook request through `spawner.stdout`. Starting a run, deleting
@@ -456,21 +459,70 @@ pub async fn start(
         automations::get(&conn, automation_id)?
             .ok_or_else(|| format!("no automation with id {automation_id}"))?
     };
-    let look_around = automation.kind == maestro_protocol::AutomationKind::LookAround;
-    let tidy = automation.kind == maestro_protocol::AutomationKind::MemoryTidy;
-    let automation = if look_around {
-        crate::look_around::as_run(&*store.lock().await, automation)?
-    } else if tidy {
-        crate::memory_tidy::as_run(&*store.lock().await, automation)?
-    } else {
-        automation
+    let automation = prepare(store, automation).await?;
+
+    // While its agent's usage limit is spent, the run waits for the reset rather than fail.
+    let gated_until = match spawner.project_store {
+        Some(projects) => crate::agent_gate::closed_until(
+            &*projects.lock().await,
+            &automation.agent_id,
+            Utc::now(),
+        ),
+        None => None,
     };
+    if let Some(until) = gated_until {
+        let run = {
+            let conn = store.lock().await;
+            automations::gate_run(
+                &conn,
+                &automation,
+                trigger,
+                payload.as_deref(),
+                &automation.agent_id,
+                until,
+            )?
+        };
+        announce(spawner.stdout, &run).await;
+        return Ok(run);
+    }
 
     let run = {
         let conn = store.lock().await;
-        automations::start_run(&conn, &automation, trigger)?
+        let run = automations::start_run(&conn, &automation, trigger)?;
+        if payload.is_some() {
+            automations::set_payload(&conn, &run.id, payload.as_deref())?;
+        }
+        run
     };
     announce(spawner.stdout, &run).await;
+    launch(store, automation, run, payload, spawner).await
+}
+
+/// The automation as it runs: a bot's hidden ones compose their prompt and take the bot's agent.
+async fn prepare(store: &Store, automation: Automation) -> Result<Automation, String> {
+    let conn = store.lock().await;
+    match automation.kind {
+        maestro_protocol::AutomationKind::Plain => Ok(automation),
+        maestro_protocol::AutomationKind::LookAround => {
+            crate::look_around::as_run(&conn, automation)
+        }
+        maestro_protocol::AutomationKind::MemoryTidy => {
+            crate::memory_tidy::as_run(&conn, automation)
+        }
+        maestro_protocol::AutomationKind::Wake => crate::bot_wake::as_run(&conn, automation),
+    }
+}
+
+/// Put an agent on a run already recorded as running.
+async fn launch(
+    store: &Store,
+    automation: Automation,
+    run: AutomationRun,
+    payload: Option<String>,
+    spawner: Spawner<'_>,
+) -> Result<AutomationRun, String> {
+    let look_around = automation.kind == maestro_protocol::AutomationKind::LookAround;
+    let tidy = automation.kind == maestro_protocol::AutomationKind::MemoryTidy;
 
     let Some((command, args, env)) = resolve_agent_spawn_params(
         &automation.agent_id,
@@ -673,6 +725,8 @@ pub async fn finish_for_session(
     store: &Store,
     stdout: &crate::ClientOut,
     ended: crate::helpers::TurnEnd,
+    // When the agent's gate opens, if this turn was refused for a usage limit.
+    limited_until: Option<DateTime<Utc>>,
 ) {
     let crate::helpers::TurnEnd {
         session_id,
@@ -690,6 +744,10 @@ pub async fn finish_for_session(
     // ran out of budget, refused, or was stopped by hand.
     // A run that left a question waits on the user, however the turn ended.
     let (status, error) = match stop_reason.as_str() {
+        _ if limited_until.is_some() => (
+            AutomationRunStatus::Failed,
+            Some("The agent hit its usage limit. The run starts again after the reset".to_string()),
+        ),
         _ if crate::asks::waiting(&session_id) => (AutomationRunStatus::Waiting, None),
         // A tidy-up whose rewrite was refused changed nothing, whatever the agent says after.
         _ if crate::memory_tidy::failure(&session_id).is_some() => (
@@ -719,7 +777,87 @@ pub async fn finish_for_session(
         let succeeded = matches!(status, AutomationRunStatus::Succeeded);
         crate::memory_tidy::finished(store, &run.automation_id, succeeded).await;
     }
+    if let Some(until) = limited_until {
+        let again = {
+            let conn = store.lock().await;
+            automations::get(&conn, &run.automation_id)
+                .and_then(|automation| automation.ok_or("its automation is gone".to_string()))
+                .and_then(|automation| {
+                    automations::gate_run(
+                        &conn,
+                        &automation,
+                        run.trigger,
+                        automations::payload_of(&conn, &run.id).as_deref(),
+                        run.agent_id.as_deref().unwrap_or(&automation.agent_id),
+                        until,
+                    )
+                })
+        };
+        match again {
+            Ok(again) => announce(stdout, &again).await,
+            Err(e) => send_diag("warn", format!("[automation] cannot run again later: {e}")),
+        }
+    }
     trim_in_background(store, &run.project_path);
+}
+
+/// Start every gated run whose agent's gate has opened, at its reset or by Try now.
+pub async fn resume_gated(store: &Store, spawner: Spawner<'_>) {
+    let Some(projects) = spawner.project_store else {
+        return;
+    };
+    let gated = automations::gated_runs(&*store.lock().await);
+    let Spawner {
+        agents_with_spawn,
+        agent_connections,
+        stdout,
+        spawn_result_tx,
+        project_store,
+    } = spawner;
+    for (run, payload) in gated {
+        let agent_id = run.agent_id.clone().unwrap_or_default();
+        if crate::agent_gate::closed_until(&*projects.lock().await, &agent_id, Utc::now()).is_some()
+        {
+            continue;
+        }
+        let (automation, run) = {
+            let conn = store.lock().await;
+            if !matches!(automations::ungate(&conn, &run.id), Ok(true)) {
+                continue;
+            }
+            (
+                automations::get(&conn, &run.automation_id),
+                automations::get_run(&conn, &run.id),
+            )
+        };
+        let Ok(Some(run)) = run else { continue };
+        let automation = match automation {
+            Ok(Some(automation)) => prepare(store, automation).await,
+            Ok(None) => Err("Its automation was deleted while it waited".to_string()),
+            Err(e) => Err(e),
+        };
+        let automation = match automation {
+            Ok(automation) => automation,
+            Err(e) => {
+                fail(store, stdout, &run.id, e).await;
+                continue;
+            }
+        };
+        announce(stdout, &run).await;
+        let spawner = Spawner {
+            agents_with_spawn: &mut *agents_with_spawn,
+            agent_connections,
+            stdout,
+            spawn_result_tx,
+            project_store,
+        };
+        if let Err(e) = launch(store, automation, run, payload, spawner).await {
+            send_diag(
+                "warn",
+                format!("[automation] a gated run could not start: {e}"),
+            );
+        }
+    }
 }
 
 /// Start the next waiting webhook delivery of every automation whose run has ended.
@@ -736,6 +874,7 @@ pub async fn drain_webhook_queues(store: &Store, spawner: Spawner<'_>) {
         agent_connections,
         stdout,
         spawn_result_tx,
+        project_store,
     } = spawner;
     for automation_id in ready {
         let next = {
@@ -755,6 +894,7 @@ pub async fn drain_webhook_queues(store: &Store, spawner: Spawner<'_>) {
                 agent_connections,
                 stdout,
                 spawn_result_tx,
+                project_store,
             },
         )
         .await;
@@ -839,6 +979,7 @@ pub async fn tick(store: &Store, floor: DateTime<Utc>, spawner: Spawner<'_>) {
         agent_connections,
         stdout,
         spawn_result_tx,
+        project_store,
     } = spawner;
     for automation_id in due {
         send_diag(
@@ -855,6 +996,7 @@ pub async fn tick(store: &Store, floor: DateTime<Utc>, spawner: Spawner<'_>) {
                 agent_connections,
                 stdout,
                 spawn_result_tx,
+                project_store,
             },
         )
         .await

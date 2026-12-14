@@ -525,6 +525,7 @@ pub(crate) async fn dispatch_message(
                     agent_connections,
                     stdout,
                     spawn_result_tx,
+                    project_store,
                 };
                 Box::pin(crate::automation_runner::answer(
                     store, request, sessions, spawner,
@@ -545,6 +546,7 @@ pub(crate) async fn dispatch_message(
                         agent_connections,
                         stdout,
                         spawn_result_tx,
+                        project_store: Some(store),
                     };
                     Box::pin(crate::asks::answer(
                         request,

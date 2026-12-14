@@ -67,7 +67,7 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 | Memory upkeep: nightly, no tools, Undo                            | Nothing                                                  | Phase 4 (one tool, `rewrite_memory`)                |
 | Workers in their own worktree, report back as mail                | Tasks run in worktrees through the pipeline              | Phase 5 (bot queues tasks, is woken on Review/Done) |
 | 24 templates, 13 small skills (`ci-failure-triage`, …)            | Built-in automation templates, Collections skills        | Phase 6                                             |
-| Usage-limit wait on items                                         | Usage-limit gate for tasks (loops phase 3)               | Exists for tasks. Bot automations: phase 5          |
+| Usage-limit wait on items                                         | Usage-limit gate for tasks (loops phase 3)               | Exists for tasks. Every automation: phase 5         |
 | Slack app per bot, GitHub and Linear mentions, Orca Cloud relay   | Webhooks through the user's own tunnel                   | Deferred. Needs a relay Maestro does not run        |
 | Who can ask, team sharing, bot groups, mobile app                 | Nothing                                                  | Left out                                            |
 | Bot chat (Home Chat), `@bot` mention in any chat                  | Agents tab sessions                                      | Phase 1: "New session as <bot>", no separate chat   |
@@ -121,7 +121,7 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 | 3c    | The Bot tab in a bot session's side panel                   | Built    |
 | 3b    | The Bots dashboard, one per connection                      | Built    |
 | 4     | Memory upkeep                                               | Built    |
-| 5     | Workers are tasks: queue, wake on outcome, usage-limit gate | Proposed |
+| 5     | Workers are tasks: queue, wake on outcome, usage-limit gate | Built    |
 | 6     | Templates and their skills                                  | Proposed |
 | 7     | Docs                                                        | Proposed |
 
@@ -528,6 +528,30 @@ Answers locked on 2026-12-14:
   without the bot's soul or memory: only the bot keeps memory.
 - **A run that comes due while its agent's usage-limit gate is closed waits for the reset**, for
   every automation, since the gate is per agent. "Try now" opens the gate early.
+
+What the build settled (2026-12-14):
+
+- **A wake is a hidden automation**, `wake-<bot>` of kind `wake`, made with the bot and at daemon
+  start for bots made before, never scheduled. Each finish starts one run of it with trigger
+  `wake`, the note as its payload. It runs as the bot, on the bot's agent, model and permission
+  mode, with every bot tool, so it can remember, ask or `create_task` a follow-up.
+- **Finishes are found on the automation clock's tick** (every minute) by comparing each bot task's
+  outcome with the one last seen, rather than by hooking every writer of tasks. The last seen are
+  kept in memory and seeded silently when the daemon starts: tasks only change while it runs. A
+  halt is `InProgress` with the stage `Failed` or `Blocked`; one that resumes and halts again
+  wakes again.
+- **A bot task is any with `tasks.bot_id`**: a started suggestion, and now a task made with
+  `create_task` from any of the bot's sessions. Both run on the bot's agent and model.
+- **A gated run is a run row** with status `gated`, the agent it waits on, its payload and
+  `gated_until`, made by `V3_GATED_RUNS`. The tick starts it in place once the gate opens; Try now
+  opens it, so the run starts within the minute. A run whose turn is refused for a usage limit
+  fails, saying so, and a gated copy with the same payload waits for the reset. A gated run counts
+  as running, so a schedule does not stack another behind it. Every run now keeps its payload.
+- **The live chip** on the bot's Home and the dashboard is the stage (`● Implementing`), a halt,
+  the pull request's checks (`PR #44 · checks passed`) or how it ended (`merged #40`). The mock's
+  `acting 0:41` timer became the stage: the task carries no start time for its stage.
+- Today shows a wake as `woke: <note>`, and the bot card labels its runs Wake. The Automations
+  page shows a gated run as `waits until 14:00` with Try now.
 
 ## Phase 6: templates and their skills
 

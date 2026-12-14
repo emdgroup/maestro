@@ -12,6 +12,7 @@ import {
 import { AskCard } from "@/components/common/AskCard";
 import { BotAvatar } from "@/components/common/BotAvatar";
 import { STATUS_LABELS } from "@/components/kanban/kanban-column/KanbanColumn";
+import { LiveChip } from "@/views/collections/bots/LookAround";
 import { Button } from "@/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { FilterMenu } from "@/views/usage/FilterMenu";
@@ -51,6 +52,8 @@ function eventText(event: BotEvent): string {
       return `remembered ${plural(event.count ?? 0, "line")}`;
     case "tidied_memory":
       return `tidied its memory: ${event.label} lines`;
+    case "woke":
+      return `woke: ${event.label}`;
   }
 }
 
@@ -394,6 +397,7 @@ export function BotsDashboard({
                     <span className="text-[10px] tracking-wide text-muted-foreground uppercase">
                       {STATUS_LABELS[task.status]}
                     </span>
+                    <LiveChip task={task} />
                   </button>
                 ))}
               </div>

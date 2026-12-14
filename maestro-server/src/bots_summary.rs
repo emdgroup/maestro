@@ -66,10 +66,11 @@ pub fn from_automations(
     midnight: DateTime<Utc>,
 ) -> Result<(), String> {
     let mut statement = conn
-        // The tidy-up is upkeep, shown in Today as what it changed rather than as a run.
+        // What the bot runs on a schedule. The tidy-up is upkeep, shown in Today as what it
+        // changed; a wake is never scheduled, and always on.
         .prepare(
             "SELECT * FROM automations
-              WHERE bot_id IS NOT NULL AND kind IS NOT 'memory_tidy'",
+              WHERE bot_id IS NOT NULL AND (kind IS NULL OR kind = 'look_around')",
         )
         .map_err(fail)?;
     let automations = statement
@@ -93,7 +94,8 @@ pub fn from_automations(
     // Newest first, so the first run seen of a bot is its last.
     let mut statement = conn
         .prepare(
-            "SELECT r.id, a.bot_id, a.kind, r.automation_name, r.ordinal, r.status, r.started_at
+            "SELECT r.id, a.bot_id, a.kind, r.automation_name, r.ordinal, r.status, r.started_at,
+                    r.payload
                FROM runs r JOIN automations a ON a.id = r.automation_id
               WHERE a.bot_id IS NOT NULL AND a.kind IS NOT 'memory_tidy'
               ORDER BY r.started_at DESC",
@@ -104,11 +106,12 @@ pub fn from_automations(
             Ok((
                 row.get::<_, String>(0)?,
                 row.get::<_, String>(1)?,
-                row.get::<_, Option<String>>(2)?.as_deref() == Some("look_around"),
+                row.get::<_, Option<String>>(2)?,
                 row.get::<_, String>(3)?,
                 row.get::<_, Option<i64>>(4)?,
                 row.get::<_, String>(5)?,
                 row.get::<_, String>(6)?,
+                row.get::<_, Option<String>>(7)?,
             ))
         })
         .map_err(fail)?
@@ -133,7 +136,7 @@ pub fn from_automations(
                 .map(|run| run.6.clone()),
             last_run_at: runs
                 .iter()
-                .find(|run| run.1 == bot.id)
+                .find(|run| run.1 == bot.id && run.5 != "gated")
                 .map(|run| run.6.clone()),
             next_run_at: next(false),
             next_look_around_at: next(true),
@@ -147,27 +150,47 @@ pub fn from_automations(
         .iter()
         .map(|run| (run.0.clone(), format!("{} #{}", run.3, run.4.unwrap_or(1))))
         .collect();
-    for (id, bot_id, look_around, name, ordinal, _, started_at) in &runs {
+    for (id, bot_id, kind, name, ordinal, status, started_at, payload) in &runs {
         if parse(started_at).is_none_or(|at| at < midnight) {
             break;
         }
-        summary.today.push(if *look_around {
-            BotEvent {
-                at: started_at.clone(),
-                bot_id: bot_id.clone(),
-                kind: BotEventKind::LookedAround,
-                label: String::new(),
-                count: suggested.get(id).copied().unwrap_or(0),
-            }
-        } else {
-            BotEvent {
-                at: started_at.clone(),
-                bot_id: bot_id.clone(),
-                kind: BotEventKind::RunStarted,
-                label: format!("{name} #{}", ordinal.unwrap_or(1)),
-                count: 0,
-            }
-        });
+        // A wake still waiting on its agent's gate has not happened yet.
+        if status == "gated" {
+            continue;
+        }
+        summary
+            .today
+            .push(if kind.as_deref() == Some("look_around") {
+                BotEvent {
+                    at: started_at.clone(),
+                    bot_id: bot_id.clone(),
+                    kind: BotEventKind::LookedAround,
+                    label: String::new(),
+                    count: suggested.get(id).copied().unwrap_or(0),
+                }
+            } else if kind.as_deref() == Some("wake") {
+                BotEvent {
+                    at: started_at.clone(),
+                    bot_id: bot_id.clone(),
+                    kind: BotEventKind::Woke,
+                    label: payload
+                        .as_deref()
+                        .unwrap_or_default()
+                        .replace("<note>", "")
+                        .replace("</note>", "")
+                        .trim()
+                        .to_string(),
+                    count: 0,
+                }
+            } else {
+                BotEvent {
+                    at: started_at.clone(),
+                    bot_id: bot_id.clone(),
+                    kind: BotEventKind::RunStarted,
+                    label: format!("{name} #{}", ordinal.unwrap_or(1)),
+                    count: 0,
+                }
+            });
     }
 
     let mut statement = conn
@@ -223,7 +246,8 @@ pub fn from_projects(
 
     let mut statement = conn
         .prepare(
-            "SELECT project_path, id, title, bot_id, status FROM tasks
+            "SELECT project_path, id, title, bot_id, status, phase, phase_status, ball,
+                    pull_request_number, pull_request_ci FROM tasks
               WHERE bot_id IS NOT NULL AND archived_at IS NULL
                 AND status NOT IN ('Done', 'Cancelled')
               ORDER BY project_path, id",
@@ -231,13 +255,21 @@ pub fn from_projects(
         .map_err(fail)?;
     summary.tasks = statement
         .query_map([], |row| {
+            // The columns hold each enum's serde name.
+            fn named<T: serde::de::DeserializeOwned>(name: Option<String>) -> Option<T> {
+                serde_json::from_value(serde_json::Value::String(name?)).ok()
+            }
             Ok(BotTask {
                 project_path: row.get(0)?,
                 id: row.get(1)?,
                 title: row.get(2)?,
                 bot_id: row.get(3)?,
-                status: serde_json::from_value(serde_json::Value::String(row.get(4)?))
-                    .unwrap_or(maestro_protocol::TaskStatus::Queue),
+                status: named(row.get(4)?).unwrap_or(maestro_protocol::TaskStatus::Queue),
+                phase: named(row.get(5)?),
+                phase_status: named(row.get(6)?),
+                ball: named(row.get(7)?),
+                pull_request_number: row.get(8)?,
+                pull_request_ci: named(row.get(9)?),
             })
         })
         .map_err(fail)?

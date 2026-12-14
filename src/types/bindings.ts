@@ -1536,7 +1536,12 @@ export type AutomationKind =
  *  memory files when it runs. One per bot, made with the bot, left out of the Automations
  *  page. See phase 4 of `docs/bots-plan.md`.
  */
-"memory_tidy";
+"memory_tidy" | 
+/**
+ *  A bot's wake: run when a task the bot started reaches Review, Done or a halt, with a note
+ *  saying which. One per bot, never scheduled. See phase 5 of `docs/bots-plan.md`.
+ */
+"wake";
 
 export type AutomationRun = {
 	id: string,
@@ -1600,6 +1605,11 @@ export type AutomationRun = {
 	 *  What a finished run is read by, so nobody has to open a session to see what it concluded.
 	 */
 	result?: string | null,
+	/**
+	 *  When a gated run's agent is expected to answer again, RFC 3339. Kept after it starts, as
+	 *  the record of why it started late.
+	 */
+	gated_until?: string | null,
 };
 
 /**  What happened to one firing of an automation. */
@@ -1608,7 +1618,12 @@ export type AutomationRunStatus = "running" |
  *  The turn ended on a question left for the user. Not running: the schedule fires again
  *  regardless, and the answer goes back to the run's session.
  */
-"waiting" | "succeeded" | "failed";
+"waiting" | "succeeded" | "failed" | 
+/**
+ *  Due while its agent's usage-limit gate was closed, or refused for a usage limit. Starts on
+ *  its own once the gate opens; `gated_until` says when that is expected.
+ */
+"gated";
 
 /**
  *  What an automation template keeps: what to do and what starts it.
@@ -1751,7 +1766,9 @@ export type BotEventKind =
 /**  `count` is the lines added to its memory today, `at` when the last was written. */
 "remembered" | 
 /**  `label` is the lines it took out and put in, `−3 +1`. */
-"tidied_memory";
+"tidied_memory" | 
+/**  A task it started finished, and it was woken. `label` is the note it was woken with. */
+"woke";
 
 export type BotGlance = {
 	bot: Bot,
@@ -1773,6 +1790,15 @@ export type BotTask = {
 	title: string,
 	bot_id: string,
 	status: TaskStatus,
+	/**
+	 *  Where it is in the pipeline, for the live chip: the stage, and whether it runs, waits or
+	 *  failed.
+	 */
+	phase?: TaskPhase | null,
+	phase_status?: PhaseStatus | null,
+	ball?: TaskBall | null,
+	pull_request_number?: number | null,
+	pull_request_ci?: PullRequestCi | null,
 };
 
 export type BotsDashboard = {
@@ -2915,7 +2941,9 @@ export type RunRetention = {
 /**  What started a run. */
 export type RunTrigger = "schedule" | "manual" | "webhook" | 
 /**  The user answered a question an earlier run left, after that run's session had closed. */
-"answer";
+"answer" | 
+/**  A task the bot started reached Review, Done or a halt. */
+"wake";
 
 /**  TS-exportable version of maestro_protocol::SessionListEntry (protocol crate doesn't derive Type) */
 export type SessionListEntryDto = {
