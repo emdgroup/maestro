@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { RevealRow } from "@/components/common/Reveal";
 import { BotAvatar } from "@/components/common/BotAvatar";
 import { Button } from "@/ui/button";
-import { useAsksQuery, useBotsQuery, useSaveBotMutation } from "@/services/bot.service";
+import { useAsksQuery, useBotsQuery, useCreateBotMutation } from "@/services/bot.service";
 import {
   useAutomationRunsQuery,
   useAutomationsQuery,
@@ -61,7 +61,7 @@ export function BotsPanel({
   const { data: sessions } = useActiveSessionsQuery(projectId);
   const { data: asks } = useAsksQuery(projectId);
   const { data: discovery } = useAgentDiscoveryQuery(connection);
-  const save = useSaveBotMutation();
+  const create = useCreateBotMutation();
   const newSession = useNewSessionAs(projectId, projectPath, connection);
   const agents = discovery?.agents ?? [];
   const [openId, setOpenId] = useState<string | null>(null);
@@ -83,9 +83,9 @@ export function BotsPanel({
       projectPath={projectPath}
       connection={connection}
       agents={agents}
-      onCreate={(bot) =>
-        save.mutate(
-          { projectId, bot },
+      onCreate={(created) =>
+        create.mutate(
+          { projectId, connection, projectPath, ...created },
           {
             onSuccess: (saved) => {
               toast.success(`Created ${saved.name}`);

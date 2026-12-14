@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { BookOpen, ChevronDown, Plus } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -12,11 +12,68 @@ import { Button } from "@/ui/button";
 import { Input } from "@/ui/input";
 import { Textarea } from "@/ui/textarea";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/ui/collapsible";
+import { Switch } from "@/ui/switch";
 import { cn } from "@/lib/utils";
 import { AgentConfigFields } from "@/components/common/agent-config/AgentConfigFields";
 import { BOT_COLORS, BotAvatar, type BotColor } from "@/components/common/BotAvatar";
 import { useProjectSettings } from "@/services/project.service";
-import type { Bot, ConnectionKey } from "@/types/bindings";
+import { localTimezone } from "@/lib/format-utils";
+import { BOT_TEMPLATES, type BotTemplate } from "./templates/bot-templates";
+import type { Automation, Bot, ConnectionKey } from "@/types/bindings";
+
+/** What Create hands over: the bot and everything it comes with. */
+export interface NewBot {
+  bot: Bot;
+  skills: Array<{ name: string; contents: string }>;
+  automations: Automation[];
+  lookAround: boolean;
+  memoryUpkeep: boolean;
+}
+
+/** A template's automations as the bot's own, on its agent, in the repository. */
+function templateAutomations(template: BotTemplate, bot: Bot, on: boolean[]): Automation[] {
+  return template.automations.map((automation, i) => ({
+    id: `automation-${crypto.randomUUID().replace(/-/g, "")}`,
+    project_path: "",
+    next_due_at: null,
+    name: automation.name,
+    prompt: automation.prompt,
+    agent_id: bot.agent_id,
+    model: bot.model ?? null,
+    permission_mode: bot.permission_mode ?? null,
+    effort: bot.effort ?? null,
+    cron: automation.cron,
+    timezone: localTimezone(),
+    enabled: on[i] ?? true,
+    workspace: { mode: "repository" },
+    webhook_enabled: false,
+    webhook_overlap: "refuse",
+    bot_id: bot.id,
+    kind: "plain",
+    check: automation.check ?? null,
+  }));
+}
+
+/** One line of "Comes with": a switch, what it is, and when it runs. */
+function ComesWith({
+  label,
+  when,
+  on,
+  onChange,
+}: {
+  label: string;
+  when: string;
+  on: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <label className="flex items-center gap-2.5 text-xs">
+      <Switch size="sm" checked={on} onCheckedChange={onChange} aria-label={label} />
+      <span>{label}</span>
+      <span className="min-w-0 truncate text-[11px] text-muted-foreground">{when}</span>
+    </label>
+  );
+}
 
 export function blankBot(agentId: string): Bot {
   return {
@@ -164,18 +221,39 @@ export function BotEditorDialog({
   projectPath: string;
   connection: ConnectionKey;
   agents: Array<{ id: string; name: string }>;
-  onCreate: (bot: Bot) => void;
+  onCreate: (created: NewBot) => void;
 }) {
   const { data: projectSettings } = useProjectSettings(projectId);
   const defaultAgent = projectSettings?.default_agent ?? "";
   const [draft, setDraft] = useState<Bot>(() => blankBot(defaultAgent));
+  const [template, setTemplate] = useState<BotTemplate | null>(null);
+  const [automationsOn, setAutomationsOn] = useState<boolean[]>([]);
+  const [lookAround, setLookAround] = useState(false);
+  const [memoryUpkeep, setMemoryUpkeep] = useState(true);
+
+  const startFrom = (next: BotTemplate | null) => {
+    setTemplate(next);
+    setAutomationsOn(next?.automations.map(() => true) ?? []);
+    setDraft((prev) => ({
+      ...prev,
+      name: next?.name ?? "",
+      purpose: next?.purpose ?? "",
+      color: next?.color ?? "violet",
+    }));
+  };
 
   // Reopening starts blank rather than on what was abandoned. Adjusted during render, as the
   // automation editor does, so no frame shows the previous draft.
   const [wasOpen, setWasOpen] = useState(false);
   if (wasOpen !== open) {
     setWasOpen(open);
-    if (open) setDraft(blankBot(defaultAgent));
+    if (open) {
+      setDraft(blankBot(defaultAgent));
+      setTemplate(null);
+      setAutomationsOn([]);
+      setLookAround(false);
+      setMemoryUpkeep(true);
+    }
   }
   if (open && !draft.agent_id && defaultAgent) {
     setDraft((prev) => ({ ...prev, agent_id: defaultAgent }));
@@ -194,6 +272,47 @@ export function BotEditorDialog({
             automations.
           </DialogDescription>
         </DialogHeader>
+        <div className="space-y-1">
+          <span className="field-label">Start from</span>
+          <div className="grid grid-cols-3 gap-2">
+            {BOT_TEMPLATES.map((card) => (
+              <button
+                key={card.key}
+                type="button"
+                aria-pressed={template?.key === card.key}
+                onClick={() => startFrom(card)}
+                className={cn(
+                  "flex flex-col gap-1 rounded-[10px] border p-2.5 text-left transition-colors",
+                  template?.key === card.key
+                    ? "border-accent bg-accent/10"
+                    : "border-foreground/10 hover:bg-foreground/5",
+                )}
+              >
+                <span className="flex items-center gap-1.5 text-xs font-medium">
+                  <BotAvatar color={card.color} size="xs" />
+                  {card.name}
+                </span>
+                <span className="text-[11px] leading-snug text-muted-foreground">
+                  {card.summary}
+                </span>
+              </button>
+            ))}
+            <button
+              type="button"
+              aria-pressed={template === null}
+              onClick={() => startFrom(null)}
+              className={cn(
+                "flex items-center gap-1.5 rounded-[10px] border border-dashed p-2.5 text-xs",
+                template === null
+                  ? "border-accent bg-accent/10"
+                  : "border-foreground/15 text-muted-foreground hover:bg-foreground/5",
+              )}
+            >
+              <Plus className="size-3.5" />
+              Start from scratch
+            </button>
+          </div>
+        </div>
         {/* Keyed by the draft, so "Runs on" opens again for a new bot with no agent. */}
         <BotFields
           key={draft.id}
@@ -204,6 +323,41 @@ export function BotEditorDialog({
           connection={connection}
           onChange={patch}
         />
+        <div className="space-y-2">
+          <span className="field-label">Comes with</span>
+          {template?.automations.map((automation, i) => (
+            <ComesWith
+              key={automation.name}
+              label={automation.name}
+              when={automation.when}
+              on={automationsOn[i] ?? true}
+              onChange={(on) =>
+                setAutomationsOn((prev) => prev.map((was, j) => (j === i ? on : was)))
+              }
+            />
+          ))}
+          <ComesWith
+            label="Look around"
+            when="every 4 h on weekdays · read-only"
+            on={lookAround}
+            onChange={setLookAround}
+          />
+          <ComesWith
+            label="Memory upkeep"
+            when="nightly after 03:00"
+            on={memoryUpkeep}
+            onChange={setMemoryUpkeep}
+          />
+          {template?.skills.map((skill) => (
+            <div key={skill.name} className="flex items-center gap-2.5 text-xs">
+              <BookOpen className="size-3.5 text-muted-foreground" />
+              <span>Skill</span>
+              <span className="rounded-md bg-foreground/7 px-1.5 py-0.5 font-mono text-[11px]">
+                {skill.name}
+              </span>
+            </div>
+          ))}
+        </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
@@ -211,7 +365,14 @@ export function BotEditorDialog({
           <Button
             disabled={!canSave}
             onClick={() => {
-              onCreate({ ...draft, name: draft.name.trim(), purpose: draft.purpose.trim() });
+              const bot = { ...draft, name: draft.name.trim(), purpose: draft.purpose.trim() };
+              onCreate({
+                bot,
+                skills: template?.skills ?? [],
+                automations: template ? templateAutomations(template, bot, automationsOn) : [],
+                lookAround,
+                memoryUpkeep,
+              });
               onOpenChange(false);
             }}
           >

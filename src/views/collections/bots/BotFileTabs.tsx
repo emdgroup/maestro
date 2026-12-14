@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, FileText, MessageSquare, Pencil, X } from "lucide-react";
+import { BookOpen, Check, FileText, MessageSquare, Pencil, X } from "lucide-react";
 import { Button } from "@/ui/button";
 import { Textarea } from "@/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -263,7 +263,10 @@ export function BotMemoryTab({
   );
 }
 
-/** `SOUL.md`: who the bot is. Opens every session, and only the user writes it. */
+/**
+ * `SOUL.md`, who the bot is, and its skills, the playbooks its preamble lists. Both open every
+ * session, and only the user writes them.
+ */
 export function BotSoulTab({
   bot,
   projectPath,
@@ -273,21 +276,58 @@ export function BotSoulTab({
   projectPath: string;
   connection: ConnectionKey;
 }) {
-  const { contents, save, saving } = useBotFile(
-    connection,
-    `${botHome(projectPath, bot)}/SOUL.md`,
-    false,
-  );
+  const home = botHome(projectPath, bot);
+  const [file, setFile] = useState("SOUL.md");
+  const { data: skillEntries } = useListDirContents(connection, `${home}/skills`);
+  const skills = (skillEntries ?? []).filter((entry) => entry.is_dir).map((entry) => entry.name);
+  const { contents, save, saving } = useBotFile(connection, `${home}/${file}`, false);
+  const files = ["SOUL.md", ...skills.map((name) => `skills/${name}/SKILL.md`)];
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
+      {skills.length > 0 && (
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Soul and skills">
+          {files.map((path) => (
+            <button
+              key={path}
+              type="button"
+              role="tab"
+              aria-selected={file === path}
+              onClick={() => setFile(path)}
+              className={cn(
+                "flex items-center gap-1 rounded-md px-2 py-1 font-mono text-[11px]",
+                file === path
+                  ? "bg-foreground/10 text-foreground"
+                  : "text-muted-foreground hover:bg-foreground/5",
+              )}
+            >
+              {path === "SOUL.md" ? (
+                <FileText className="size-3" />
+              ) : (
+                <BookOpen className="size-3" />
+              )}
+              {path === "SOUL.md" ? path : path.split("/")[1]}
+            </button>
+          ))}
+        </div>
+      )}
       <p className="text-[11px] text-muted-foreground">
-        <span className="font-mono">.maestro/bots/{bot.slug}/SOUL.md</span> opens every session of{" "}
-        {bot.name}: who it is, what it does and how. A change reaches the next session.
+        <span className="font-mono">
+          .maestro/bots/{bot.slug}/{file}
+        </span>{" "}
+        {file === "SOUL.md"
+          ? `opens every session of ${bot.name}: who it is, what it does and how. A change reaches the next session.`
+          : `is a playbook ${bot.name} reads when a job matches its description. A change reaches the next session.`}
       </p>
       {contents === null ? (
         <p className="text-xs text-muted-foreground">Reading…</p>
       ) : (
-        <FileEditor className="flex-1" initial={contents} saving={saving} onSave={save} />
+        <FileEditor
+          key={file}
+          className="flex-1"
+          initial={contents}
+          saving={saving}
+          onSave={save}
+        />
       )}
     </div>
   );

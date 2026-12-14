@@ -4,7 +4,9 @@ import { createErrorToastHandler } from "@/lib/error-utils";
 import { automationQueryKeys } from "@/services/automation.service";
 import { connectionKeyStr } from "@/lib/connection-utils";
 import { projectQueryKeys } from "@/services/project.service";
-import type { Bot, ConnectionKey } from "@/types/bindings";
+import { botHome } from "@/lib/bot-memory";
+import { newLookAround } from "@/hooks/useLookAroundNow";
+import type { Automation, Bot, ConnectionKey } from "@/types/bindings";
 
 export const botQueryKeys = {
   base: ["bots"] as const,
@@ -37,6 +39,64 @@ export function useSaveBotMutation() {
       void queryClient.invalidateQueries({ queryKey: botQueryKeys.list(projectId) });
     },
     onError: createErrorToastHandler("Failed to save the bot"),
+  });
+}
+
+/**
+ * Create a bot with what it comes with: its skills written into its home, its automations, and its
+ * look-around and memory upkeep turned on or off. The bot is saved first, since the server makes
+ * its home and its hidden automations on that first save.
+ */
+export function useCreateBotMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      projectId,
+      connection,
+      projectPath,
+      bot,
+      skills,
+      automations,
+      lookAround,
+      memoryUpkeep,
+    }: {
+      projectId: number;
+      connection: ConnectionKey;
+      projectPath: string;
+      bot: Bot;
+      skills: Array<{ name: string; contents: string }>;
+      /** Each already the bot's. */
+      automations: Automation[];
+      lookAround: boolean;
+      memoryUpkeep: boolean;
+    }) => {
+      const saved = await api.saveBot(projectId, bot);
+      const home = botHome(projectPath, saved);
+      for (const skill of skills) {
+        // One folder at a time, and one already there is fine: the write below says if it is not.
+        for (const dir of [`${home}/skills`, `${home}/skills/${skill.name}`]) {
+          await api.createDirectoryAt(connection, dir).catch(() => {});
+        }
+        await api.writeFile(connection, `${home}/skills/${skill.name}/SKILL.md`, skill.contents);
+      }
+      for (const automation of automations) {
+        await api.saveAutomation(projectId, automation);
+      }
+      if (lookAround) {
+        await api.saveAutomation(projectId, { ...newLookAround(saved), enabled: true });
+      }
+      if (!memoryUpkeep) {
+        const { automations: all } = await api.listAutomations(projectId);
+        const tidy = all.find((a) => a.kind === "memory_tidy" && a.bot_id === saved.id);
+        if (tidy) await api.saveAutomation(projectId, { ...tidy, enabled: false });
+      }
+      return saved;
+    },
+    onSettled: (_data, _error, { projectId }) => {
+      void queryClient.invalidateQueries({ queryKey: botQueryKeys.list(projectId) });
+      void queryClient.invalidateQueries({ queryKey: automationQueryKeys.list(projectId) });
+    },
+    onError: createErrorToastHandler("Failed to create the bot"),
   });
 }
 

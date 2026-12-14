@@ -2,7 +2,7 @@
 
 A bot is a named agent that belongs to one project. It has a soul and a memory on disk, owns
 automations, leaves questions that can wait, looks around and suggests work, hands code changes to
-tasks, and is woken when those tasks finish. This document describes how that is built as of phase 5. The phased plan, with every decision and why it was taken, is
+tasks, and is woken when those tasks finish. This document describes how that is built as of phase 6. The phased plan, with every decision and why it was taken, is
 [`bots-plan.md`](bots-plan.md); the mock is [`bots/mock.html`](bots/mock.html).
 
 ## Principles
@@ -79,7 +79,8 @@ flowchart LR
   `bot_id`), `agent_gates` and `usage_turns`. Migration: `V15_BOTS`.
 - **The bot's home** is `.maestro/bots/<slug>/` in the project, on whatever host the project lives
   on: `SOUL.md` (who it is, written by the user), `MEMORY.md` (what it learned, opened every
-  session), `memory/<topic>.md` (details, read when needed) and `.history/` (tidy-up records). The
+  session), `memory/<topic>.md` (details, read when needed), `skills/<name>/SKILL.md` (playbooks
+  from a template) and `.history/` (tidy-up records). The
   slug is fixed at creation, so a rename never moves the folder.
 
 ## Features
@@ -163,6 +164,15 @@ run. A frequent schedule with a `gh` query thereby acts as an event trigger, wit
 tunnel. `create_automation` from a bot's session makes an automation of the bot, on its agent:
 the gateway writes the session's bot into the call, and the app lets a bot's session change or
 delete only that bot's own plain automations.
+
+### Templates and skills
+
+The New bot dialog starts from a built-in template (CI watcher, Release notes, PR reviewer,
+Dependency upkeep, Standup brief) or from scratch. A template fills in the name, colour and soul,
+and brings its automations, on by default, and a skill. The app writes the skill into the bot's
+home and saves the automations as the bot's own. The preamble lists the bot's skills by their
+description and tells it to read one when a job matches, so only that bot sees them, on any
+agent. Templates live in `src/views/collections/bots/templates/`.
 
 ### Where bots show
 

@@ -123,7 +123,7 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 | 4     | Memory upkeep                                               | Built    |
 | 5     | Workers are tasks: queue, wake on outcome, usage-limit gate | Built    |
 | 5b    | A check before each run, bots that schedule their own work  | Built    |
-| 6     | Templates and their skills                                  | Locked   |
+| 6     | Templates and their skills                                  | Built    |
 | 7     | Docs                                                        | Proposed |
 
 ## Phase 0: data model, protocol, bot home
@@ -657,6 +657,24 @@ Proposed automations, one or two per template, each the bot's own:
 | PR reviewer       | Review watch every 15 minutes, checked on pull requests awaiting review                                         | `pr-review-checklist` |
 | Dependency upkeep | Weekly upkeep, Mondays 09:00, a task per safe bump                                                              | `dependency-upgrade`  |
 | Standup brief     | Standup brief, weekdays 08:45                                                                                   | `status-brief`        |
+
+Built on 2026-12-15. What the build settled that the bullets above leave open:
+
+- **Templates are TypeScript, not `builtin-templates.json`.** They live in
+  `src/views/collections/bots/templates/bot-templates.ts`, with each skill a markdown file beside
+  it imported as text. Nothing else reads them, and the automation templates' JSON has no place
+  for a soul or skills.
+- **The New bot dialog creates everything from the app**, over the commands it already has: save
+  the bot, create `skills/` and `skills/<name>/` (the file command does not make folders), write
+  each `SKILL.md`, then save each automation as the bot's own plain automation in the repository
+  workspace, in the local time zone. "Comes with" also carries Look around (off) and Memory
+  upkeep (on), so the user can flip the hidden automations before Create.
+- **The preamble's Skills section** lists `<home>/skills/*/SKILL.md` by the `description:` line of
+  each file's frontmatter, and is left out when there are none.
+- **The Soul tab switches files**: SOUL.md, then one pill per `skills/<name>/SKILL.md`, each with
+  a line on what reads it. The mock has no Soul pane, so it was not changed.
+- **A template's checks are `gh` queries**: failed runs on `main`, and pull requests asking for
+  the user's review with their head commit, so new commits run the review again.
 
 ## Phase 7: docs
 

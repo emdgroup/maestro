@@ -56,7 +56,7 @@ pub fn preamble(bot: &Bot) -> String {
 ## MEMORY.md
 
 {memory_block}
-
+{skills}
 ## Rules
 
 - Answer where you were asked: in this session, not somewhere else.
@@ -76,6 +76,38 @@ output.
         name = bot.name,
         soul = soul.trim(),
         slug = bot.slug,
+        skills = skills_block(&home, &bot.slug),
+    )
+}
+
+/// The skills in the bot's home, one line each with what its `description` says, so the bot knows
+/// to read one when a job matches. Empty when it has none.
+fn skills_block(home: &Path, slug: &str) -> String {
+    let Ok(entries) = std::fs::read_dir(home.join("skills")) else {
+        return String::new();
+    };
+    let mut lines: Vec<String> = entries
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let skill = read(&entry.path().join("SKILL.md"));
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let description = skill
+                .lines()
+                .find_map(|line| line.strip_prefix("description:"))?
+                .trim()
+                .trim_matches('"')
+                .to_string();
+            Some(format!("- `{name}`: {description}"))
+        })
+        .collect();
+    if lines.is_empty() {
+        return String::new();
+    }
+    lines.sort();
+    format!(
+        "\n## Skills\n\nPlaybooks of yours in `.maestro/bots/{slug}/skills/<name>/SKILL.md`. When a job \
+         matches one, read it first and follow it.\n\n{}\n",
+        lines.join("\n")
     )
 }
 
@@ -220,6 +252,18 @@ mod tests {
         assert!(text.contains("# Scout\n\nWatch CI."));
         assert!(text.contains("````text\n- a ```code``` line\n````"));
         assert!(text.ends_with(PREAMBLE_END));
+        assert!(!text.contains("## Skills"), "no skills, no section");
+
+        let skill = home.join("skills").join("ci-failure-triage");
+        std::fs::create_dir_all(&skill).unwrap();
+        std::fs::write(
+            skill.join("SKILL.md"),
+            "---\nname: ci-failure-triage\ndescription: Tell a flaky failure from a real one.\n---\n",
+        )
+        .unwrap();
+        let text = preamble(&bot(&project.to_string_lossy()));
+        assert!(text.contains("## Skills"));
+        assert!(text.contains("- `ci-failure-triage`: Tell a flaky failure from a real one."));
     }
 
     #[test]
