@@ -123,7 +123,7 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 | 4     | Memory upkeep                                               | Built    |
 | 5     | Workers are tasks: queue, wake on outcome, usage-limit gate | Built    |
 | 5b    | A check before each run, bots that schedule their own work  | Built    |
-| 6     | Templates and their skills                                  | Proposed |
+| 6     | Templates and their skills                                  | Locked   |
 | 7     | Docs                                                        | Proposed |
 
 ## Phase 0: data model, protocol, bot home
@@ -634,6 +634,29 @@ that sweep into the daemon so it runs with the app closed.
 - Skills written for Maestro, informed by Orca's: `ci-failure-triage`, `issue-triage`,
   `pr-review-checklist`, `release-notes-style`, `dependency-upgrade`, `status-brief`. Written into
   the bot's `skills/` and linked for every agent the bot can run on, the way Collections does now.
+
+Answers locked on 2026-12-15:
+
+- **A template's skills live in the bot's home**, `skills/<name>/SKILL.md`. The preamble lists
+  each with its description and tells the bot to read the file when a job matches. Only the bot
+  sees them, on every agent, without the Collections library or the agents' project skill
+  folders.
+- **A template's automations are on when the bot is created.** The New bot dialog lists each
+  under "Comes with" with a switch that starts on; turning one off creates it paused.
+- **No Issue triager for now.** Issues may live on another platform than the forge (Jira with
+  GitHub, Linear with GitLab), so a `gh` or `glab` check would miss them. It returns with issue
+  tracker reads. `issue-triage` goes with it. Five templates ship.
+- **Built-in templates only.** Saving your own bot as a template waits for demand.
+
+Proposed automations, one or two per template, each the bot's own:
+
+| Template          | Automations                                                                                                     | Skill                 |
+| ----------------- | --------------------------------------------------------------------------------------------------------------- | --------------------- |
+| CI watcher        | Morning CI digest, weekdays 09:00; failure watch every 10 minutes, checked on failed runs on the default branch | `ci-failure-triage`   |
+| Release notes     | Weekly draft, Fridays 16:00                                                                                     | `release-notes-style` |
+| PR reviewer       | Review watch every 15 minutes, checked on pull requests awaiting review                                         | `pr-review-checklist` |
+| Dependency upkeep | Weekly upkeep, Mondays 09:00, a task per safe bump                                                              | `dependency-upgrade`  |
+| Standup brief     | Standup brief, weekdays 08:45                                                                                   | `status-brief`        |
 
 ## Phase 7: docs
 
