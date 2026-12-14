@@ -148,6 +148,11 @@ export const commands = {
 	 * `settings-changed`, so raising a limit can start work at once.
 	 */
 	saveConnectionCapacity: (connection: ConnectionKey, settings: ConnectionCapacitySettings, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("save_connection_capacity", { connection, settings }, options)),
+	/**
+	 * Whether an agent's sessions on this connection are prompted again once a usage limit that
+	 * stopped them resets, as its daemon stores it. `enabled` sets it; `None` only reads it.
+	 */
+	agentAutoResume: (connection: ConnectionKey, agentId: string, enabled: boolean | null, options?: InvokeOptions) => typedError<boolean, string>(__TAURI_INVOKE("agent_auto_resume", { connection, agentId, enabled }, options)),
 	/** Whether the project's queued tasks start on their own. The project's, kept by its daemon. */
 	getAutoMode: (projectId: number, options?: InvokeOptions) => typedError<boolean, string>(__TAURI_INVOKE("get_auto_mode", { projectId }, options)),
 	/** Answered by `PipelineSettingsChanged` like the capacity, so the queue drains at once. */

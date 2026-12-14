@@ -1274,6 +1274,7 @@ pub(crate) async fn dispatch_message(
         | ServerRequest::SetAutoMode(_)
         | ServerRequest::GetLoopWaitCap(_)
         | ServerRequest::SetLoopWaitCap(_)
+        | ServerRequest::AgentAutoResume(_)
         | ServerRequest::StartTask(_)) => {
             let Some(store) = project_store else {
                 let e = crate::project_store::UNAVAILABLE.to_string();

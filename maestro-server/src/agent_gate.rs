@@ -261,6 +261,99 @@ pub(crate) fn note(until: DateTime<Utc>) -> NewTaskComment {
     ))
 }
 
+/// Version 15 of `projects.db`: whether an agent's sessions are prompted again once its gate
+/// opens. Frozen: a later change is a new entry in `project_store::MIGRATIONS`.
+pub const V15_AGENT_SETTINGS: &str = "
+CREATE TABLE IF NOT EXISTS agent_settings (
+    agent_id TEXT PRIMARY KEY,
+    auto_resume INTEGER NOT NULL DEFAULT 1
+);
+";
+
+/// What a session waiting on its gate is told once the gate opens. The refused prompt is already
+/// in the agent's history, so sending it again would repeat it.
+pub(crate) const RESUME_PROMPT: &str = "continue";
+
+/// Sessions with no task or run whose turn a usage limit refused, by routing id, with their agent.
+/// In memory: the sessions die with the daemon anyway.
+static WAITING: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(Default::default);
+
+fn waiting() -> std::sync::MutexGuard<'static, HashMap<String, String>> {
+    WAITING.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Whether `agent_id`'s sessions resume on their own once its limit resets. On unless turned off.
+pub(crate) fn auto_resume(conn: &Connection, agent_id: &str) -> bool {
+    conn.query_row(
+        "SELECT auto_resume FROM agent_settings WHERE agent_id = ?1",
+        params![agent_id],
+        |row| row.get(0),
+    )
+    .optional()
+    .ok()
+    .flatten()
+    .unwrap_or(true)
+}
+
+/// Turning it off drops the sessions already waiting, so none is prompted or kept alive for it.
+pub(crate) fn set_auto_resume(conn: &Connection, agent_id: &str, on: bool) -> Result<(), String> {
+    conn.execute(
+        "INSERT INTO agent_settings (agent_id, auto_resume) VALUES (?1, ?2)
+         ON CONFLICT (agent_id) DO UPDATE SET auto_resume = excluded.auto_resume",
+        params![agent_id, on],
+    )
+    .map_err(|e| format!("cannot save auto-resume: {e}"))?;
+    if !on {
+        waiting().retain(|_, agent| agent != agent_id);
+    }
+    Ok(())
+}
+
+/// A session's turn was refused: prompt it again once the gate opens, if its agent says so.
+pub(crate) fn wait(conn: &Connection, session_id: &str, agent_id: &str) {
+    if auto_resume(conn, agent_id) {
+        waiting().insert(session_id.to_string(), agent_id.to_string());
+    }
+}
+
+/// A prompt started, by the user or by [`take_due`]'s caller: nothing is owed any more.
+pub(crate) fn forget(session_id: &str) {
+    waiting().remove(session_id);
+}
+
+/// Whether the session waits on its gate, which keeps the idle sweep off it.
+pub(crate) fn is_waiting(session_id: &str) -> bool {
+    waiting().contains_key(session_id)
+}
+
+/// The waiting sessions whose agent's gate is open, taken off the list. A refusal of the prompt
+/// they are sent puts them back.
+pub(crate) fn take_due(conn: &Connection, now: DateTime<Utc>) -> Vec<String> {
+    let mut waiting = waiting();
+    let due: Vec<String> = waiting
+        .iter()
+        .filter(|(_, agent)| closed_until(conn, agent, now).is_none())
+        .map(|(session, _)| session.clone())
+        .collect();
+    for session in &due {
+        waiting.remove(session);
+    }
+    due
+}
+
+/// `AgentAutoResume`: read the switch, or set it when the request carries a value.
+pub(crate) fn answer_auto_resume(
+    conn: &Connection,
+    request: maestro_protocol::AgentAutoResumeRequest,
+) -> Result<maestro_protocol::ServerResponse, String> {
+    if let Some(on) = request.enabled {
+        set_auto_resume(conn, &request.agent_id, on)?;
+    }
+    Ok(maestro_protocol::ServerResponse::AgentAutoResumeOk(
+        auto_resume(conn, &request.agent_id),
+    ))
+}
+
 /// `OpenAgentGate`: Try now. The drain starts the agent's waiting tasks.
 pub(crate) async fn answer_open(
     store: &crate::project_store::Store,
@@ -313,6 +406,35 @@ mod tests {
         }}});
         assert_eq!(reading(&warning).unwrap().resets_at, None);
         assert_eq!(reading(&serde_json::json!({"used": 1})), None);
+    }
+
+    #[test]
+    fn a_refused_session_is_due_once_its_gate_opens_unless_the_switch_is_off() {
+        let conn = crate::project_store::open_in_memory();
+        let now = at("2026-10-13T12:00:00Z");
+        let agent = "gate-test-resume";
+        assert!(auto_resume(&conn, agent), "on by default");
+
+        turn_ended(&conn, agent, None, &refused(None), "error", now);
+        wait(&conn, "resume-1", agent);
+        assert!(is_waiting("resume-1"));
+        assert!(take_due(&conn, now).iter().all(|s| s != "resume-1"));
+        let later = now + Duration::minutes(6);
+        assert!(take_due(&conn, later).contains(&"resume-1".to_string()));
+        assert!(!is_waiting("resume-1"), "taken once");
+
+        // A prompt the user sends first owes nothing more.
+        wait(&conn, "resume-2", agent);
+        forget("resume-2");
+        assert!(!is_waiting("resume-2"));
+
+        // Turning it off drops a waiting session, and keeps new ones from waiting.
+        wait(&conn, "resume-3", agent);
+        set_auto_resume(&conn, agent, false).unwrap();
+        assert!(!is_waiting("resume-3"));
+        wait(&conn, "resume-4", agent);
+        assert!(!is_waiting("resume-4"));
+        assert!(!auto_resume(&conn, agent));
     }
 
     #[test]
