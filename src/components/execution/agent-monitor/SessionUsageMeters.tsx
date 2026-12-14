@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { connectionKeyStr } from "@/lib/connection-utils";
 import { cn } from "@/lib/utils";
 import { formatTokens, formatCost, formatCountdown, plural } from "@/lib/format-utils";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/ui/hover-card";
+import { Switch } from "@/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
 import {
   DOT_COLOR,
@@ -23,6 +24,7 @@ import {
 } from "@/components/execution/activity/planLimits";
 import { useSessionUsageQuery } from "@/services/execution.service";
 import { accountLabel, useAgentAuthInfoQuery } from "@/services/acp-auth.service";
+import { useAgentAutoResume, useSetAgentAutoResume } from "@/services/settings.service";
 import type { ConnectionKey, UsageTurn } from "@/types/bindings";
 
 /** The context window popover's colours, so both popups speak one language. */
@@ -226,7 +228,9 @@ export function SessionUsageMeters({
               <span className="text-xs font-semibold">Usage limits</span>
               {account && <span className="truncate text-muted-foreground">{account}</span>}
             </div>
-            <PlanDetails limits={limits} windows={windows} now={now} />
+            <PlanDetails limits={limits} windows={windows} now={now}>
+              {agentId && <AutoResumeSwitch connection={connection} agentId={agentId} />}
+            </PlanDetails>
           </HoverCardContent>
         </HoverCard>
       )}
@@ -384,14 +388,44 @@ function WindowMeter({ limits, id, now }: { limits: PlanLimits; id: PlanWindowId
   );
 }
 
+/** Whether the agent's sessions a limit stopped are sent "continue" once it resets. */
+export function AutoResumeSwitch({
+  connection,
+  agentId,
+}: {
+  connection: ConnectionKey;
+  agentId: string;
+}) {
+  const { data: enabled } = useAgentAutoResume(connection, agentId);
+  const save = useSetAgentAutoResume();
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-3">
+      <span className="flex flex-col gap-0.5">
+        <span className="font-medium">Resume when the limit resets</span>
+        <span className="text-[10px] text-muted-foreground">
+          Sessions it stopped are sent &ldquo;continue&rdquo;.
+        </span>
+      </span>
+      <Switch
+        size="sm"
+        checked={enabled ?? false}
+        disabled={enabled == null || save.isPending}
+        onCheckedChange={(on) => save.mutate({ connection, agentId, enabled: on })}
+      />
+    </label>
+  );
+}
+
 function PlanDetails({
   limits,
   windows,
   now,
+  children,
 }: {
   limits: PlanLimits;
   windows: PlanWindowId[];
   now: number;
+  children?: ReactNode;
 }) {
   const overage =
     limits.overageStatus === "rejected"
@@ -441,6 +475,12 @@ function PlanDetails({
           </div>
         );
       })}
+      {children && (
+        <>
+          <div className="h-px bg-border/50" />
+          {children}
+        </>
+      )}
       <div className="h-px bg-border/50" />
       <div className="text-[10px] text-muted-foreground">
         {overage}Shared by every Claude session on this connection. Updated{" "}

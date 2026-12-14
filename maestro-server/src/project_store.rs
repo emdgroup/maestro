@@ -93,6 +93,10 @@ pub async fn answer(
             }
             Ok((response, pushes))
         }
+        ServerRequest::AgentAutoResume(request) => Ok((
+            crate::agent_gate::answer_auto_resume(&*store.lock().await, request)?,
+            Vec::new(),
+        )),
         request => crate::task_store::requests::answer(&mut *store.lock().await, request),
     }
 }
@@ -155,6 +159,7 @@ const MIGRATIONS: &[&str] = &[
     crate::task_store::loops::V12_LOOPS,
     crate::task_store::loops::V13_LOOP_CHECK_RESULTS,
     crate::task_store::loops::V14_LOOP_STEPS,
+    crate::agent_gate::V15_AGENT_SETTINGS,
 ];
 
 /// Open, or create, the daemon's project database.

@@ -243,6 +243,9 @@ pub enum ServerRequest {
     ReleaseTaskHold(TaskRef),
     /// Open an agent's usage-limit gate now, so the drain starts its waiting tasks ("Try now").
     OpenAgentGate(OpenAgentGateRequest),
+    /// Read whether an agent's sessions refused for a usage limit are prompted again once it
+    /// resets, or set it. Answered with `AgentAutoResumeOk`.
+    AgentAutoResume(AgentAutoResumeRequest),
     StartTask(StartTaskRequest),
     /// Heartbeat acknowledgment sent by Tauri in response to a `Ping`.
     Pong {
@@ -379,6 +382,8 @@ pub enum ServerResponse {
     HoldTaskOk,
     ReleaseTaskHoldOk,
     OpenAgentGateOk,
+    /// Whether the agent's sessions resume on their own, after any change the request made.
+    AgentAutoResumeOk(bool),
     StartTaskOk(StartTaskResponse),
     /// Pushed to every window, which re-reads what it shows and drains its queue.
     PipelineSettingsChanged(PipelineSettingsChanged),
@@ -515,6 +520,7 @@ impl ServerResponse {
             | Self::HoldTaskOk
             | Self::ReleaseTaskHoldOk
             | Self::OpenAgentGateOk
+            | Self::AgentAutoResumeOk(_)
             | Self::StartTaskOk(_) => true,
         }
     }

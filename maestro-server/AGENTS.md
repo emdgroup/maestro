@@ -365,6 +365,17 @@ An agent without `auth/status` keeps the old behaviour, a failure with a note, s
 say when to try again. The window offers sign-in on a user's start as before, and leaves the start to
 the drain once the agent reports the sign-in.
 
+## Sessions resume after a usage limit
+
+A task waits on its agent's usage-limit gate (`agent_gate.rs`) through the drain. Any other
+session, one with no task and no running automation run, is put on `agent_gate`'s in-memory
+`WAITING` list when a limit refuses its turn, provided the agent's switch is on (`agent_settings`,
+on unless turned off, set from the usage limits card through `AgentAutoResume`). The idle sweep's
+minute sends each waiting session whose gate has opened `continue`, never the refused prompt again,
+since the agent already keeps it in its history. A refusal of that puts it back on the list. A
+prompt the user sends first takes it off (`turn::note_turn_started`), as does turning the switch
+off. The sweep never closes a waiting session, so its agent stays alive until the reset.
+
 ## Automations live in the daemon
 
 An automation is a prompt, an agent and a workspace, run on a schedule or on demand. **None of it
