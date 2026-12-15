@@ -147,6 +147,7 @@ const MIGRATIONS: &[&str] = &[
     V3_GATED_RUNS,
     V4_RUN_CHECKS,
     V5_RUN_BOTS,
+    V6_PATROL_NAMES,
 ];
 
 /// A run can wait on its agent's usage-limit gate: `payload` is what it starts with when the gate
@@ -168,6 +169,13 @@ ALTER TABLE automations ADD COLUMN check_last TEXT;
 const V5_RUN_BOTS: &str = "
 ALTER TABLE runs ADD COLUMN bot_id TEXT;
 UPDATE runs SET bot_id = (SELECT bot_id FROM automations WHERE automations.id = runs.automation_id);
+";
+
+/// The app calls a look-around a patrol, and names a new one "<bot> patrols". One saved before
+/// that is renamed the same way, so the sessions it opens from now on say so too.
+const V6_PATROL_NAMES: &str = "
+UPDATE automations SET name = (SELECT name FROM bots WHERE bots.id = automations.bot_id) || ' patrols'
+ WHERE kind = 'look_around' AND bot_id IN (SELECT id FROM bots);
 ";
 
 /// Columns added to tables that already existed on machines that had run a daemon, before the file
