@@ -28,7 +28,7 @@ import type { Automation, Bot, Suggestion, Task } from "@/types/bindings";
 const BOX = "rounded-[10px] border border-foreground/7 bg-background/40";
 const SECTION = "text-[11px] font-medium uppercase tracking-wide text-muted-foreground";
 
-/** The Patrol box on the bot's Home rail: its switch, schedule, last run, focus, and Patrol now. */
+/** The Patrol box on the bot's Home rail: Run now, its schedule, last run and focus, and its switch. */
 export function LookAroundRail({
   bot,
   projectId,
@@ -77,27 +77,21 @@ export function LookAroundRail({
       <h4 className={`flex items-center gap-1.5 ${SECTION}`}>
         <Eye className="size-3.5" />
         Patrol
-        <span className="ml-auto rounded bg-foreground/7 px-1.5 py-0.5 text-[10px] normal-case tracking-normal">
+        <span className="rounded bg-foreground/7 px-1.5 py-0.5 text-[10px] normal-case tracking-normal">
           read-only
         </span>
+        <Button
+          variant="ghost"
+          size="xs"
+          className="ml-auto h-5 px-1.5 text-[11px] normal-case tracking-normal"
+          disabled={patrolNow.busy}
+          onClick={() => void patrolNow.start()}
+        >
+          <Play className="size-3" />
+          Run now
+        </Button>
       </h4>
       <div className={`${BOX} space-y-1 p-2.5 text-xs`}>
-        {/* Its own row, away from the read-only tag, which it has nothing to do with. */}
-        <label className="flex items-center gap-2 text-[11px]">
-          <span className="w-10 shrink-0 text-muted-foreground">On</span>
-          <Switch
-            size="sm"
-            checked={on}
-            disabled={save.isPending}
-            aria-label={`Turn ${bot.name}'s patrol ${on ? "off" : "on"}`}
-            onCheckedChange={(enabled) =>
-              save.mutate({
-                projectId,
-                automation: { ...(lookAround ?? newLookAround(bot)), enabled },
-              })
-            }
-          />
-        </label>
         {on && lookAround ? (
           <>
             <Row label="Every" value={describeSchedule(lookAround.cron)} />
@@ -120,21 +114,24 @@ export function LookAroundRail({
             Focus: {lookAround.prompt}
           </p>
         )}
-        <div className="flex gap-1.5 pt-1">
-          <Button
-            variant="outline"
-            size="xs"
-            className="text-xs"
-            disabled={patrolNow.busy}
-            onClick={() => void patrolNow.start()}
-          >
-            <Play className="size-3" />
-            Patrol now
-          </Button>
+        <div className="flex items-center gap-1.5 pt-1">
           <Button variant="outline" size="xs" className="text-xs" onClick={onEdit}>
             <Pencil className="size-3" />
             Edit
           </Button>
+          <Switch
+            size="sm"
+            className="ml-auto"
+            checked={on}
+            disabled={save.isPending}
+            aria-label={`Turn ${bot.name}'s patrol ${on ? "off" : "on"}`}
+            onCheckedChange={(enabled) =>
+              save.mutate({
+                projectId,
+                automation: { ...(lookAround ?? newLookAround(bot)), enabled },
+              })
+            }
+          />
         </div>
       </div>
     </div>
