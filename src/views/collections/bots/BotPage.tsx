@@ -198,7 +198,7 @@ function HomeTab({
           />
         </div>
         <div className="pt-3">
-          <MemoryUpkeepRail bot={bot} projectId={projectId} onReview={onReviewMemory} />
+          <MemoryUpkeepRail bot={bot} projectId={projectId} now={now} onReview={onReviewMemory} />
         </div>
       </div>
     </div>

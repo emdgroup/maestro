@@ -148,7 +148,7 @@ export function LookAroundRail({
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+export function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex gap-2 text-[11px]">
       <span className="w-10 shrink-0 text-muted-foreground">{label}</span>

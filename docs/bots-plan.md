@@ -700,6 +700,11 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
   carries one, and a bot from scratch, or one whose patrol is first switched on later, gets its
   purpose. A project starts with no bot: Scout is a template, the generalist whose patrol is its
   whole job, so it comes with no jobs and its patrol switched on.
+- **Memory upkeep takes any schedule** (2026-12-15), not only nightly or Mondays at 03:00, for a
+  server that does not run around the clock. Its box is laid out as the Patrol box is: Every,
+  Next and Last, Edit opening the schedule editor jobs use, and its switch at the bottom right. A
+  new bot still tidies at 03:00, and a tidy-up missed while the server was off runs when it
+  starts again.
 
 ## Phase 7: docs
 

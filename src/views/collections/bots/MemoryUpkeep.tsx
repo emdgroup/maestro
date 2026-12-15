@@ -1,20 +1,30 @@
-import { Brain, Undo2 } from "lucide-react";
+import { useState } from "react";
+import { Brain, Pencil, Undo2 } from "lucide-react";
 import { Button } from "@/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger } from "@/ui/select";
+import { Switch } from "@/ui/switch";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/ui/dialog";
 import { useBotAutomationQuery, useSaveAutomationMutation } from "@/services/automation.service";
 import { useLastMemoryTidyQuery, useUndoMemoryTidyMutation } from "@/services/bot.service";
-import { formatTimeOfDay } from "@/lib/format-utils";
+import { describeNextRun, formatTimeOfDay } from "@/lib/format-utils";
 import { memoryLines } from "@/lib/bot-memory";
-import type { Bot, MemoryTidy } from "@/types/bindings";
+import { CronEditor } from "../automations/cron/CronEditor";
+import { describeSchedule } from "../automations/schedule";
+import { Row } from "./LookAround";
+import type { Automation, Bot, MemoryTidy } from "@/types/bindings";
 
 const BOX = "rounded-[10px] border border-foreground/7 bg-background/40";
 const SECTION = "text-[11px] font-medium uppercase tracking-wide text-muted-foreground";
+const SWITCH = "data-unchecked:bg-muted data-unchecked:border-border/50";
 
-const SCHEDULES = [
-  { value: "0 3 * * *", label: "Nightly after 03:00" },
-  { value: "0 3 * * 1", label: "Mondays after 03:00" },
-  { value: "off", label: "Off" },
-];
+/** What the daemon gives a new bot's tidy-up. */
+const DEFAULT_CRON = "0 3 * * *";
 
 /** What a tidy-up took out and put in, per file, by whole line. */
 function changes(tidy: MemoryTidy) {
@@ -48,21 +58,26 @@ function when(at: string) {
     : `${date.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${formatTimeOfDay(at)}`;
 }
 
-/** The Memory upkeep box on the bot's Home rail: how often it tidies, and its last tidy-up. */
+/**
+ * The Memory upkeep box on the bot's Home rail, laid out as the Patrol box is: its schedule, its
+ * last tidy-up, Edit, and its switch.
+ */
 export function MemoryUpkeepRail({
   bot,
   projectId,
+  now,
   onReview,
 }: {
   bot: Bot;
   projectId: number;
+  now: number;
   onReview: () => void;
 }) {
   const { data: tidyUp } = useBotAutomationQuery(projectId, bot.id, "memory_tidy");
   const { data: last } = useLastMemoryTidyQuery(projectId, bot.id);
   const save = useSaveAutomationMutation();
-  const schedule = !tidyUp?.enabled ? "off" : (tidyUp.cron ?? "off");
-  const label = SCHEDULES.find((s) => s.value === schedule)?.label ?? tidyUp?.cron ?? "Off";
+  const [editing, setEditing] = useState(false);
+  const on = tidyUp?.enabled ?? false;
 
   return (
     <div className="space-y-1.5">
@@ -70,41 +85,20 @@ export function MemoryUpkeepRail({
         <Brain className="size-3.5" />
         Memory upkeep
       </h4>
-      <div className={`${BOX} space-y-1.5 p-2.5 text-[11px]`}>
-        <div className="flex items-center gap-2">
-          <span className="w-10 shrink-0 text-muted-foreground">Tidies</span>
-          <Select
-            value={schedule}
-            disabled={!tidyUp || save.isPending}
-            onValueChange={(value) =>
-              tidyUp &&
-              save.mutate({
-                projectId,
-                automation:
-                  value === "off"
-                    ? { ...tidyUp, enabled: false }
-                    : { ...tidyUp, enabled: true, cron: value },
-              })
-            }
-          >
-            <SelectTrigger
-              size="sm"
-              className="h-6 flex-1 text-[11px]"
-              aria-label={`How often ${bot.name} tidies its memory`}
-            >
-              <span className="flex-1 truncate text-left">{label}</span>
-            </SelectTrigger>
-            <SelectContent>
-              {SCHEDULES.map((s) => (
-                <SelectItem key={s.value} value={s.value} className="text-xs">
-                  {s.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+      <div className={`${BOX} space-y-1 p-2.5 text-xs`}>
+        {on && tidyUp && (
+          <>
+            <Row label="Every" value={describeSchedule(tidyUp.cron)} />
+            {tidyUp.next_due_at && (
+              <Row
+                label="Next"
+                value={describeNextRun(new Date(tidyUp.next_due_at), new Date(now))}
+              />
+            )}
+          </>
+        )}
         {last && (
-          <div className="flex gap-2">
+          <div className="flex gap-2 text-[11px]">
             <span className="w-10 shrink-0 text-muted-foreground">Last</span>
             <span className="min-w-0 flex-1">
               {formatTimeOfDay(last.at)} ·{" "}
@@ -118,10 +112,10 @@ export function MemoryUpkeepRail({
             </span>
           </div>
         )}
-        {!last && (
-          <p className="leading-relaxed text-muted-foreground">
-            Merges duplicates and drops what went stale, only on nights {bot.name} remembered
-            something new.
+        {(!on || !last) && (
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            Merges duplicates and drops what went stale, only when {bot.name} remembered something
+            new since.
           </p>
         )}
         {last && !last.undone && (
@@ -130,8 +124,102 @@ export function MemoryUpkeepRail({
             Review or undo
           </Button>
         )}
+        <div className="flex items-center gap-1.5 pt-1">
+          <Button
+            variant="outline"
+            size="xs"
+            className="text-xs"
+            disabled={!tidyUp}
+            onClick={() => setEditing(true)}
+          >
+            <Pencil className="size-3" />
+            Edit
+          </Button>
+          <Switch
+            size="sm"
+            className={`ml-auto ${SWITCH}`}
+            checked={on}
+            disabled={!tidyUp || save.isPending}
+            aria-label={`Turn ${bot.name}'s memory upkeep ${on ? "off" : "on"}`}
+            onCheckedChange={(enabled) =>
+              tidyUp && save.mutate({ projectId, automation: { ...tidyUp, enabled } })
+            }
+          />
+        </div>
       </div>
+      <Dialog open={editing} onOpenChange={setEditing}>
+        <DialogContent className="sm:max-w-xl">
+          {/* Remounted on each open, so a cancelled edit does not come back. */}
+          {editing && tidyUp && (
+            <UpkeepForm
+              bot={bot}
+              projectId={projectId}
+              initial={tidyUp}
+              onDone={() => setEditing(false)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
+  );
+}
+
+function UpkeepForm({
+  bot,
+  projectId,
+  initial,
+  onDone,
+}: {
+  bot: Bot;
+  projectId: number;
+  initial: Automation;
+  onDone: () => void;
+}) {
+  const save = useSaveAutomationMutation();
+  const [draft, setDraft] = useState(initial);
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Memory upkeep</DialogTitle>
+        <DialogDescription>
+          {bot.name} tidies its memory on this schedule: it merges duplicates and drops what went
+          stale. It skips a time when it remembered nothing new, and one missed while the server was
+          off runs as soon as it starts again.
+        </DialogDescription>
+      </DialogHeader>
+      <div className="space-y-4 text-xs">
+        <label className="flex items-center gap-2">
+          <Switch
+            className={SWITCH}
+            checked={draft.enabled}
+            onCheckedChange={(enabled) => setDraft({ ...draft, enabled })}
+          />
+          On
+        </label>
+        <div className="space-y-1.5">
+          <div className="font-medium">Every</div>
+          <CronEditor
+            projectId={projectId}
+            cron={draft.cron ?? DEFAULT_CRON}
+            timezone={draft.timezone}
+            onChange={(cron) => setDraft({ ...draft, cron })}
+          />
+        </div>
+      </div>
+      <DialogFooter>
+        <Button variant="outline" size="sm" className="text-xs" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button
+          size="sm"
+          className="text-xs"
+          disabled={save.isPending}
+          onClick={() => save.mutate({ projectId, automation: draft }, { onSuccess: onDone })}
+        >
+          Save
+        </Button>
+      </DialogFooter>
+    </>
   );
 }
 
