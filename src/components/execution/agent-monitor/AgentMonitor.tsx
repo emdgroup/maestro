@@ -453,8 +453,9 @@ function BotRow({
       data-bot-row={bot.id}
       onClick={() => onTalk(bot)}
       className={cn(
-        "group/bot mx-1 flex h-12 cursor-pointer items-center rounded-xl hover:bg-foreground/6",
-        selected && "bg-foreground/10 hover:bg-foreground/10",
+        "group/bot mx-1 flex h-12 cursor-pointer items-center rounded-xl",
+        // The same glass pill the session list slides under its selected row.
+        selected ? "glass-pill" : "hover:bg-foreground/6",
       )}
     >
       <div
