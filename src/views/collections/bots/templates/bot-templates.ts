@@ -28,10 +28,26 @@ export interface BotTemplate {
   automations: TemplateAutomation[];
   /** Written to the bot's `skills/<name>/SKILL.md`, and listed in its preamble. */
   skills: Array<{ name: string; contents: string }>;
+  /** What its patrol looks at, the Focus of the Patrol dialog. */
+  patrolFocus: string;
+  /** Whether New bot starts with the patrol switched on. */
+  patrolOn?: boolean;
 }
 
 // ponytail: built in, and only these. Saving a bot as a template waits for demand (phase 6).
 export const BOT_TEMPLATES: BotTemplate[] = [
+  {
+    key: "scout",
+    name: "Scout",
+    summary: "Patrols the project and suggests what to do next.",
+    color: "blue",
+    purpose:
+      "Keeps an eye on the whole project: pull requests, CI, issues and tasks. Suggests what I could do next and changes nothing itself.",
+    automations: [],
+    skills: [],
+    patrolFocus: "what is blocked, failing, stale or waiting on me, and what to pick up next.",
+    patrolOn: true,
+  },
   {
     key: "ci-watcher",
     name: "CI watcher",
@@ -58,6 +74,7 @@ export const BOT_TEMPLATES: BotTemplate[] = [
       },
     ],
     skills: [{ name: "ci-failure-triage", contents: ciFailureTriage }],
+    patrolFocus: "CI on main: what is red, flaky or newly failing, and fixes nobody has picked up.",
   },
   {
     key: "release-notes",
@@ -76,6 +93,7 @@ export const BOT_TEMPLATES: BotTemplate[] = [
       },
     ],
     skills: [{ name: "release-notes-style", contents: releaseNotesStyle }],
+    patrolFocus: "merged pull requests not yet in a release, and anything blocking the next one.",
   },
   {
     key: "pr-reviewer",
@@ -95,6 +113,7 @@ export const BOT_TEMPLATES: BotTemplate[] = [
       },
     ],
     skills: [{ name: "pr-review-checklist", contents: prReviewChecklist }],
+    patrolFocus: "pull requests waiting on my review, and ones gone stale or blocked.",
   },
   {
     key: "dependency-upkeep",
@@ -113,6 +132,7 @@ export const BOT_TEMPLATES: BotTemplate[] = [
       },
     ],
     skills: [{ name: "dependency-upgrade", contents: dependencyUpgrade }],
+    patrolFocus: "outdated or vulnerable dependencies, and bump pull requests left open.",
   },
   {
     key: "standup-brief",
@@ -130,5 +150,6 @@ export const BOT_TEMPLATES: BotTemplate[] = [
       },
     ],
     skills: [{ name: "status-brief", contents: statusBrief }],
+    patrolFocus: "what moved since yesterday, what is red, and what waits on me.",
   },
 ];

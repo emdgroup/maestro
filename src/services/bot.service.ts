@@ -58,6 +58,7 @@ export function useCreateBotMutation() {
       skills,
       automations,
       lookAround,
+      patrolFocus,
       memoryUpkeep,
     }: {
       projectId: number;
@@ -68,6 +69,7 @@ export function useCreateBotMutation() {
       /** Each already the bot's. */
       automations: Automation[];
       lookAround: boolean;
+      patrolFocus: string;
       memoryUpkeep: boolean;
     }) => {
       const saved = await api.saveBot(projectId, bot);
@@ -83,7 +85,10 @@ export function useCreateBotMutation() {
         await api.saveAutomation(projectId, automation);
       }
       if (lookAround) {
-        await api.saveAutomation(projectId, { ...newLookAround(saved), enabled: true });
+        await api.saveAutomation(projectId, {
+          ...newLookAround(saved, patrolFocus),
+          enabled: true,
+        });
       }
       if (!memoryUpkeep) {
         const { automations: all } = await api.listAutomations(projectId);

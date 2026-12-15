@@ -4,6 +4,7 @@ import { BOT_TEMPLATES } from "./bot-templates";
 
 describe("bot templates", () => {
   it.each(BOT_TEMPLATES)("$name has readable schedules and skills its preamble can list", (t) => {
+    expect(t.patrolFocus.trim()).not.toBe("");
     for (const automation of t.automations) {
       expect(describeExpression(automation.cron)).not.toHaveProperty("error");
     }

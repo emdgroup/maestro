@@ -11,16 +11,17 @@ import type { Automation, Bot } from "@/types/bindings";
 export const LOOK_AROUND_CRON = "0 8-20/4 * * 1-5";
 
 /**
- * A bot's look-around before it is first saved: off, on the proposed schedule, with no focus. The
- * daemon runs it on the bot's agent and model, read-only, whatever these say.
+ * A bot's look-around before it is first saved: off, on the proposed schedule, focused on the
+ * bot's purpose unless told otherwise. The daemon runs it on the bot's agent and model, read-only,
+ * whatever these say.
  */
-export function newLookAround(bot: Bot): Automation {
+export function newLookAround(bot: Bot, focus = bot.purpose): Automation {
   return {
     id: `look-around-${bot.id}`,
     project_path: "",
     next_due_at: null,
     name: `${bot.name} patrols`,
-    prompt: "",
+    prompt: focus,
     agent_id: bot.agent_id,
     model: bot.model ?? null,
     permission_mode: null,

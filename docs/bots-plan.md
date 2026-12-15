@@ -696,6 +696,10 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
   Patrol box has Run now at the right of its title, the read-only tag right after the title, and
   its on/off switch at the bottom right beside Edit, away from the tag it has nothing to do with. A patrol saved before the rename is
   still named "looks around"; the app names its runs afresh.
+- **A patrol starts with a focus** (2026-12-15), so two bots do not patrol alike. Each template
+  carries one, and a bot from scratch, or one whose patrol is first switched on later, gets its
+  purpose. A project starts with no bot: Scout is a template, the generalist whose patrol is its
+  whole job, so it comes with no jobs and its patrol switched on.
 
 ## Phase 7: docs
 

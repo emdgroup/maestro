@@ -27,6 +27,8 @@ export interface NewBot {
   skills: Array<{ name: string; contents: string }>;
   automations: Automation[];
   lookAround: boolean;
+  /** What the patrol looks at: the template's focus, or the bot's purpose. */
+  patrolFocus: string;
   memoryUpkeep: boolean;
 }
 
@@ -234,6 +236,7 @@ export function BotEditorDialog({
   const startFrom = (next: BotTemplate | null) => {
     setTemplate(next);
     setAutomationsOn(next?.automations.map(() => true) ?? []);
+    setLookAround(next?.patrolOn ?? false);
     setDraft((prev) => ({
       ...prev,
       name: next?.name ?? "",
@@ -302,7 +305,7 @@ export function BotEditorDialog({
               aria-pressed={template === null}
               onClick={() => startFrom(null)}
               className={cn(
-                "flex items-center gap-1.5 rounded-[10px] border border-dashed p-2.5 text-xs",
+                "col-span-3 flex items-center gap-1.5 rounded-[10px] border border-dashed p-2.5 text-xs",
                 template === null
                   ? "border-accent bg-accent/10"
                   : "border-foreground/15 text-muted-foreground hover:bg-foreground/5",
@@ -371,6 +374,7 @@ export function BotEditorDialog({
                 skills: template?.skills ?? [],
                 automations: template ? templateAutomations(template, bot, automationsOn) : [],
                 lookAround,
+                patrolFocus: template?.patrolFocus ?? bot.purpose,
                 memoryUpkeep,
               });
               onOpenChange(false);
