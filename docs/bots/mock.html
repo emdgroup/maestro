@@ -1306,7 +1306,6 @@
       }
       .bdockw {
         flex: none;
-        border-top: 1px solid var(--line);
       }
       .split {
         position: relative;
@@ -1314,16 +1313,29 @@
         margin-top: -4px;
         cursor: row-resize;
       }
+      .split::before {
+        content: "";
+        position: absolute;
+        left: 14px;
+        right: 14px;
+        top: 4px;
+        height: 1px;
+        background: var(--line);
+      }
       .split::after {
         content: "";
         position: absolute;
         left: 50%;
-        top: 3px;
+        top: 2px;
         width: 28px;
-        height: 3px;
+        height: 4px;
         margin-left: -14px;
         border-radius: 2px;
         background: var(--line2);
+      }
+      .bdockw .lh {
+        height: 36px;
+        padding: 0 8px;
       }
       .bdock {
         height: 186px;

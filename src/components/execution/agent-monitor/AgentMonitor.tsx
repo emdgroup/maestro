@@ -408,7 +408,7 @@ function RankSummary({ ranks }: { ranks: number[] }) {
 const DOCK_HEIGHT_KEY = "maestro.agents.botDockHeight";
 /** A bot's row and the dock's header, in pixels: the dock starts four rows tall. */
 const DOCK_ROW = 48;
-const DOCK_HEADER = 32;
+const DOCK_HEADER = 36;
 
 /** What a bot is doing now, in a few words, from its most pressing session. */
 function botDoing(bot: Bot, session: MonitorSession | undefined, run: AutomationRun | undefined) {
@@ -586,22 +586,29 @@ function BotDock({
   };
 
   return (
-    <div ref={dockRef} className="relative shrink-0 border-t border-border/60">
-      {open && (
-        <div
-          role="separator"
-          aria-orientation="horizontal"
-          aria-label="Resize the bots list"
-          onPointerDown={startDrag}
-          className="absolute inset-x-0 -top-1 z-10 h-2 cursor-row-resize"
-        />
-      )}
+    <div ref={dockRef} className="relative shrink-0">
+      {/* An inset hairline rather than a full-width border, with a grip to drag while open. */}
+      <div
+        role={open ? "separator" : undefined}
+        aria-orientation={open ? "horizontal" : undefined}
+        aria-label={open ? "Resize the bots list" : undefined}
+        onPointerDown={open ? startDrag : undefined}
+        className={cn(
+          "group/grip absolute inset-x-0 -top-1.5 z-10 flex h-3 items-center justify-center",
+          open && "cursor-row-resize",
+        )}
+      >
+        <div className="absolute inset-x-3.5 h-px bg-foreground/8" />
+        {open && (
+          <div className="relative h-1 w-7 rounded-full bg-foreground/15 transition-colors group-hover/grip:bg-foreground/30 group-active/grip:bg-foreground/40" />
+        )}
+      </div>
       <ul>
         <ListHeader
           open={open}
           onToggle={onToggle}
           ranks={bots.flatMap((bot) => sessionsOf(bot).map(rankOf))}
-          className="h-8 pt-2 text-[11px] font-semibold uppercase tracking-wide"
+          className="h-9 text-[11px] font-semibold uppercase tracking-wide"
         >
           Bots
           <span className="font-normal opacity-70">{bots.length}</span>
