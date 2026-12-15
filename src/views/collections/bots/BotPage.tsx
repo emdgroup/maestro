@@ -1,5 +1,13 @@
 import { useState } from "react";
-import { ArrowLeft, Cog, CornerDownRight, MessageSquare, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Cog,
+  CornerDownRight,
+  MessageSquare,
+  Plus,
+  Trash2,
+  TriangleAlert,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
@@ -36,7 +44,7 @@ import { BotJobsTab, BotRuns } from "./BotJobs";
 import { describeSchedule } from "../automations/schedule";
 import { describeNextRun } from "@/lib/format-utils";
 import { BotFields, describeRunsOn } from "./BotEditorDialog";
-import { BotMemoryTab, BotSoulTab } from "./BotFileTabs";
+import { BotFolderBox, BotMemoryTab, BotSoulTab, RailBox } from "./BotFileTabs";
 import { MemoryUpkeepRail } from "./MemoryUpkeep";
 import { useNewSessionAs } from "@/hooks/useNewSessionAs";
 import {
@@ -232,9 +240,10 @@ function SettingsTab({
   const canSave = changed && draft.name.trim() !== "" && draft.agent_id !== "";
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4">
-      <div className="max-w-xl space-y-4">
+    <div className="flex min-h-0 flex-1 gap-4 overflow-y-auto p-4">
+      <div className="min-w-0 flex-1 space-y-4">
         <BotFields
+          runsOnOpen
           bot={draft}
           agents={agents}
           projectId={projectId}
@@ -268,19 +277,22 @@ function SettingsTab({
         </div>
       </div>
 
-      <div className="max-w-xl space-y-2 border-t border-foreground/7 pt-4">
-        <p className="text-xs text-muted-foreground">
-          Deleting {bot.name} deletes its folder, soul and memory with it.
-        </p>
-        <Button
-          variant="outline"
-          size="sm"
-          className="text-xs text-destructive"
-          onClick={() => setConfirming(true)}
-        >
-          <Trash2 className="size-3" />
-          Delete {bot.name}
-        </Button>
+      <div className="w-64 shrink-0 space-y-4">
+        <BotFolderBox bot={bot} projectPath={projectPath} connection={connection} />
+        <RailBox icon={TriangleAlert} title="Danger zone">
+          <p className="text-[11px] text-muted-foreground">
+            Deleting {bot.name} deletes its folder, soul and memory with it.
+          </p>
+          <Button
+            variant="outline"
+            size="xs"
+            className="mt-2 text-xs text-destructive"
+            onClick={() => setConfirming(true)}
+          >
+            <Trash2 className="size-3" />
+            Delete {bot.name}
+          </Button>
+        </RailBox>
       </div>
 
       <AlertDialog open={confirming} onOpenChange={setConfirming}>

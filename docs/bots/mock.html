@@ -2471,74 +2471,87 @@
 
             <div class="split bscreen" id="b-jobs">
               <div class="l">
-                <div class="block chg" style="max-width: 760px">
-                  <span class="dtag">FEEDBACK: JOB CARDS, NO RUN HISTORY</span>
+                <div class="block chg">
+                  <span class="dtag">FEEDBACK: JOB CARD GRID</span>
                   <div class="sec">
                     Jobs <span class="n">2</span><span style="flex: 1"></span
                     ><button class="btn sm" style="letter-spacing: 0; text-transform: none">
                       <svg class="i s"><use href="#i-plus" /></svg>New job
                     </button>
                   </div>
-                  <div class="rowcard" style="margin-bottom: 10px; padding: 12px 14px">
-                    <div style="display: flex; align-items: center; gap: 10px">
-                      <div style="flex: 1; font-weight: 600; font-size: 13.5px">
-                        Triage new issues
+                  <div
+                    style="
+                      display: grid;
+                      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+                      gap: 10px;
+                      margin-bottom: 10px;
+                    "
+                  >
+                    <div class="rowcard" style="padding: 12px 14px">
+                      <div style="display: flex; align-items: center; gap: 10px">
+                        <div style="flex: 1; font-weight: 600; font-size: 13.5px">
+                          Triage new issues
+                        </div>
+                        <div class="sw"></div>
+                        <svg class="i faint"><use href="#i-dots" /></svg>
                       </div>
-                      <div class="sw"></div>
-                      <svg class="i faint"><use href="#i-dots" /></svg>
-                    </div>
-                    <div class="faint" style="font-size: 12px; margin-top: 3px">
-                      <svg class="i s" style="vertical-align: -2px"><use href="#i-hook" /></svg>
-                      Webhook, when an issue is opened
-                    </div>
-                    <div
-                      style="
-                        display: flex;
-                        align-items: center;
-                        gap: 8px;
-                        margin-top: 10px;
-                        font-size: 12px;
-                      "
-                    >
-                      <span class="mutd">Last run</span
-                      ><span>10:42 · <span style="color: var(--green)">Done</span> · 48s</span
-                      ><span style="flex: 1"></span
-                      ><button class="btn sm">
-                        <svg class="i s"><use href="#i-play" /></svg>Run now</button
-                      ><button class="btn sm">
-                        <svg class="i s"><use href="#i-edit" /></svg>Edit
-                      </button>
-                    </div>
-                  </div>
-                  <div class="rowcard" style="margin-bottom: 10px; padding: 12px 14px">
-                    <div style="display: flex; align-items: center; gap: 10px">
-                      <div style="flex: 1; font-weight: 600; font-size: 13.5px">
-                        Morning CI digest
-                        <span class="chip amb" style="font-size: 10px">waiting on you</span>
+                      <div class="faint" style="font-size: 12px; margin-top: 3px">
+                        <svg class="i s" style="vertical-align: -2px"><use href="#i-hook" /></svg>
+                        Webhook, when an issue is opened
                       </div>
-                      <div class="sw"></div>
-                      <svg class="i faint"><use href="#i-dots" /></svg>
+                      <div
+                        style="
+                          display: flex;
+                          align-items: center;
+                          gap: 8px;
+                          margin-top: 10px;
+                          font-size: 12px;
+                        "
+                      >
+                        <span class="mutd">Last run</span
+                        ><span>10:42 · <span style="color: var(--green)">Done</span> · 48s</span>
+                      </div>
+                      <div style="display: flex; gap: 6px; margin-top: 8px">
+                        <button class="btn sm">
+                          <svg class="i s"><use href="#i-play" /></svg>Run now</button
+                        ><button class="btn sm">
+                          <svg class="i s"><use href="#i-edit" /></svg>Edit
+                        </button>
+                      </div>
                     </div>
-                    <div class="faint" style="font-size: 12px; margin-top: 3px">
-                      Weekdays at 09:00 · next Mon 09:00
-                    </div>
-                    <div
-                      style="
-                        display: flex;
-                        align-items: center;
-                        gap: 8px;
-                        margin-top: 10px;
-                        font-size: 12px;
-                      "
-                    >
-                      <span class="mutd">Last run</span
-                      ><span>today 09:00 · <span style="color: var(--amber)">Needs you</span></span
-                      ><span style="flex: 1"></span
-                      ><button class="btn sm">
-                        <svg class="i s"><use href="#i-play" /></svg>Run now</button
-                      ><button class="btn sm">
-                        <svg class="i s"><use href="#i-edit" /></svg>Edit
-                      </button>
+                    <div class="rowcard" style="padding: 12px 14px">
+                      <div style="display: flex; align-items: center; gap: 10px">
+                        <div style="flex: 1; font-weight: 600; font-size: 13.5px">
+                          Morning CI digest
+                          <span class="chip amb" style="font-size: 10px">waiting on you</span>
+                        </div>
+                        <div class="sw"></div>
+                        <svg class="i faint"><use href="#i-dots" /></svg>
+                      </div>
+                      <div class="faint" style="font-size: 12px; margin-top: 3px">
+                        Weekdays at 09:00 · next Mon 09:00
+                      </div>
+                      <div
+                        style="
+                          display: flex;
+                          align-items: center;
+                          gap: 8px;
+                          margin-top: 10px;
+                          font-size: 12px;
+                        "
+                      >
+                        <span class="mutd">Last run</span
+                        ><span
+                          >today 09:00 · <span style="color: var(--amber)">Needs you</span></span
+                        >
+                      </div>
+                      <div style="display: flex; gap: 6px; margin-top: 8px">
+                        <button class="btn sm">
+                          <svg class="i s"><use href="#i-play" /></svg>Run now</button
+                        ><button class="btn sm">
+                          <svg class="i s"><use href="#i-edit" /></svg>Edit
+                        </button>
+                      </div>
                     </div>
                   </div>
                   <div class="faint" style="font-size: 11.5px">
@@ -2546,6 +2559,79 @@
                     <span class="mono">gh run list ...</span> prints something new". Delete is in
                     the ··· menu. Runs are on Home.
                   </div>
+                </div>
+              </div>
+            </div>
+            <div class="split bscreen" id="b-settings">
+              <div class="l">
+                <div class="block chg">
+                  <span class="dtag">FEEDBACK: FORM PLUS RAIL</span>
+                  <div style="display: grid; grid-template-columns: 1fr auto; gap: 14px">
+                    <div>
+                      <div class="fl">Name</div>
+                      <div class="inp">Scout</div>
+                    </div>
+                    <div>
+                      <div class="fl">Picture</div>
+                      <div class="colors">
+                        <div class="av c1 on">
+                          <svg><use href="#face" /></svg>
+                        </div>
+                        <div class="av c2">
+                          <svg><use href="#face" /></svg>
+                        </div>
+                        <div class="av c3">
+                          <svg><use href="#face" /></svg>
+                        </div>
+                        <div class="av c4">
+                          <svg><use href="#face" /></svg>
+                        </div>
+                        <div class="av c5">
+                          <svg><use href="#face" /></svg>
+                        </div>
+                        <div class="av c6">
+                          <svg><use href="#face" /></svg>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="fl">Who it is and what it does</div>
+                  <div class="inp ta">
+                    Triages new issues and watches CI on main. Hands fixes to tasks.
+                  </div>
+                  <div class="fl">Runs on</div>
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+                    <div class="inp">Claude Code</div>
+                    <div class="inp">Opus</div>
+                    <div class="inp">Ask for approval</div>
+                    <div class="inp">High</div>
+                  </div>
+                  <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px">
+                    <button class="btn">Revert</button><button class="btn pri">Save</button>
+                  </div>
+                </div>
+              </div>
+              <div class="r rail">
+                <h4>
+                  <svg class="i"><use href="#i-folder" /></svg>Folder
+                </h4>
+                <div class="box">
+                  <div class="mono" style="font-size: 11.5px">.maestro/bots/scout/</div>
+                  <div class="mono faint" style="font-size: 11.5px">SOUL.md</div>
+                  <div class="mono faint" style="font-size: 11.5px">MEMORY.md · 12 lines</div>
+                  <div class="mono faint" style="font-size: 11.5px">memory/ · 1 topic</div>
+                  <div class="faint" style="font-size: 11.5px; margin-top: 6px">
+                    Plain files in the project. SOUL.md and MEMORY.md open every session of Scout.
+                  </div>
+                </div>
+                <h4>Danger zone</h4>
+                <div class="box">
+                  <div class="faint" style="font-size: 11.5px">
+                    Deleting Scout deletes its folder, soul and memory with it.
+                  </div>
+                  <button class="btn sm" style="margin-top: 8px; color: var(--red)">
+                    Delete Scout
+                  </button>
                 </div>
               </div>
             </div>
@@ -3552,8 +3638,11 @@
         document
           .querySelectorAll("#btabs button")
           .forEach((b) => b.classList.toggle("on", b.dataset.b === tab));
-        const id =
-          tab === "home" || tab === "memory" ? "b-" + tab : tab === "autos" ? "b-jobs" : "b-other";
+        const id = ["home", "memory", "settings"].includes(tab)
+          ? "b-" + tab
+          : tab === "autos"
+            ? "b-jobs"
+            : "b-other";
         document.querySelectorAll(".bscreen").forEach((s) => s.classList.toggle("on", s.id === id));
       }
       function go(name) {

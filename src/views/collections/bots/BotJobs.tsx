@@ -171,27 +171,27 @@ export function BotJobsTab({
   const [webhookCreated, setWebhookCreated] = useState<Automation | null>(null);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
-      <div className="max-w-3xl space-y-2.5">
-        <div className="flex items-center">
-          <span className={`flex-1 ${SECTION}`}>
-            Jobs <span className="font-normal">{jobs.length}</span>
-          </span>
-          <Button size="sm" variant="outline" className="text-xs" onClick={onNew}>
-            <Plus className="size-3" />
-            New job
-          </Button>
+    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+      <div className="flex items-center">
+        <span className={`flex-1 ${SECTION}`}>
+          Jobs <span className="font-normal">{jobs.length}</span>
+        </span>
+        <Button size="sm" variant="outline" className="text-xs" onClick={onNew}>
+          <Plus className="size-3" />
+          New job
+        </Button>
+      </div>
+      {jobs.length === 0 && (
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 pb-16 text-center">
+          <Cog className="size-8 text-muted-foreground/40" />
+          <p className="text-sm font-medium">No jobs for {bot.name} yet</p>
+          <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
+            A job is work {bot.name} does on its own, on a schedule or from a webhook. Each run
+            opens with its soul and memory, and shows on Home.
+          </p>
         </div>
-        {jobs.length === 0 && (
-          <div className="flex flex-col items-center gap-2 py-16 text-center">
-            <Cog className="size-8 text-muted-foreground/40" />
-            <p className="text-sm font-medium">No jobs for {bot.name} yet</p>
-            <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
-              A job is work {bot.name} does on its own, on a schedule or from a webhook. Each run
-              opens with its soul and memory, and shows on Home.
-            </p>
-          </div>
-        )}
+      )}
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(22rem,1fr))] gap-3">
         {jobs.map((job) => {
           const hasTrigger = job.cron != null || job.webhook_enabled;
           const last = entries.find((entry) => entry.run.automation_id === job.id);
@@ -265,6 +265,8 @@ export function BotJobsTab({
                     <span className="px-2 text-[11px] text-muted-foreground">none yet</span>
                   )}
                 </div>
+              </div>
+              <div className="flex gap-1.5 pt-1">
                 <Button
                   variant="outline"
                   size="sm"

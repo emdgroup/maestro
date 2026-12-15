@@ -705,6 +705,11 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
   Next and Last, Edit opening the schedule editor jobs use, and its switch at the bottom right. A
   new bot still tidies at 03:00, and a tidy-up missed while the server was off runs when it
   starts again.
+- **Every tab of the bot page uses the panel's width** (2026-12-15). Jobs are a grid of cards,
+  each with Run now and Edit on its own row. Settings is the form across the main column, Runs
+  on open, with a rail like Memory's: a Folder box (the path, MEMORY.md's lines, topics and
+  skills) and a Danger zone box with Delete. Soul and each skill render as markdown, and Edit
+  opens the editor.
 
 ## Phase 7: docs
 

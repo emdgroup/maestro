@@ -121,6 +121,7 @@ export function BotFields({
   projectId,
   projectPath,
   connection,
+  runsOnOpen: startOpen = false,
   onChange,
 }: {
   bot: Bot;
@@ -128,9 +129,11 @@ export function BotFields({
   projectId: number;
   projectPath: string;
   connection: ConnectionKey;
+  /** Whether Runs on starts open. It always does for a bot with no agent yet. */
+  runsOnOpen?: boolean;
   onChange: (patch: Partial<Bot>) => void;
 }) {
-  const [runsOnOpen, setRunsOnOpen] = useState(bot.agent_id === "");
+  const [runsOnOpen, setRunsOnOpen] = useState(startOpen || bot.agent_id === "");
   return (
     <div className="min-w-0 space-y-4">
       <div className="grid grid-cols-[1fr_auto] gap-4">

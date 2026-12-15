@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { BookOpen, Check, FileText, MessageSquare, Pencil, X } from "lucide-react";
+import { BookOpen, Check, FileText, FolderOpen, MessageSquare, Pencil, X } from "lucide-react";
 import { Button } from "@/ui/button";
 import { Textarea } from "@/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -93,7 +93,7 @@ function FileEditor({
   );
 }
 
-function RailBox({
+export function RailBox({
   icon: Icon,
   title,
   children,
@@ -112,6 +112,44 @@ function RailBox({
         {children}
       </div>
     </div>
+  );
+}
+
+/** The Settings rail's Folder box: where the bot's files are, and what is in them. */
+export function BotFolderBox({
+  bot,
+  projectPath,
+  connection,
+}: {
+  bot: Bot;
+  projectPath: string;
+  connection: ConnectionKey;
+}) {
+  const home = botHome(projectPath, bot);
+  const { contents: memory } = useBotFile(connection, `${home}/MEMORY.md`, false);
+  const { data: topics } = useListDirContents(connection, `${home}/memory`);
+  const { data: skills } = useListDirContents(connection, `${home}/skills`);
+  const topicCount = (topics ?? []).filter((e) => !e.is_dir && e.name.endsWith(".md")).length;
+  const skillNames = (skills ?? []).filter((e) => e.is_dir).map((e) => e.name);
+  const entry = (name: string, detail?: string) => (
+    <div className="font-mono text-[11px] text-muted-foreground">
+      {name}
+      {detail && <span className="font-sans"> · {detail}</span>}
+    </div>
+  );
+  return (
+    <RailBox icon={FolderOpen} title="Folder">
+      <div className="space-y-1">
+        <div className="font-mono text-[11px] break-all">.maestro/bots/{bot.slug}/</div>
+        {entry("SOUL.md")}
+        {entry("MEMORY.md", plural(memoryLines(memory ?? "").length, "line"))}
+        {topicCount > 0 && entry("memory/", plural(topicCount, "topic"))}
+        {skillNames.length > 0 && entry("skills/", skillNames.join(", "))}
+        <p className="pt-1 text-[11px] text-muted-foreground">
+          Plain files in the project. SOUL.md and MEMORY.md open every session of {bot.name}.
+        </p>
+      </div>
+    </RailBox>
   );
 }
 
