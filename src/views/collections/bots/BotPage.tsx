@@ -46,7 +46,7 @@ import { describeNextRun } from "@/lib/format-utils";
 import { BotFields, describeRunsOn } from "./BotEditorDialog";
 import { BotFolderBox, BotMemoryTab, BotSoulTab, RailBox } from "./BotFileTabs";
 import { MemoryUpkeepRail } from "./MemoryUpkeep";
-import { useNewSessionAs } from "@/hooks/useNewSessionAs";
+import { useTalkTo } from "@/hooks/useTalkTo";
 import {
   LookAroundDialog,
   LookAroundRail,
@@ -140,7 +140,7 @@ function HomeTab({
               onClick={onNewSession}
               className="cursor-pointer font-medium text-accent underline-offset-2 hover:underline"
             >
-              Start one
+              Talk to {bot.name}
             </button>
             , or give it a job.
           </p>
@@ -362,7 +362,7 @@ export function BotPage({
   const automations = (list?.automations ?? []).filter((a) => a.bot_id === bot.id);
   const { data: allAsks } = useAsksQuery(projectId);
   const asks = (allAsks ?? []).filter((ask) => ask.bot_id === bot.id);
-  const newSession = useNewSessionAs(projectId, projectPath, connection);
+  const talkTo = useTalkTo(projectId, projectPath, connection);
   const lookAround = useLookAroundQuery(projectId, bot.id).data ?? null;
   const [lookAroundOpen, setLookAroundOpen] = useState(false);
   const { data: allSuggestions } = useSuggestionsQuery(projectId);
@@ -387,11 +387,11 @@ export function BotPage({
         <Button
           size="sm"
           className="h-8 rounded-xl px-4 bg-clip-border text-xs"
-          disabled={newSession.starting}
-          onClick={() => newSession.start(bot)}
+          disabled={talkTo.starting}
+          onClick={() => talkTo.talk(bot)}
         >
           <MessageSquare className="size-3.5" />
-          New session as {bot.name}
+          Talk to {bot.name}
         </Button>
       </div>
       <div className="flex items-center gap-3 px-4 pb-2 pt-3">
@@ -444,7 +444,7 @@ export function BotPage({
           suggestions={suggestions}
           tasks={tasks}
           onNewAutomation={newAutomation}
-          onNewSession={() => newSession.start(bot)}
+          onNewSession={() => talkTo.talk(bot)}
           onEditLookAround={() => setLookAroundOpen(true)}
           onReviewMemory={() => setTab("memory")}
         />

@@ -92,8 +92,9 @@ A bot is a row in `bots`: name, purpose, avatar, colour, and default agent, mode
 permission mode. Saving a new bot creates its home, seeds `SOUL.md`, and creates its hidden
 look-around, tidy-up and wake automations. Deleting it removes its folder and hidden automations,
 and keeps or deletes its own automations as the user chooses. The bot page has Home, Jobs,
-Memory, Soul and Settings tabs. The app calls a bot's own automations its jobs, next to its soul and memory; the Automations page, the MCP tools and the code keep "automation". Jobs show only on the bot's page: one card each on the Jobs tab, and every run of the bot under Runs on Home. The Automations page leaves out a bot's jobs, and any run whose `bot_id` is set. "New session as" opens an ordinary Agents-tab session carrying
-`bot_id`.
+Memory, Soul and Settings tabs. The app calls a bot's own automations its jobs, next to its soul and memory; the Automations page, the MCP tools and the code keep "automation". Jobs show only on the bot's page: one card each on the Jobs tab, and every run of the bot under Runs on Home. The Automations page leaves out a bot's jobs, and any run whose `bot_id` is set. "Talk to <bot>" opens the bot's Home chat: its newest open session carrying `bot_id` that no run
+and no task started, or a new one. Bot sessions leave the Agents tab's session list for a dock of
+bots at its bottom, and the Home chat shows the bot's runs as cards between its messages.
 
 ### Soul, memory and the preamble
 

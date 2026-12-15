@@ -21,6 +21,7 @@ vi.mock("@/services/automation.service", () => ({
 
 vi.mock("@/services/bot.service", () => ({
   useBotsQuery: () => ({ data: [] }),
+  useAsksQuery: () => ({ data: [] }),
 }));
 
 const baseSession = {

@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useShortcuts } from "@/hooks/useShortcuts";
 import { cn } from "@/lib/utils";
 import { AgentMonitor } from "@/components/execution/agent-monitor/AgentMonitor";
+import { useBotTimeline } from "@/views/collections/bots/BotJobs";
 import { SidebarProvider } from "@/ui/sidebar";
 import { SessionHistoryModal } from "@/components/execution/session-history/SessionHistoryModal";
 import {
@@ -123,6 +124,7 @@ export const AgentsView: React.FC<AgentsViewProps> = ({ projectId, repoPath, con
   }
 
   const { data: worktrees = [] } = useWorktreesQuery(projectId, repoPath);
+  const botTimeline = useBotTimeline(projectId ?? 0, connection);
   const { data: discovery } = useAgentDiscoveryQuery(connection);
   const fileSessions = useFileSessionStore((s) => s.sessions);
   const removeFileSession = useFileSessionStore((s) => s.remove);
@@ -474,6 +476,7 @@ export const AgentsView: React.FC<AgentsViewProps> = ({ projectId, repoPath, con
           projectPath={repoPath}
           onSpawnShell={spawnShell}
           connection={connection}
+          botTimeline={projectId != null ? botTimeline.timelineFor : undefined}
           emptyState={
             projectId != null && repoPath != null ? (
               <AgentsEmptyState
@@ -497,6 +500,7 @@ export const AgentsView: React.FC<AgentsViewProps> = ({ projectId, repoPath, con
             ) : undefined
           }
         />
+        {botTimeline.dialog}
         <SessionHistoryModal
           open={showHistory && visibleAgents.length > 0}
           agents={visibleAgents}

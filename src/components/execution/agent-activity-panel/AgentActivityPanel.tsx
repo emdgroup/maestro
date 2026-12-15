@@ -57,6 +57,7 @@ import {
   setAcpConfigOption,
   useAcpSessionMeta,
   useActiveSessionsQuery,
+  useSessionUsageQuery,
 } from "@/services/execution.service";
 import { usePermissionHandlers } from "./usePermissionHandlers";
 import { useMessageSender } from "./useMessageSender";
@@ -67,6 +68,7 @@ import { useSidePanelAutoOpen } from "./useSidePanelAutoOpen";
 import { useElementHeight } from "@/hooks/useElementHeight";
 import { AgentLoadingSkeleton } from "./AgentLoadingSkeleton";
 import { AgentStreamContent } from "./AgentStreamContent";
+import { messageTimes, placeTimeline, type TimelineEntry } from "./timeline";
 import { AgentBottomBar } from "./AgentBottomBar";
 import { AgentScrollOverlays } from "./AgentScrollOverlays";
 import { PendingRequestCard } from "./PendingRequestCard";
@@ -83,6 +85,8 @@ interface AgentActivityPanelProps {
   onUsageChange?: (usage: UsageState | null) => void;
   headerSlot?: React.ReactNode;
   onSpawnShell?: () => Promise<string | null>;
+  /** Shown between the messages by time: a bot's runs, in its Home chat. */
+  timeline?: TimelineEntry[];
 }
 
 /** One array for "none yet", so the side panel does not see a new list every render. */
@@ -97,6 +101,7 @@ export function AgentActivityPanel({
   onUsageChange,
   headerSlot,
   onSpawnShell,
+  timeline,
 }: AgentActivityPanelProps) {
   const { markSeen } = useSessionActivityActions();
   const activityInfo = useSessionActivity(sessionId);
@@ -162,6 +167,13 @@ export function AgentActivityPanel({
   const bot = bots?.find((b) => b.id === sessionInfo?.bot_id);
   const botSession = bot && sessionInfo ? { bot, session: sessionInfo } : null;
   const startedAtMs = sessionInfo ? Date.parse(sessionInfo.started_at) : NaN;
+  // Read only for a timeline: a replayed transcript is dated by the turns the daemon recorded.
+  const { data: turns } = useSessionUsageQuery(
+    connection,
+    timeline ? agentId : null,
+    timeline ? (sessionInfo?.acp_session_id ?? null) : null,
+    sessionId,
+  );
 
   const isSessionActive = isSelected && activeTab === "agents";
 
@@ -303,6 +315,15 @@ export function AgentActivityPanel({
     userMessageCount,
     lastUserMessage,
   } = useStreamSections(liveState.items, livePermissionResponses, liveElicitationSummaries);
+  const placed = useMemo(() => {
+    if (!timeline) return null;
+    const starts = (turns ?? []).map((turn) => Date.parse(turn.started_at));
+    return placeTimeline(
+      messageTimes(userMessages, starts, liveState.isTurnActive),
+      timeline,
+      starts[0] ?? startedAtMs,
+    );
+  }, [timeline, turns, userMessages, liveState.isTurnActive, startedAtMs]);
   // A session waiting on the user is not an empty one, whatever the stream holds. An automation's
   // opens that way: its prompt came from the server rather than from this window, and the request
   // is not a stream item, so the centred composer drew over the card it had to give way to.
@@ -585,6 +606,8 @@ export function AgentActivityPanel({
                 workspacePath={workspacePath}
                 onAuthLogin={auth.openSignIn}
                 onCreateTaskFromText={selectedProject ? handleCreateTaskFromText : undefined}
+                timelineBefore={placed?.before}
+                timelineTail={placed?.tail}
               />
             )}
             <AgentBottomBar

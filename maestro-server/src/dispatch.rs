@@ -810,7 +810,7 @@ pub(crate) async fn dispatch_message(
                     Some(h) => h,
                     None => return,
                 };
-                // "New session as" a bot: its soul and memory open the session.
+                // A bot's Home chat, from "Talk to": its soul and memory open the session.
                 let bot =
                     crate::bots::for_session(automation_store.as_ref(), req.meta.bot_id.as_deref())
                         .await;

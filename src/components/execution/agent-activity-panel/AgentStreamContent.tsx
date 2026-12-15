@@ -3,9 +3,10 @@ import { AgentResponseSection } from "../activity/AgentResponseSection";
 import { AgentStreamItem } from "./AgentStreamItem";
 import type { AgentSectionItem, GroupedDisplayItem } from "../activity/utils";
 import type { ToolCallItem, AvailableCommand } from "../activity/types";
+import type { TimelineEntry } from "./timeline";
 import { cn } from "@/lib/utils";
 import { useSettings } from "@/services/settings.service";
-import React, { memo, useMemo, useRef } from "react";
+import React, { Fragment, memo, useMemo, useRef } from "react";
 import {
   MessageScroller,
   MessageScrollerViewport,
@@ -126,6 +127,18 @@ interface AgentStreamContentProps {
   workspacePath?: string;
   /** Drafts a task from a message or a selection inside one. Omitted: the action is hidden. */
   onCreateTaskFromText?: (text: string) => void;
+  /** What a bot did between its Home chat's messages, keyed by the user message it precedes. */
+  timelineBefore?: Map<string, TimelineEntry[]>;
+  /** What it did after the last one. */
+  timelineTail?: TimelineEntry[];
+}
+
+function TimelineItems({ entries }: { entries: TimelineEntry[] | undefined }) {
+  return entries?.map((entry) => (
+    <MessageScrollerItem key={entry.key} messageId={entry.key} className="px-3">
+      {entry.node}
+    </MessageScrollerItem>
+  ));
 }
 
 export function AgentStreamContent({
@@ -139,6 +152,8 @@ export function AgentStreamContent({
   projectId,
   workspacePath,
   onCreateTaskFromText,
+  timelineBefore,
+  timelineTail,
 }: AgentStreamContentProps) {
   const { data: appSettings } = useSettings();
   const isCompact = appSettings?.agent_stream_width === "compact";
@@ -233,13 +248,16 @@ export function AgentStreamContent({
                       if (gi.type !== "solo" || gi.item.type !== "userMessage") return null;
                       const msgId = gi.item.item.id;
                       return (
-                        <MessageScrollerItem key={msgId} messageId={msgId} className="px-3">
-                          <MemoActivityUserMessage
-                            message={gi.item.item}
-                            onOpenFile={onOpenFile}
-                            projectId={projectId}
-                          />
-                        </MessageScrollerItem>
+                        <Fragment key={msgId}>
+                          <TimelineItems entries={timelineBefore?.get(msgId)} />
+                          <MessageScrollerItem messageId={msgId} className="px-3">
+                            <MemoActivityUserMessage
+                              message={gi.item.item}
+                              onOpenFile={onOpenFile}
+                              projectId={projectId}
+                            />
+                          </MessageScrollerItem>
+                        </Fragment>
                       );
                     }
 
@@ -260,6 +278,7 @@ export function AgentStreamContent({
                       />
                     );
                   })}
+                  <TimelineItems entries={timelineTail} />
                 </MessageScrollerContent>
               </MessageScrollerViewport>
             </MessageScroller>

@@ -676,7 +676,7 @@ it goes ahead of the first prompt (`ActiveSession::preamble` for a user's sessio
 `SessionLoad` whose meta names no bot takes the one the session's row keeps
 (`project_store::bot_of`): reopening from history or from a run knows only the agent's ids. A
 `Spawn` with a bot also queues the bot's model, effort and mode (`sessions::settings_commands`),
-as a run does, so "New session as" starts on the bot's settings with nothing set by the app.
+as a run does, so a Home chat from "Talk to" starts on the bot's settings with nothing set by the app.
 
 `canvas_await` is a poll, not an open wait: MCP clients enforce tool timeouts, so it promises at
 most 60 seconds and the description tells the agent to call again. The canvas controls are live

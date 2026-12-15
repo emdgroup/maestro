@@ -113,9 +113,7 @@ export function BotPanel({
                 ? "Run"
                 : "Job"
           }
-          value={
-            run ? `${botRunName(bot, run)}, run ${run.ordinal ?? 1}` : `New session as ${bot.name}`
-          }
+          value={run ? `${botRunName(bot, run)}, run ${run.ordinal ?? 1}` : "Home chat"}
         />
         <Row label="Remembered" value={`${plural(added.length, "line")} this run`} />
         <Row

@@ -506,7 +506,7 @@ export function useSpawnAcpSessionMutation() {
       taskId?: number | null;
       taskName?: string | null;
       role?: SessionRole | null;
-      /** The bot the session runs as: "New session as". */
+      /** The bot the session runs as: its Home chat, from "Talk to". */
       botId?: string | null;
     }) => {
       return await api.spawnAcpSession(

@@ -710,7 +710,7 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
   on open, with a rail like Memory's: a Folder box (the path, MEMORY.md's lines, topics and
   skills) and a Danger zone box with Delete. Soul and each skill render as markdown, and Edit
   opens the editor.
-- **A bot is someone you talk to** (2026-12-15, designed, not built; mock screen 9). This
+- **A bot is someone you talk to** (2026-12-15, built; mock screen 9). This
   replaces "New session as <bot>, no separate chat" and the Bots section of grouped sessions:
   - **Bots dock at the bottom of the Agents tab's session list**, one row per bot (avatar, name,
     what it is doing or what waits on you), apart from every other session. A draggable divider
@@ -723,6 +723,20 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
   - **The button is "Talk to <bot>"**: text on the bot page, the chat icon with that tooltip on a
     bot's row.
   - Bots talking to each other is for a later discussion.
+
+  How it was built, all in the app, with no daemon change:
+  - The Home chat is the bot's newest open ACP session with its `bot_id`, no task, and an
+    `acp_session_id` no run recorded (`homeChatOf` in `useTalkTo.ts`). The daemon already keeps that
+    row and reloads it when the project opens, so the chat needs no storage of its own.
+  - `BotDock` in `AgentMonitor.tsx` holds the rows. Its height is a `maxHeight` kept in
+    localStorage under `maestro.agents.botDockHeight`; it folds like any group header. A run's
+    session gets a back button to its bot; the Home chat's header carries Patrol now, New
+    conversation and Profile.
+  - Run cards come from `useBotTimeline` in `BotJobs.tsx` (views own the run UI, so `AgentsView`
+    hands them to `AgentMonitor` as `botTimeline`). `placeTimeline` puts each before the first user
+    message sent after it. A transcript replayed by `session/load` carries no times, so messages are
+    dated by the turns the daemon recorded (`useSessionUsageQuery`). Runs older than the chat are
+    left out unless still running or waiting on the user.
 
 ## Phase 7: docs
 

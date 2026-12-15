@@ -24,7 +24,7 @@ import { useNow } from "@/hooks/useNow";
 import { BotEditorDialog, describeRunsOn } from "./BotEditorDialog";
 import { BotPage } from "./BotPage";
 import { describeSchedule } from "../automations/schedule";
-import { useNewSessionAs } from "@/hooks/useNewSessionAs";
+import { useTalkTo } from "@/hooks/useTalkTo";
 import { useNavigationActions, usePendingBotId } from "@/store/navigationStore";
 import type { ConnectionKey } from "@/types/bindings";
 
@@ -62,7 +62,7 @@ export function BotsPanel({
   const { data: asks } = useAsksQuery(projectId);
   const { data: discovery } = useAgentDiscoveryQuery(connection);
   const create = useCreateBotMutation();
-  const newSession = useNewSessionAs(projectId, projectPath, connection);
+  const talkTo = useTalkTo(projectId, projectPath, connection);
   const agents = discovery?.agents ?? [];
   const [openId, setOpenId] = useState<string | null>(null);
   // A link to a bot, from the new suggestions toast: opened in the same frame, cleared after.
@@ -203,11 +203,11 @@ export function BotsPanel({
                         variant="outline"
                         size="sm"
                         className="shrink-0 text-xs"
-                        disabled={newSession.starting}
-                        onClick={() => newSession.start(bot)}
+                        disabled={talkTo.starting}
+                        onClick={() => talkTo.talk(bot)}
                       >
                         <MessageSquare className="size-3" />
-                        New session
+                        Talk to {bot.name}
                       </Button>
                       <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
                     </div>

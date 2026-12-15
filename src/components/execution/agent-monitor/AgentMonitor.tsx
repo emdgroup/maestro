@@ -13,21 +13,18 @@ import {
 import { motion } from "framer-motion";
 import { useShallow } from "zustand/shallow";
 import {
-  BellRing,
   BotOff,
-  Brain,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
-  Clock,
   Eye,
   FolderOpen,
   GitBranch,
   MessageSquare,
-  MessageSquarePlus,
+  Plus,
   RotateCw,
   Terminal,
   X,
-  type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/ui/button";
@@ -36,6 +33,7 @@ import { Tooltip, TooltipTrigger, TooltipContent } from "@/ui/tooltip";
 import { SidebarContent, SidebarMenu, SidebarMenuItem, useSidebar } from "@/ui/sidebar";
 import { TerminalComponent } from "@/components/execution/terminal/Terminal";
 import { AgentActivityPanel } from "@/components/execution/agent-activity-panel/AgentActivityPanel";
+import type { TimelineEntry } from "@/components/execution/agent-activity-panel/timeline";
 import { FileSessionPanel } from "./FileSessionPanel";
 import { SessionUsageMeters } from "./SessionUsageMeters";
 import type { AutomationRun, Bot, ConnectionKey } from "@/types/bindings";
@@ -59,13 +57,13 @@ import {
 import { STAGE_NAMES } from "@/lib/default-profiles";
 import { useAgentProfilesQuery } from "@/services/project.service";
 import { useAutomationRunsQuery, useLookAroundQuery } from "@/services/automation.service";
-import { useBotsQuery } from "@/services/bot.service";
+import { useAsksQuery, useBotsQuery } from "@/services/bot.service";
 import { BotAvatar } from "@/components/common/BotAvatar";
 import { ACTIVITY_DOT } from "@/components/execution/shared/activityStatus";
 import { ElapsedTime } from "@/components/execution/shared/ElapsedTime";
-import { describeNextRun, plural } from "@/lib/format-utils";
+import { describeNextRun } from "@/lib/format-utils";
 import { useNavigate } from "@/store/navigationStore";
-import { useNewSessionAs } from "@/hooks/useNewSessionAs";
+import { homeChatOf, useTalkTo } from "@/hooks/useTalkTo";
 import { useLookAroundNow } from "@/hooks/useLookAroundNow";
 import { useNow } from "@/hooks/useNow";
 import { AgentIcon } from "@/components/common/AgentIcon";
@@ -407,223 +405,322 @@ function RankSummary({ ranks }: { ranks: number[] }) {
   return null;
 }
 
-/** One session in a bot's card: what started it, its name, its state and its age. */
-function BotRunRow({
-  session,
-  label,
-  icon: Icon,
-  isSelected,
-  onSelect,
-  onClose,
+const DOCK_HEIGHT_KEY = "maestro.agents.botDockHeight";
+/** A bot's row and the dock's header, in pixels: the dock starts four rows tall. */
+const DOCK_ROW = 48;
+const DOCK_HEADER = 32;
+
+/** What a bot is doing now, in a few words, from its most pressing session. */
+function botDoing(bot: Bot, session: MonitorSession | undefined, run: AutomationRun | undefined) {
+  if (!session) return null;
+  if (!run) return "Replying";
+  if (run.automation_id === `look-around-${bot.id}`) return "Patrolling";
+  if (run.automation_id === `memory-tidy-${bot.id}`) return "Tidying its memory";
+  if (run.automation_id === `wake-${bot.id}`) return "Waking up";
+  return `Running ${run.automation_name}`;
+}
+
+/** One bot in the dock. Clicking it opens its Home chat. */
+function BotRow({
+  bot,
+  sessions,
+  asks,
+  rankOf,
+  runOf,
+  selected,
+  projectId,
+  onTalk,
 }: {
-  session: MonitorSession;
-  label: string;
-  icon: LucideIcon;
-  isSelected: boolean;
-  onSelect: (sessionId: string) => void;
-  onClose?: (session: MonitorSession) => void;
+  bot: Bot;
+  /** The bot's sessions, most pressing first. */
+  sessions: MonitorSession[];
+  /** Its open questions, which wait on the user with no session open. */
+  asks: number;
+  rankOf: (session: MonitorSession) => number;
+  runOf: (session: MonitorSession) => AutomationRun | undefined;
+  selected: boolean;
+  projectId: number;
+  onTalk: (bot: Bot) => void;
 }) {
-  const activityInfo = useSessionActivity(session.session_id);
-  const dot = getStatusDot(session, activityInfo);
+  const navigate = useNavigate();
+  const ringClass = getAvatarRingClass(useSessionActivity(sessions[0]?.session_id));
+  const lookAround = useLookAroundQuery(projectId, bot.id).data ?? null;
+  const lookNow = useLookAroundNow(projectId, bot, lookAround);
+  const now = useNow(60_000);
+  const waiting = sessions.filter((s) => rankOf(s) === 0).length + asks;
+  const busy = sessions.find((s) => rankOf(s) === 1);
+  const status =
+    waiting > 0
+      ? waiting === 1
+        ? "1 needs you"
+        : `${waiting} need you`
+      : (botDoing(bot, busy, busy && runOf(busy)) ??
+        (lookAround?.enabled && lookAround.next_due_at
+          ? `Idle · next patrol ${describeNextRun(new Date(lookAround.next_due_at), new Date(now))}`
+          : "Idle"));
+  const action =
+    "size-6 rounded-md p-1 text-muted-foreground hover:bg-foreground/8 hover:text-foreground disabled:opacity-50";
+
   return (
-    <div
-      data-bot-run={session.session_id}
-      onClick={() => onSelect(session.session_id)}
+    <li
+      data-bot-row={bot.id}
+      onClick={() => onTalk(bot)}
       className={cn(
-        "group/run relative flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-[13px] hover:bg-foreground/6",
-        isSelected && "bg-foreground/10 hover:bg-foreground/10",
+        "group/bot mx-1 flex h-12 cursor-pointer items-center rounded-xl hover:bg-foreground/6",
+        selected && "bg-foreground/10 hover:bg-foreground/10",
       )}
     >
-      <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      {dot && <span className={cn("size-2 shrink-0 rounded-full", dot)} />}
-      {activityInfo && (
-        <span className="text-[11px] text-muted-foreground transition-opacity group-hover/run:opacity-0">
-          <ElapsedTime status={activityInfo.status} stateChangedAt={activityInfo.stateChangedAt} />
-        </span>
-      )}
-      {onClose && (
+      <div
+        className="flex shrink-0 items-center justify-center"
+        style={{ width: "calc(var(--sidebar-width-icon, 52px) - 5px)" }}
+      >
         <button
           type="button"
-          aria-label="Close session"
-          className="absolute right-1.5 opacity-0 text-muted-foreground transition-opacity hover:text-foreground group-hover/run:opacity-100"
+          aria-label={`Open ${bot.name}'s page`}
+          className="relative size-8"
           onClick={(e) => {
             e.stopPropagation();
-            onClose(session);
+            navigate({ botId: bot.id });
           }}
         >
-          <X className="size-3.5" />
+          {ringClass && <div className={ringClass} />}
+          <BotAvatar color={bot.color} className="relative size-8 rounded-md" />
         </button>
+      </div>
+      <div className="session-text-col flex min-w-0 flex-1 items-center gap-1 pr-2">
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-medium">{bot.name}</div>
+          <div
+            className={cn(
+              "truncate text-xs text-muted-foreground",
+              waiting > 0 && "font-medium text-warning",
+              waiting === 0 && busy && "text-info",
+            )}
+          >
+            {status}
+          </div>
+        </div>
+        <span className="hidden items-center group-hover/bot:flex">
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  aria-label="Patrol now"
+                  className={action}
+                  disabled={lookNow.busy}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void lookNow.start();
+                  }}
+                />
+              }
+            >
+              <Eye className="size-full" />
+            </TooltipTrigger>
+            <TooltipContent>Patrol now</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger render={<span className={action} />}>
+              <MessageSquare className="size-full" />
+            </TooltipTrigger>
+            <TooltipContent>Talk to {bot.name}</TooltipContent>
+          </Tooltip>
+        </span>
+      </div>
+    </li>
+  );
+}
+
+/**
+ * The project's bots, docked under the session list and apart from it, one row each. The handle
+ * above sets how much of the list they take, four rows to start with, kept across restarts.
+ */
+function BotDock({
+  bots,
+  sessionsOf,
+  asksOf,
+  rankOf,
+  runOf,
+  selectedBotId,
+  open,
+  onToggle,
+  projectId,
+  projectPath,
+  connection,
+}: {
+  bots: Bot[];
+  sessionsOf: (bot: Bot) => MonitorSession[];
+  asksOf: (bot: Bot) => number;
+  rankOf: (session: MonitorSession) => number;
+  runOf: (session: MonitorSession) => AutomationRun | undefined;
+  selectedBotId: string | undefined;
+  open: boolean;
+  onToggle: () => void;
+  projectId: number;
+  projectPath: string;
+  connection: ConnectionKey;
+}) {
+  const talkTo = useTalkTo(projectId, projectPath, connection);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(
+    () => Number(localStorage.getItem(DOCK_HEIGHT_KEY)) || DOCK_ROW * 4,
+  );
+  const startDrag = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const startY = e.clientY;
+    const startHeight = height;
+    const room = (dockRef.current?.parentElement?.clientHeight ?? 600) - DOCK_HEADER - 96;
+    let next = startHeight;
+    const move = (ev: PointerEvent) => {
+      next = Math.round(Math.min(Math.max(startHeight - (ev.clientY - startY), DOCK_ROW), room));
+      setHeight(next);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      localStorage.setItem(DOCK_HEIGHT_KEY, String(next));
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
+  return (
+    <div ref={dockRef} className="relative shrink-0 border-t border-border/60">
+      {open && (
+        <div
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Resize the bots list"
+          onPointerDown={startDrag}
+          className="absolute inset-x-0 -top-1 z-10 h-2 cursor-row-resize"
+        />
+      )}
+      <ul>
+        <ListHeader
+          open={open}
+          onToggle={onToggle}
+          ranks={bots.flatMap((bot) => sessionsOf(bot).map(rankOf))}
+          className="h-8 pt-2 text-[11px] font-semibold uppercase tracking-wide"
+        >
+          Bots
+          <span className="font-normal opacity-70">{bots.length}</span>
+        </ListHeader>
+      </ul>
+      {open && (
+        <ul className="overflow-y-auto pb-1" style={{ maxHeight: height }}>
+          {bots.map((bot) => (
+            <BotRow
+              key={bot.id}
+              bot={bot}
+              sessions={sessionsOf(bot)}
+              asks={asksOf(bot)}
+              rankOf={rankOf}
+              runOf={runOf}
+              selected={bot.id === selectedBotId}
+              projectId={projectId}
+              onTalk={talkTo.talk}
+            />
+          ))}
+        </ul>
       )}
     </div>
   );
 }
 
-/**
- * A bot's sessions in the Bots section, as one card. Folded, it keeps only the runs that need the
- * user, so it never has to open itself; unfolded it lists them all and ends on the look-around.
- * The bot's avatar takes the ring of its most pressing session, as a session's own avatar does.
- */
-function BotCard({
+/** A run's way back to the bot's Home chat, ahead of its name. */
+function BotBackButton({
   bot,
-  sessions,
-  open,
-  onToggle,
-  rankOf,
-  runOf,
-  selectedSessionId,
-  onSelect,
-  onClose,
-  agentName,
   projectId,
   projectPath,
   connection,
 }: {
   bot: Bot;
-  /** Sorted, most pressing first. */
-  sessions: MonitorSession[];
-  open: boolean;
-  onToggle: () => void;
-  rankOf: (session: MonitorSession) => number;
-  runOf: (session: MonitorSession) => AutomationRun | undefined;
-  selectedSessionId: string | null;
-  onSelect: (sessionId: string) => void;
-  onClose?: (session: MonitorSession) => void;
-  agentName: string;
   projectId: number;
   projectPath: string;
   connection: ConnectionKey;
 }) {
+  const talkTo = useTalkTo(projectId, projectPath, connection);
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="h-8 shrink-0 gap-1 px-2 text-xs text-muted-foreground"
+      disabled={talkTo.starting}
+      onClick={() => talkTo.talk(bot)}
+    >
+      <ChevronLeft className="size-3.5" />
+      {bot.name}
+    </Button>
+  );
+}
+
+/** The Home chat's own buttons: a patrol, a fresh conversation, and the bot's page. */
+function BotChatActions({
+  bot,
+  session,
+  projectId,
+  projectPath,
+  connection,
+  onClose,
+}: {
+  bot: Bot;
+  session: MonitorSession;
+  projectId: number;
+  projectPath: string;
+  connection: ConnectionKey;
+  onClose?: (session: MonitorSession) => void;
+}) {
   const navigate = useNavigate();
-  const ringClass = getAvatarRingClass(useSessionActivity(sessions[0].session_id));
-  const newSession = useNewSessionAs(projectId, projectPath, connection);
+  const talkTo = useTalkTo(projectId, projectPath, connection);
   const lookAround = useLookAroundQuery(projectId, bot.id).data ?? null;
   const lookNow = useLookAroundNow(projectId, bot, lookAround);
-  const now = useNow(60_000);
-  const shown = open ? sessions : sessions.filter((s) => rankOf(s) === 0);
-  const action =
-    "size-6 rounded-md p-1 text-muted-foreground hover:bg-foreground/8 hover:text-foreground disabled:opacity-50";
-
+  const button = "h-7 gap-1 px-2 text-xs";
   return (
-    <li className="bot-card group/card mx-1 my-1.5 overflow-hidden rounded-xl border border-border/60 bg-card/50">
-      <div onClick={onToggle} className="flex h-12 cursor-pointer items-center">
-        <div
-          className="flex shrink-0 items-center justify-center"
-          style={{ width: "calc(var(--sidebar-width-icon, 52px) - 5px)" }}
+    <>
+      <Button
+        variant="outline"
+        size="sm"
+        className={button}
+        disabled={lookNow.busy}
+        onClick={() => void lookNow.start()}
+      >
+        <Eye className="size-3.5" />
+        Patrol now
+      </Button>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              variant="outline"
+              size="sm"
+              className={button}
+              disabled={talkTo.starting}
+              onClick={() => {
+                onClose?.(session);
+                talkTo.startNew(bot);
+              }}
+            />
+          }
         >
-          <button
-            type="button"
-            aria-label={`Open ${bot.name}'s page`}
-            className="relative size-8"
-            onClick={(e) => {
-              e.stopPropagation();
-              navigate({ botId: bot.id });
-            }}
-          >
-            {ringClass && <div className={ringClass} />}
-            <BotAvatar color={bot.color} className="relative size-8 rounded-md" />
-          </button>
-        </div>
-        <div className="session-text-col flex min-w-0 flex-1 items-center gap-1.5 pr-2.5">
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-medium">{bot.name}</div>
-            <div className="truncate text-xs text-muted-foreground">
-              {agentName} · {plural(sessions.length, "session")}
-            </div>
-          </div>
-          <span className="hidden items-center group-hover/card:flex">
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <button
-                    type="button"
-                    aria-label={`New session as ${bot.name}`}
-                    className={action}
-                    disabled={newSession.starting}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      newSession.start(bot);
-                    }}
-                  />
-                }
-              >
-                <MessageSquarePlus className="size-full" />
-              </TooltipTrigger>
-              <TooltipContent>New session as {bot.name}</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <button
-                    type="button"
-                    aria-label="Patrol now"
-                    className={action}
-                    disabled={lookNow.busy}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void lookNow.start();
-                    }}
-                  />
-                }
-              >
-                <Eye className="size-full" />
-              </TooltipTrigger>
-              <TooltipContent>Patrol now</TooltipContent>
-            </Tooltip>
-          </span>
-          <RankSummary ranks={sessions.map(rankOf)} />
-          <ChevronDown
-            className={cn(
-              "size-3.5 shrink-0 text-muted-foreground transition-transform",
-              !open && "-rotate-90",
-            )}
-          />
-        </div>
-      </div>
-      {shown.length > 0 && (
-        <div className="session-text-col px-1 pb-1">
-          {shown.map((session) => {
-            const run = runOf(session);
-            const look = run?.automation_id === `look-around-${bot.id}`;
-            const tidy = run?.automation_id === `memory-tidy-${bot.id}`;
-            const wake = run?.automation_id === `wake-${bot.id}`;
-            const title = look
-              ? "Patrol"
-              : tidy
-                ? "Memory tidy-up"
-                : wake
-                  ? "Wake"
-                  : (run?.automation_name ?? session.session_name ?? "Session");
-            return (
-              <BotRunRow
-                key={session.session_id}
-                session={session}
-                label={run?.ordinal != null ? `${title} #${run.ordinal}` : title}
-                icon={look ? Eye : tidy ? Brain : wake ? BellRing : run ? Clock : MessageSquare}
-                isSelected={session.session_id === selectedSessionId}
-                onSelect={onSelect}
-                onClose={onClose}
-              />
-            );
-          })}
-        </div>
-      )}
-      {open && (
-        <button
-          type="button"
-          onClick={() => navigate({ botId: bot.id })}
-          className="session-text-col flex w-full items-center gap-1.5 border-t border-border/60 px-3 py-1.5 text-left text-[11px] text-muted-foreground hover:text-foreground"
-        >
-          <Eye className="size-3" />
-          <span className="flex-1 truncate">
-            {lookAround?.enabled && lookAround.next_due_at
-              ? `Next patrol ${describeNextRun(new Date(lookAround.next_due_at), new Date(now))}`
-              : "Patrol off"}
-          </span>
-          <ChevronRight className="size-3" />
-        </button>
-      )}
-    </li>
+          <Plus className="size-3.5" />
+          New conversation
+        </TooltipTrigger>
+        <TooltipContent>
+          A fresh session. This one closes and stays in History; {bot.name}&apos;s memory carries
+          over.
+        </TooltipContent>
+      </Tooltip>
+      <Button
+        variant="outline"
+        size="sm"
+        className={button}
+        onClick={() => navigate({ botId: bot.id })}
+      >
+        Profile
+        <ChevronRight className="size-3.5" />
+      </Button>
+    </>
   );
 }
 
@@ -689,7 +786,7 @@ interface AgentMonitorProps {
   agentIcons?: Record<string, string>;
   agentNames?: Record<string, string>;
   projectId?: number;
-  /** The project's repository, where "New session as" opens a bot's session. */
+  /** The project's repository, where "Talk to" opens a bot's Home chat. */
   projectPath?: string;
   newSessionId?: string | null;
   onSpawnShell?: (
@@ -701,6 +798,8 @@ interface AgentMonitorProps {
   connection: ConnectionKey;
   /** Shown in place of a conversation when no session is selected. */
   emptyState?: ReactNode;
+  /** A bot's runs, shown between the messages of its Home chat. */
+  botTimeline?: (bot: Bot) => TimelineEntry[];
 }
 
 export function AgentMonitor({
@@ -717,6 +816,7 @@ export function AgentMonitor({
   onSpawnShell,
   connection,
   emptyState,
+  botTimeline,
 }: AgentMonitorProps) {
   const { state } = useSidebar();
   const [railExpanded, setRailExpanded] = useState(false);
@@ -754,14 +854,30 @@ export function AgentMonitor({
     [runsBySession],
   );
   const { data: bots } = useBotsQuery(projectId ?? null);
+  const { data: asks } = useAsksQuery(projectId ?? null);
   // A deleted bot's sessions go back to where they would be without one.
   const botOf = useCallback(
     (session: MonitorSession) => {
       const botId = "bot_id" in session ? session.bot_id : null;
-      const bot = botId == null ? undefined : bots?.find((b) => b.id === botId);
-      return bot && { id: bot.id, name: bot.name, color: bot.color };
+      return botId == null ? undefined : bots?.find((b) => b.id === botId);
     },
     [bots],
+  );
+  // A task's session stays with its task even when a bot started the task.
+  const botSessionOf = useCallback(
+    (session: MonitorSession) => (session.task_id == null ? botOf(session) : undefined),
+    [botOf],
+  );
+  // Each bot's Home chat, by session id: where its runs show between the messages.
+  const homeChats = useMemo(
+    () =>
+      new Map(
+        (bots ?? []).flatMap((bot) => {
+          const chat = homeChatOf(bot.id, sessions, runs ?? []);
+          return chat ? [[chat.session_id, bot] as const] : [];
+        }),
+      ),
+    [bots, sessions, runs],
   );
   // Ranks rather than the activity itself, so a status label ticking over does not re-render the
   // whole monitor: only a session starting or stopping work, or blocking on the user, does.
@@ -823,12 +939,13 @@ export function AgentMonitor({
   const filteredSessions = useMemo(() => {
     return sessions.filter(
       (s) =>
-        search.trim() === "" ||
-        (s.session_name ?? s.task_name ?? s.branch_name ?? "Interactive")
-          .toLowerCase()
-          .includes(search.toLowerCase()),
+        !botSessionOf(s) &&
+        (search.trim() === "" ||
+          (s.session_name ?? s.task_name ?? s.branch_name ?? "Interactive")
+            .toLowerCase()
+            .includes(search.toLowerCase())),
     );
-  }, [sessions, search]);
+  }, [sessions, search, botSessionOf]);
   const sections = useMemo(
     () =>
       groupSessions(
@@ -838,9 +955,8 @@ export function AgentMonitor({
           return run ? { id: run.automation_id, name: run.automation_name } : undefined;
         },
         rankOf,
-        botOf,
       ),
-    [filteredSessions, runOf, rankOf, botOf],
+    [filteredSessions, runOf, rankOf],
   );
   // A search shows every match, folded or not.
   const searching = search.trim() !== "";
@@ -861,166 +977,200 @@ export function AgentMonitor({
 
   const selectedSession = sessions.find((s) => s.session_id === selectedSessionId);
 
-  const renderSessionHeader = (session: MonitorSession) => (
-    <div className="px-4 py-3 border-b border-accent/10 shrink-0">
-      <div className="flex items-center justify-between gap-2">
-        {session.execution_mode === "acp" && session.agent_id ? (
-          <Tooltip>
-            <TooltipTrigger render={<span className="shrink-0 inline-flex" />}>
-              <AgentIcon
-                agent={{ id: session.agent_id, icon: agentIcons?.[session.agent_id] }}
-                className="size-10 rounded-sm"
-              />
-            </TooltipTrigger>
-            <TooltipContent>{agentNames?.[session.agent_id] ?? session.agent_id}</TooltipContent>
-          </Tooltip>
-        ) : (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <span className="w-10 h-10 rounded-sm shrink-0 bg-muted/40 border border-border flex items-center justify-center" />
-              }
-            >
-              {session.execution_mode === "files" ? (
-                <FolderOpen className="w-5 h-5 text-accent" />
-              ) : (
-                <Terminal className="w-5 h-5 text-accent" />
-              )}
-            </TooltipTrigger>
-            <TooltipContent>
-              {session.execution_mode === "files" ? "Files session" : "Terminal session"}
-            </TooltipContent>
-          </Tooltip>
-        )}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 min-w-0">
-            {session.execution_mode === "acp" && session.acp_session_id ? (
-              <Tooltip disabled={renamingSessionId === session.session_id} trackCursorAxis="x">
-                <TooltipTrigger
-                  render={
-                    <input
-                      ref={renameInputRef}
-                      className="text-sm font-semibold bg-transparent border border-transparent rounded px-1 -mx-1 outline-none hover:border-border/50 focus:border-border/70 focus:bg-foreground/7 transition-colors cursor-default focus:cursor-text min-w-0 flex-1 overflow-hidden whitespace-nowrap mask-[linear-gradient(to_right,black_calc(100%-3rem),transparent)]"
-                      value={
-                        renamingSessionId === session.session_id
-                          ? renameValue
-                          : (session.session_name ??
-                            session.task_name ??
-                            session.branch_name ??
-                            "Interactive session")
-                      }
-                      onFocus={() => {
-                        setRenamingSessionId(session.session_id);
-                        setRenameValue(
-                          session.session_name ?? session.task_name ?? session.branch_name ?? "",
-                        );
-                        requestAnimationFrame(() => renameInputRef.current?.select());
-                      }}
-                      onChange={(e) => setRenameValue(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") renameInputRef.current?.blur();
-                        if (e.key === "Escape") {
-                          renameCanceledRef.current = true;
-                          renameInputRef.current?.blur();
-                        }
-                      }}
-                      onBlur={() => commitRename(session)}
-                    />
-                  }
-                />
-                <TooltipContent>Click to rename</TooltipContent>
-              </Tooltip>
-            ) : (
-              <h3 className="text-sm font-semibold flex-1 overflow-hidden whitespace-nowrap mask-[linear-gradient(to_right,black_calc(100%-3rem),transparent)]">
-                {session.session_name ??
-                  session.task_name ??
-                  session.branch_name ??
-                  "Interactive session"}
-              </h3>
-            )}
-          </div>
-          <div className="flex items-center gap-2 mt-0.5">
-            <RoleChip session={session} profileNames={profileNames} />
-            <BotChip bot={botOf(session)} />
-            {session.execution_mode !== "files" && selectedActivityInfo?.status === "stale" ? (
-              <>
-                <span className="text-xs text-destructive truncate">
-                  Connection lost, agent may be stuck
-                </span>
-                <button
-                  onClick={() =>
-                    cancelSession.mutate({
-                      sessionId: session.session_id,
-                      executionMode: session.execution_mode,
-                    })
-                  }
-                  disabled={cancelSession.isPending}
-                  className="shrink-0 rounded px-2 py-0.5 text-xs font-medium border border-destructive/40 text-destructive hover:bg-destructive/20 transition-colors disabled:opacity-50"
-                >
-                  Force end session
-                </button>
-              </>
-            ) : (
-              <>
-                {session.execution_mode === "acp" && (
-                  <>
-                    <span
-                      className={cn(
-                        "inline-block w-2 h-2 rounded-full shrink-0",
-                        getStatusDot(session, selectedActivityInfo),
-                      )}
-                    />
-                    <span className="text-xs text-muted-foreground shrink-0">
-                      {selectedActivityInfo ? getStatusLabel(selectedActivityInfo) : "Starting…"}
-                    </span>
-                    {selectedActivityInfo && (
-                      <ElapsedTime
-                        status={selectedActivityInfo.status}
-                        stateChangedAt={selectedActivityInfo.stateChangedAt}
-                      />
-                    )}
-                  </>
-                )}
-                {session.branch_name && (
-                  <span className="flex items-center gap-1 min-w-0 text-xs text-muted-foreground">
-                    <GitBranch className="w-3 h-3 shrink-0" />
-                    <span className="font-mono truncate">{session.branch_name}</span>
-                  </span>
-                )}
-              </>
-            )}
-          </div>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          {session.execution_mode === "acp" && session.acp_session_id && projectId != null && (
-            <ReloadSessionButton
-              sessionId={session.session_id}
+  const renderSessionHeader = (session: MonitorSession) => {
+    const bot = botSessionOf(session);
+    const isHomeChat = homeChats.has(session.session_id);
+    const botActions = bot && projectId != null && projectPath != null;
+    return (
+      <div className="px-4 py-3 border-b border-accent/10 shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          {botActions && !isHomeChat && (
+            <BotBackButton
+              bot={bot}
               projectId={projectId}
-              onReloaded={onSelect}
-            />
-          )}
-          {session.execution_mode === "acp" && (
-            <SessionUsageMeters
-              sessionId={session.session_id}
-              agentId={session.agent_id ?? null}
-              acpSessionId={session.acp_session_id ?? null}
+              projectPath={projectPath}
               connection={connection}
             />
           )}
-          {onClose && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
-              onClick={() => onClose(session)}
-            >
-              <X className="w-4 h-4" />
-            </Button>
+          {session.execution_mode === "acp" && session.agent_id ? (
+            <Tooltip>
+              <TooltipTrigger render={<span className="shrink-0 inline-flex" />}>
+                <AgentIcon
+                  agent={{ id: session.agent_id, icon: agentIcons?.[session.agent_id] }}
+                  className="size-10 rounded-sm"
+                />
+              </TooltipTrigger>
+              <TooltipContent>{agentNames?.[session.agent_id] ?? session.agent_id}</TooltipContent>
+            </Tooltip>
+          ) : (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <span className="w-10 h-10 rounded-sm shrink-0 bg-muted/40 border border-border flex items-center justify-center" />
+                }
+              >
+                {session.execution_mode === "files" ? (
+                  <FolderOpen className="w-5 h-5 text-accent" />
+                ) : (
+                  <Terminal className="w-5 h-5 text-accent" />
+                )}
+              </TooltipTrigger>
+              <TooltipContent>
+                {session.execution_mode === "files" ? "Files session" : "Terminal session"}
+              </TooltipContent>
+            </Tooltip>
           )}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
+              {session.execution_mode === "acp" && session.acp_session_id ? (
+                <Tooltip disabled={renamingSessionId === session.session_id} trackCursorAxis="x">
+                  <TooltipTrigger
+                    render={
+                      <input
+                        ref={renameInputRef}
+                        className="text-sm font-semibold bg-transparent border border-transparent rounded px-1 -mx-1 outline-none hover:border-border/50 focus:border-border/70 focus:bg-foreground/7 transition-colors cursor-default focus:cursor-text min-w-0 flex-1 overflow-hidden whitespace-nowrap mask-[linear-gradient(to_right,black_calc(100%-3rem),transparent)]"
+                        value={
+                          renamingSessionId === session.session_id
+                            ? renameValue
+                            : (session.session_name ??
+                              session.task_name ??
+                              session.branch_name ??
+                              "Interactive session")
+                        }
+                        onFocus={() => {
+                          setRenamingSessionId(session.session_id);
+                          setRenameValue(
+                            session.session_name ?? session.task_name ?? session.branch_name ?? "",
+                          );
+                          requestAnimationFrame(() => renameInputRef.current?.select());
+                        }}
+                        onChange={(e) => setRenameValue(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") renameInputRef.current?.blur();
+                          if (e.key === "Escape") {
+                            renameCanceledRef.current = true;
+                            renameInputRef.current?.blur();
+                          }
+                        }}
+                        onBlur={() => commitRename(session)}
+                      />
+                    }
+                  />
+                  <TooltipContent>Click to rename</TooltipContent>
+                </Tooltip>
+              ) : (
+                <h3 className="text-sm font-semibold flex-1 overflow-hidden whitespace-nowrap mask-[linear-gradient(to_right,black_calc(100%-3rem),transparent)]">
+                  {session.session_name ??
+                    session.task_name ??
+                    session.branch_name ??
+                    "Interactive session"}
+                </h3>
+              )}
+            </div>
+            <div className="flex items-center gap-2 mt-0.5">
+              <RoleChip session={session} profileNames={profileNames} />
+              <BotChip bot={botOf(session)} />
+              {session.execution_mode !== "files" && selectedActivityInfo?.status === "stale" ? (
+                <>
+                  <span className="text-xs text-destructive truncate">
+                    Connection lost, agent may be stuck
+                  </span>
+                  <button
+                    onClick={() =>
+                      cancelSession.mutate({
+                        sessionId: session.session_id,
+                        executionMode: session.execution_mode,
+                      })
+                    }
+                    disabled={cancelSession.isPending}
+                    className="shrink-0 rounded px-2 py-0.5 text-xs font-medium border border-destructive/40 text-destructive hover:bg-destructive/20 transition-colors disabled:opacity-50"
+                  >
+                    Force end session
+                  </button>
+                </>
+              ) : (
+                <>
+                  {session.execution_mode === "acp" && (
+                    <>
+                      <span
+                        className={cn(
+                          "inline-block w-2 h-2 rounded-full shrink-0",
+                          getStatusDot(session, selectedActivityInfo),
+                        )}
+                      />
+                      <span className="text-xs text-muted-foreground shrink-0">
+                        {selectedActivityInfo ? getStatusLabel(selectedActivityInfo) : "Starting…"}
+                      </span>
+                      {selectedActivityInfo && (
+                        <ElapsedTime
+                          status={selectedActivityInfo.status}
+                          stateChangedAt={selectedActivityInfo.stateChangedAt}
+                        />
+                      )}
+                    </>
+                  )}
+                  {session.branch_name && (
+                    <span className="flex items-center gap-1 min-w-0 text-xs text-muted-foreground">
+                      <GitBranch className="w-3 h-3 shrink-0" />
+                      <span className="font-mono truncate">{session.branch_name}</span>
+                    </span>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {botActions && isHomeChat && (
+              <BotChatActions
+                bot={bot}
+                session={session}
+                projectId={projectId}
+                projectPath={projectPath}
+                connection={connection}
+                onClose={onClose}
+              />
+            )}
+            {session.execution_mode === "acp" && session.acp_session_id && projectId != null && (
+              <ReloadSessionButton
+                sessionId={session.session_id}
+                projectId={projectId}
+                onReloaded={onSelect}
+              />
+            )}
+            {session.execution_mode === "acp" && (
+              <SessionUsageMeters
+                sessionId={session.session_id}
+                agentId={session.agent_id ?? null}
+                acpSessionId={session.acp_session_id ?? null}
+                connection={connection}
+              />
+            )}
+            {onClose && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
+                onClick={() => onClose(session)}
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            )}
+          </div>
         </div>
       </div>
-    </div>
-  );
+    );
+  };
+
+  const dockSessions = useMemo(() => {
+    const byBot = new Map<string, MonitorSession[]>();
+    for (const session of sessions) {
+      const bot = botSessionOf(session);
+      if (bot) byBot.set(bot.id, [...(byBot.get(bot.id) ?? []), session]);
+    }
+    for (const list of byBot.values()) list.sort((a, b) => rankOf(a) - rankOf(b));
+    return byBot;
+  }, [sessions, botSessionOf, rankOf]);
+  const selectedBotId = selectedSession && botSessionOf(selectedSession)?.id;
 
   return (
     <div className="flex h-full">
@@ -1085,28 +1235,8 @@ export function AgentMonitor({
                             groupTitle={groupTitle}
                           />
                         );
-                        const bot = group.bot && bots?.find((b) => b.id === group.bot?.id);
-                        if (bot && projectId != null && projectPath != null)
-                          return (
-                            <BotCard
-                              key={group.key}
-                              bot={bot}
-                              sessions={group.sessions}
-                              open={searching || !collapsed.has(group.key)}
-                              onToggle={() => toggleCollapsed(group.key)}
-                              rankOf={rankOf}
-                              runOf={runOf}
-                              selectedSessionId={selectedSessionId}
-                              onSelect={onSelect}
-                              onClose={state === "collapsed" && !railExpanded ? undefined : onClose}
-                              agentName={agentNames?.[bot.agent_id] ?? bot.agent_id}
-                              projectId={projectId}
-                              projectPath={projectPath}
-                              connection={connection}
-                            />
-                          );
-                        if (group.sessions.length === 1 && !group.bot) return row(first);
-                        const title = group.bot?.name ?? runOf(first)?.automation_name ?? "";
+                        if (group.sessions.length === 1) return row(first);
+                        const title = runOf(first)?.automation_name ?? "";
                         const groupRanks = group.sessions.map(rankOf);
                         // Something waiting on the user opens its group, folded or not.
                         const groupOpen =
@@ -1119,7 +1249,6 @@ export function AgentMonitor({
                               ranks={groupRanks}
                               className="py-1 text-[13px] font-medium"
                             >
-                              {group.bot && <BotAvatar color={group.bot.color} size="xs" />}
                               <span className="truncate">{title}</span>
                             </ListHeader>
                             {groupOpen && group.sessions.map((session) => row(session, title))}
@@ -1132,6 +1261,21 @@ export function AgentMonitor({
             </SidebarMenu>
           </div>
         </SidebarContent>
+        {bots && bots.length > 0 && projectId != null && projectPath != null && (
+          <BotDock
+            bots={bots}
+            sessionsOf={(bot) => dockSessions.get(bot.id) ?? []}
+            asksOf={(bot) => (asks ?? []).filter((ask) => ask.bot_id === bot.id).length}
+            rankOf={rankOf}
+            runOf={runOf}
+            selectedBotId={selectedBotId}
+            open={!collapsed.has("bots")}
+            onToggle={() => toggleCollapsed("bots")}
+            projectId={projectId}
+            projectPath={projectPath}
+            connection={connection}
+          />
+        )}
       </div>
 
       {/* Content pane */}
@@ -1154,6 +1298,10 @@ export function AgentMonitor({
                 isSelected={s.session_id === selectedSessionId}
                 isNewSession={s.session_id === newSessionId}
                 headerSlot={s.session_id === selectedSessionId ? renderSessionHeader(s) : null}
+                timeline={(() => {
+                  const bot = homeChats.get(s.session_id);
+                  return bot && botTimeline?.(bot);
+                })()}
                 onSpawnShell={
                   onSpawnShell
                     ? () => onSpawnShell(s.branch_name ?? null, s.task_id ?? null, true, s.cwd)
