@@ -16,10 +16,8 @@ import {
   BotOff,
   ChevronDown,
   ChevronLeft,
-  Eye,
   FolderOpen,
   GitBranch,
-  MessageSquare,
   RotateCw,
   Terminal,
   X,
@@ -62,7 +60,6 @@ import { ElapsedTime } from "@/components/execution/shared/ElapsedTime";
 import { describeNextRun } from "@/lib/format-utils";
 import { useNavigate } from "@/store/navigationStore";
 import { homeChatOf, useTalkTo } from "@/hooks/useTalkTo";
-import { useLookAroundNow } from "@/hooks/useLookAroundNow";
 import { useNow } from "@/hooks/useNow";
 import { AgentIcon } from "@/components/common/AgentIcon";
 import { activityRank, groupSessions } from "./sessionGroups";
@@ -432,7 +429,6 @@ function BotRow({
   const navigate = useNavigate();
   const ringClass = getAvatarRingClass(useSessionActivity(sessions[0]?.session_id));
   const lookAround = useLookAroundQuery(projectId, bot.id).data ?? null;
-  const lookNow = useLookAroundNow(projectId, bot, lookAround);
   const now = useNow(60_000);
   const waiting = sessions.filter((s) => rankOf(s) === 0).length + asks;
   const busy = sessions.find((s) => rankOf(s) === 1);
@@ -445,17 +441,13 @@ function BotRow({
         (lookAround?.enabled && lookAround.next_due_at
           ? `Idle · next patrol ${describeNextRun(new Date(lookAround.next_due_at), new Date(now))}`
           : "Idle"));
-  const action =
-    "size-6 rounded-md p-1 text-muted-foreground hover:bg-foreground/8 hover:text-foreground disabled:opacity-50";
-
   return (
     <li
       data-bot-row={bot.id}
       onClick={() => onTalk(bot)}
       className={cn(
-        "group/bot mx-1 flex h-12 cursor-pointer items-center rounded-xl",
-        // The same glass pill the session list slides under its selected row.
-        selected ? "glass-pill" : "hover:bg-foreground/6",
+        "relative mx-1 flex h-12 cursor-pointer items-center rounded-xl",
+        !selected && "hover:bg-foreground/6",
       )}
     >
       <div
@@ -488,33 +480,6 @@ function BotRow({
             {status}
           </div>
         </div>
-        <span className="hidden items-center group-hover/bot:flex">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  aria-label="Patrol now"
-                  className={action}
-                  disabled={lookNow.busy}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void lookNow.start();
-                  }}
-                />
-              }
-            >
-              <Eye className="size-full" />
-            </TooltipTrigger>
-            <TooltipContent>Patrol now</TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger render={<span className={action} />}>
-              <MessageSquare className="size-full" />
-            </TooltipTrigger>
-            <TooltipContent>Talk to {bot.name}</TooltipContent>
-          </Tooltip>
-        </span>
       </div>
     </li>
   );
@@ -550,6 +515,7 @@ function BotDock({
   connection: ConnectionKey;
 }) {
   const talkTo = useTalkTo(projectId, projectPath, connection);
+  const selectedIndex = bots.findIndex((bot) => bot.id === selectedBotId);
   const dockRef = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(
     () => Number(localStorage.getItem(DOCK_HEIGHT_KEY)) || DOCK_ROW * 4,
@@ -603,7 +569,17 @@ function BotDock({
         </ListHeader>
       </ul>
       {open && (
-        <ul className="overflow-y-auto pb-1" style={{ maxHeight: height }}>
+        <ul className="relative overflow-y-auto pb-1" style={{ maxHeight: height }}>
+          {/* The same glass pill the session list slides under its selected row. */}
+          {selectedIndex >= 0 && (
+            <motion.li
+              aria-hidden
+              className="glass-pill absolute inset-x-1 top-0 h-12 rounded-xl"
+              initial={false}
+              animate={{ y: selectedIndex * DOCK_ROW }}
+              transition={{ type: "spring", stiffness: 400, damping: 35 }}
+            />
+          )}
           {bots.map((bot) => (
             <BotRow
               key={bot.id}

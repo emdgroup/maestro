@@ -719,8 +719,9 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
     Chat and Grok Bot's chat are, and that the agent compacts when the context fills.
   - **Its runs show as cards in that chat**, patrols and jobs alike, each opening its own
     transcript, which leads back to the chat. A run that waits on the user says so on its card.
-  - **The button is "Talk to <bot>"**: text on the bot page, the chat icon with that tooltip on a
-    bot's row.
+  - **The button is "Talk to <bot>"**, on the bot page. A bot's row needs none, since clicking it
+    talks, and carries no hover icons: Patrol now is in the session's Bot tab. The selected row
+    gets the session list's sliding glass pill.
   - Bots talking to each other is for a later discussion.
 
   How it was built, all in the app, with no daemon change:
