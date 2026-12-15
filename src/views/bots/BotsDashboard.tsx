@@ -330,7 +330,7 @@ export function BotsDashboard({
             (suggestions.length === 0 ? (
               <Empty>No open suggestions.</Empty>
             ) : (
-              <div className="usage-pane divide-y divide-foreground/7 rounded-2xl">
+              <div className="usage-pane divide-y divide-foreground/7 overflow-hidden rounded-2xl">
                 {suggestions.map((suggestion) => {
                   const projectId = projectOf(suggestion.project_path)?.project_id;
                   return (
@@ -376,7 +376,7 @@ export function BotsDashboard({
             (tasks.length === 0 ? (
               <Empty>No open task was started by a bot.</Empty>
             ) : (
-              <div className="usage-pane divide-y divide-foreground/7 rounded-2xl">
+              <div className="usage-pane divide-y divide-foreground/7 overflow-hidden rounded-2xl">
                 {tasks.map((task) => (
                   <button
                     key={`${task.project_path}-${task.id}`}

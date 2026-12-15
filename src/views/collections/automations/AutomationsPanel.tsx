@@ -486,7 +486,7 @@ export function AutomationsPanel({
               </p>
             </div>
           ) : (
-            <div className="usage-pane divide-y divide-foreground/7 rounded-[14px]">
+            <div className="usage-pane divide-y divide-foreground/7 overflow-hidden rounded-[14px]">
               <AnimatePresence initial={false}>
                 {(automations ?? []).map((automation) => (
                   <RevealRow key={automation.id}>

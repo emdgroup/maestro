@@ -130,7 +130,7 @@ export function BotsPanel({
             </p>
           </div>
         ) : (
-          <div className="usage-pane divide-y divide-foreground/7 rounded-[14px]">
+          <div className="usage-pane divide-y divide-foreground/7 overflow-hidden rounded-[14px]">
             <AnimatePresence initial={false}>
               {(bots ?? []).map((bot) => {
                 const own = (automations?.automations ?? []).filter((a) => a.bot_id === bot.id);
