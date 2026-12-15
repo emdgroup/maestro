@@ -13,6 +13,7 @@ import {
 import { createErrorToastHandler } from "@/lib/error-utils";
 import { plural } from "@/lib/format-utils";
 import { botHome, memoryLines, withoutLine } from "@/lib/bot-memory";
+import { MarkdownBlock } from "@/components/common/markdown/MarkdownBlock";
 import { LastTidyUp } from "./MemoryUpkeep";
 import type { Bot, ConnectionKey } from "@/types/bindings";
 
@@ -280,6 +281,7 @@ export function BotSoulTab({
   const [file, setFile] = useState("SOUL.md");
   const { data: skillEntries } = useListDirContents(connection, `${home}/skills`);
   const skills = (skillEntries ?? []).filter((entry) => entry.is_dir).map((entry) => entry.name);
+  const [editing, setEditing] = useState(false);
   const { contents, save, saving } = useBotFile(connection, `${home}/${file}`, false);
   const files = ["SOUL.md", ...skills.map((name) => `skills/${name}/SKILL.md`)];
   return (
@@ -292,7 +294,10 @@ export function BotSoulTab({
               type="button"
               role="tab"
               aria-selected={file === path}
-              onClick={() => setFile(path)}
+              onClick={() => {
+                setFile(path);
+                setEditing(false);
+              }}
               className={cn(
                 "flex items-center gap-1 rounded-md px-2 py-1 font-mono text-[11px]",
                 file === path
@@ -320,14 +325,32 @@ export function BotSoulTab({
       </p>
       {contents === null ? (
         <p className="text-xs text-muted-foreground">Reading…</p>
-      ) : (
+      ) : editing ? (
         <FileEditor
           key={file}
           className="flex-1"
           initial={contents}
           saving={saving}
-          onSave={save}
+          onSave={(text) => save(text, () => setEditing(false))}
+          onCancel={() => setEditing(false)}
         />
+      ) : (
+        <div className="relative rounded-[10px] border border-foreground/7 bg-background/40 px-4 py-3 text-sm">
+          <Button
+            variant="ghost"
+            size="xs"
+            className="absolute top-2 right-2 text-xs"
+            onClick={() => setEditing(true)}
+          >
+            <Pencil className="size-3" />
+            Edit
+          </Button>
+          {contents.trim() ? (
+            <MarkdownBlock text={contents} />
+          ) : (
+            <p className="text-xs text-muted-foreground">Empty.</p>
+          )}
+        </div>
       )}
     </div>
   );
