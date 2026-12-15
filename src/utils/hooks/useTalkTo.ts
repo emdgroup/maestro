@@ -59,7 +59,6 @@ export function useTalkTo(projectId: number, projectPath: string, connection: Co
       if (chat) navigate({ sessionId: chat.session_id });
       else startNew(bot);
     },
-    startNew,
     starting: spawn.isPending,
   };
 }

@@ -20,7 +20,6 @@ import {
   FolderOpen,
   GitBranch,
   MessageSquare,
-  Plus,
   RotateCw,
   Terminal,
   X,
@@ -650,50 +649,6 @@ function BotBackButton({
   );
 }
 
-/** The Home chat's own button: a fresh conversation. Patrol and the bot's page are in its Bot tab. */
-function NewConversationButton({
-  bot,
-  session,
-  projectId,
-  projectPath,
-  connection,
-  onClose,
-}: {
-  bot: Bot;
-  session: MonitorSession;
-  projectId: number;
-  projectPath: string;
-  connection: ConnectionKey;
-  onClose?: (session: MonitorSession) => void;
-}) {
-  const talkTo = useTalkTo(projectId, projectPath, connection);
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 gap-1 px-2 text-xs"
-            disabled={talkTo.starting}
-            onClick={() => {
-              onClose?.(session);
-              talkTo.startNew(bot);
-            }}
-          />
-        }
-      >
-        <Plus className="size-3.5" />
-        New conversation
-      </TooltipTrigger>
-      <TooltipContent>
-        A fresh session. This one closes and stays in History; {bot.name}&apos;s memory carries
-        over.
-      </TooltipContent>
-    </Tooltip>
-  );
-}
-
 /**
  * Attach the session again from the daemon. Reopening Maestro used to be the only way to get a
  * session's output back, and closing the session instead can take its worktree with it.
@@ -1101,16 +1056,6 @@ export function AgentMonitor({
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            {botActions && isHomeChat && (
-              <NewConversationButton
-                bot={bot}
-                session={session}
-                projectId={projectId}
-                projectPath={projectPath}
-                connection={connection}
-                onClose={onClose}
-              />
-            )}
             {session.execution_mode === "acp" && session.acp_session_id && projectId != null && (
               <ReloadSessionButton
                 sessionId={session.session_id}
@@ -1126,7 +1071,9 @@ export function AgentMonitor({
                 connection={connection}
               />
             )}
-            {onClose && (
+            {/* A bot's session is not closed by hand: its Home chat lasts, and a finished run's
+                is ended by the idle sweep. Leaving it is picking anything else. */}
+            {onClose && !asBot && (
               <Button
                 variant="ghost"
                 size="sm"

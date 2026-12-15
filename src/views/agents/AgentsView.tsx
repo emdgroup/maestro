@@ -145,7 +145,8 @@ export const AgentsView: React.FC<AgentsViewProps> = ({ projectId, repoPath, con
     },
     "agents-close": () => {
       const session = visibleSessions.find((s) => s.session_id === selectedSessionId);
-      if (session) handleCloseSession(session);
+      // A bot's session has no close button, and the shortcut keeps to that.
+      if (session && !("bot_id" in session && session.bot_id)) handleCloseSession(session);
     },
   });
   const spawnMutation = useSpawnInteractiveExecutionMutation();

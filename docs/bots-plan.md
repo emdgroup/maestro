@@ -716,8 +716,7 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
     what it is doing or what waits on you), apart from every other session. A draggable divider
     sets the dock's height; it starts at 4 rows and keeps the height it is given.
   - **Clicking a bot opens its Home chat**: one session per bot that stays open, as Orca's Home
-    Chat and Grok Bot's chat are, and that the agent compacts when the context fills. New
-    conversation starts a fresh session; memory carries over.
+    Chat and Grok Bot's chat are, and that the agent compacts when the context fills.
   - **Its runs show as cards in that chat**, patrols and jobs alike, each opening its own
     transcript, which leads back to the chat. A run that waits on the user says so on its card.
   - **The button is "Talk to <bot>"**: text on the bot page, the chat icon with that tooltip on a
@@ -730,7 +729,10 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
     row and reloads it when the project opens, so the chat needs no storage of its own.
   - `BotDock` in `AgentMonitor.tsx` holds the rows. Its height is a `maxHeight` kept in
     localStorage under `maestro.agents.botDockHeight`; it folds like any group header. A run's
-    session gets a back button to its bot; the Home chat's header carries New conversation.
+    session gets a back button to its bot.
+  - **One Home chat, never ended from the UI.** A bot's session has no close button (nor the
+    close shortcut), and there is no New conversation: it ended the chat, which then left the
+    bot's feed for History. The agent compacts the chat when its context fills, as Orca's does.
   - A bot's session wears the bot's avatar in its header, with the agent in the tooltip, in place
     of the `as Scout` chip. Patrol now and Profile sit in the session's Bot tab.
   - Reload selects the session again under its new id. It used to run that through `mutate`'s own
