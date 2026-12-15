@@ -132,8 +132,8 @@ export function SpawnSessionDialog({
   // The repo root is a mode of its own, so it is not one of the workspaces to reuse. An untracked
   // worktree is: a session claims nothing, so it runs there by path.
   const reusableWorktrees = worktrees.filter((wt) => wt.path !== repoPath && wt.path !== "");
-  // The main worktree carries the branch the project is checked out on, which a terminal spawn
-  // needs even when the session runs in the repository directory.
+  // The branch the project is checked out on, to label a session in the repository directory.
+  // Not always found: git spells the path its own way (`C:/x` against a stored `C:\x`).
   const mainWorktree = worktrees.find((wt) => wt.path === repoPath) ?? null;
 
   useEffect(() => {
@@ -245,7 +245,8 @@ export function SpawnSessionDialog({
       onOpenChange(false);
       onSuccess(sessionId, null);
     } else if (sessionType === "terminal") {
-      if (worktree.branchName === null) return;
+      // By path, as an agent session is. Looking the checkout up by branch failed for a detached
+      // HEAD and for a project whose stored path is spelled differently from git's.
       spawnMutation.mutate(
         {
           projectId,
@@ -253,6 +254,7 @@ export function SpawnSessionDialog({
           repoPath,
           sessionName: resolvedName,
           worktreeId: worktree.id,
+          cwd: worktree.path,
         },
         {
           onSuccess: (sessionId) => {
@@ -318,9 +320,7 @@ export function SpawnSessionDialog({
         (branchMode === "Checkout" || validateBranchSuffix(branchSuffix.trim()) === null)
       : effectiveMode === "ReuseWorkspace"
         ? !!selectedWorktree
-        : // The repository directory always exists; a terminal additionally needs the branch it is
-          // on, which comes from the main worktree row.
-          !isTerminal || !!mainWorktree;
+        : true;
 
   const isPending =
     spawnMutation.isPending ||
