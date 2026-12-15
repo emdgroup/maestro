@@ -455,6 +455,7 @@ mod tests {
             },
             can_reload,
             closed,
+            created_at: None,
             live: None,
         }
     }

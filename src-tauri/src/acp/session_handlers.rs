@@ -108,6 +108,7 @@ pub async fn spawn_acp_session(
             session_start_sha,
             role,
             bot_id,
+            created_at: None,
         },
         &req,
     )

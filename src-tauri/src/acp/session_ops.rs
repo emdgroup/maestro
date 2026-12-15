@@ -350,7 +350,10 @@ pub async fn attach_project_sessions(
         }
         forget_sessions(app_state, &stale).await;
 
-        let task = TaskMetadata::from_session_meta(&row.meta);
+        let task = TaskMetadata {
+            created_at: row.created_at.clone(),
+            ..TaskMetadata::from_session_meta(&row.meta)
+        };
         let action = row_action(
             row.live.as_ref().map(|live| live.turn_active),
             row.can_reload,

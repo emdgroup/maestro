@@ -95,6 +95,7 @@ pub(crate) fn running_project_sessions(
                 meta: project.meta.clone(),
                 can_reload: project.can_reload,
                 closed: false,
+                created_at: None,
                 live: None,
             };
             (crate::project_path::canonical_project_path(&project.project_path) == project_path)

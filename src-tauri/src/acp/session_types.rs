@@ -327,6 +327,9 @@ pub struct TaskMetadata {
     pub role: Option<crate::project::profiles::SessionRole>,
     /// The bot this session runs as, so a reload gets its soul and memory back.
     pub bot_id: Option<String>,
+    /// When the daemon's row says the conversation began. A session adopted or reloaded from that
+    /// row keeps it as its start, rather than the moment this window took it up.
+    pub created_at: Option<String>,
 }
 
 impl TaskMetadata {
@@ -359,6 +362,7 @@ impl TaskMetadata {
                 .as_deref()
                 .and_then(|role| serde_json::from_str(role).ok()),
             bot_id: meta.bot_id.clone(),
+            created_at: None,
         }
     }
 }
@@ -419,7 +423,11 @@ impl AcpProcess {
             agent_id_meta: params.agent_id,
             project_id: params.project_id,
             connection_key: params.connection_key,
-            started_at: chrono::Utc::now().to_rfc3339(),
+            started_at: params
+                .task
+                .created_at
+                .clone()
+                .unwrap_or_else(|| chrono::Utc::now().to_rfc3339()),
             task_id: params.task.task_id,
             task_name: params.task.task_name,
             task_role: params.task.role,
@@ -561,6 +569,7 @@ mod tests {
                 profile_id: Some("strict".to_string()),
             }),
             bot_id: Some("scout".to_string()),
+            created_at: None,
         };
         let meta = task.to_session_meta(Some("Review".to_string()));
         assert_eq!(meta.session_name.as_deref(), Some("Review"));

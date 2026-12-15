@@ -932,6 +932,7 @@ fn project_session_messages() -> Vec<AnyMessage> {
         meta: sample_meta(),
         can_reload: true,
         closed: false,
+        created_at: Some("2026-12-15T18:27:40+00:00".to_string()),
         live: Some(LiveSessionState {
             session_id: "routing-1".to_string(),
             turn_active: true,

@@ -506,7 +506,8 @@ pub fn list(
     let mut statement = conn
         .prepare(
             "SELECT agent_id, acp_session_id, cwd, session_name, task_id, task_name, branch_name,
-                    session_start_sha, role, can_reload, closed_at IS NOT NULL, session_id, bot_id
+                    session_start_sha, role, can_reload, closed_at IS NOT NULL, session_id, bot_id,
+                    created_at
              FROM sessions
              WHERE project_path = ?1 AND (?2 OR closed_at IS NULL)
              ORDER BY created_at, rowid",
@@ -530,6 +531,7 @@ pub fn list(
                     },
                     can_reload: row.get(9)?,
                     closed: row.get(10)?,
+                    created_at: row.get(13)?,
                     live: None,
                 },
                 row.get(11)?,
@@ -789,6 +791,8 @@ mod tests {
     fn cancel_closes_and_a_later_load_reopens() {
         let conn = store();
         start(&conn, "a", "/p", &full_meta(), true, "live-1");
+        let created = only(&conn).0.created_at;
+        assert!(created.is_some());
 
         close(&conn, "live-1", None, Utc::now() - Duration::seconds(1)).expect("close");
         let (session, session_id) = only(&conn);
@@ -800,6 +804,7 @@ mod tests {
         let (session, session_id) = only(&conn);
         assert!(!session.closed);
         assert_eq!(session_id.as_deref(), Some("live-2"));
+        assert_eq!(session.created_at, created, "a reload keeps when it began");
     }
 
     #[test]
