@@ -1294,6 +1294,113 @@
         display: flex;
       }
       /* agents list sections, after AgentMonitor's ListHeader */
+      .slist.dock {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .slist .stop {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+      }
+      .bdockw {
+        flex: none;
+        border-top: 1px solid var(--line);
+      }
+      .split {
+        position: relative;
+        height: 8px;
+        margin-top: -4px;
+        cursor: row-resize;
+      }
+      .split::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 3px;
+        width: 28px;
+        height: 3px;
+        margin-left: -14px;
+        border-radius: 2px;
+        background: var(--line2);
+      }
+      .bdock {
+        height: 186px;
+        overflow: auto;
+      }
+      .brow {
+        display: flex;
+        gap: 9px;
+        align-items: center;
+        padding: 6px 8px;
+        border-radius: 9px;
+        cursor: pointer;
+      }
+      .brow.on {
+        background: rgba(255, 255, 255, 0.06);
+      }
+      .brow .sb {
+        min-width: 0;
+        flex: 1;
+      }
+      .brow .nm {
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .brow .sub {
+        font-size: 11px;
+        color: var(--mut);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .brow .talk {
+        display: none;
+      }
+      .brow:hover .talk {
+        display: block;
+      }
+      .brow .ring {
+        position: relative;
+        flex: none;
+      }
+      .brow .ring::before {
+        content: "";
+        position: absolute;
+        inset: -3px;
+        border-radius: 12px;
+        border: 2.5px solid var(--amber);
+      }
+      .brow .ring.busy::before {
+        border-color: var(--blue);
+      }
+      .day {
+        text-align: center;
+        font-size: 11px;
+        color: var(--mut2);
+        margin: 14px 0 6px;
+      }
+      .rcard {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        max-width: 560px;
+        margin: 8px 0;
+        padding: 8px 10px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--card);
+        font-size: 12.5px;
+        cursor: pointer;
+      }
+      .rcard .t {
+        flex: 1;
+        min-width: 0;
+      }
+      .rcard.need {
+        border-color: rgba(245, 177, 61, 0.45);
+      }
       .lh {
         display: flex;
         gap: 6px;
@@ -1782,6 +1889,7 @@
       <button data-s="home">6 · Home: the way in</button>
       <button data-s="bots">7 · Bots dashboard</button>
       <button data-s="look">8 · Patrol settings</button>
+      <button data-s="talk">9 · Talk to a bot</button>
     </div>
 
     <div class="win" id="win">
@@ -1945,7 +2053,7 @@
             </button>
             <span style="flex: 1"></span>
             <button class="btn pri">
-              <svg class="i"><use href="#i-msg" /></svg>New session as Scout
+              <svg class="i"><use href="#i-msg" /></svg>Talk to Scout
             </button>
           </div>
           <div class="panel">
@@ -2663,133 +2771,126 @@
             </button>
           </div>
           <div class="sess">
-            <div class="slist">
-              <div class="si">
-                <div class="av sq c3">
-                  <svg><use href="#face" /></svg>
-                </div>
-                <div class="sb">
-                  <div class="n">
-                    <span>Look at the auth flow</span><span class="h mono">#2b7e10aa</span>
+            <div class="slist dock">
+              <div class="stop">
+                <div class="si">
+                  <div class="av sq c3">
+                    <svg><use href="#face" /></svg>
                   </div>
-                  <div class="s">
-                    <span class="stg">Claude Code</span><span style="color: var(--mut)">Idle</span
-                    ><span class="ago mono">1h ago</span>
+                  <div class="sb">
+                    <div class="n">
+                      <span>Look at the auth flow</span><span class="h mono">#2b7e10aa</span>
+                    </div>
+                    <div class="s">
+                      <span class="stg">Claude Code</span><span style="color: var(--mut)">Idle</span
+                      ><span class="ago mono">1h ago</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="lh">TASKS <span>2</span></div>
+                <div class="si">
+                  <div class="av sq c2">
+                    <svg><use href="#face" /></svg>
+                  </div>
+                  <div class="sb">
+                    <div class="n">
+                      <span>Quarantine the flaky n...</span><span class="h mono">#540d9200</span>
+                    </div>
+                    <div class="s">
+                      <span class="stg">Implement</span
+                      ><span style="color: var(--blue)">Acting</span
+                      ><span class="ago mono">41s ago</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="si">
+                  <div class="av sq c2">
+                    <svg><use href="#face" /></svg>
+                  </div>
+                  <div class="sb">
+                    <div class="n">
+                      <span>Add shell completions</span><span class="h mono">#61ac0e25</span>
+                    </div>
+                    <div class="s">
+                      <span class="stg">Review</span><span style="color: var(--green)">Done</span
+                      ><span class="ago mono">5h ago</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="lh">AUTOMATIONS <span>1</span></div>
+                <div class="si">
+                  <div class="av sq c4">
+                    <svg><use href="#face" /></svg>
+                  </div>
+                  <div class="sb">
+                    <div class="n">
+                      <span>Nightly dependency bump #4</span><span class="h mono">#90e1b2c3</span>
+                    </div>
+                    <div class="s">
+                      <span class="stg">Automation</span
+                      ><span style="color: var(--green)">Done</span
+                      ><span class="ago mono">9h ago</span>
+                    </div>
                   </div>
                 </div>
               </div>
-              <div class="lh">TASKS <span>2</span></div>
-              <div class="si">
-                <div class="av sq c2">
-                  <svg><use href="#face" /></svg>
-                </div>
-                <div class="sb">
-                  <div class="n">
-                    <span>Quarantine the flaky n...</span><span class="h mono">#540d9200</span>
-                  </div>
-                  <div class="s">
-                    <span class="stg">Implement</span><span style="color: var(--blue)">Acting</span
-                    ><span class="ago mono">41s ago</span>
-                  </div>
-                </div>
-              </div>
-              <div class="si">
-                <div class="av sq c2">
-                  <svg><use href="#face" /></svg>
-                </div>
-                <div class="sb">
-                  <div class="n">
-                    <span>Add shell completions</span><span class="h mono">#61ac0e25</span>
-                  </div>
-                  <div class="s">
-                    <span class="stg">Review</span><span style="color: var(--green)">Done</span
-                    ><span class="ago mono">5h ago</span>
-                  </div>
-                </div>
-              </div>
-              <div class="chg">
-                <span class="dtag">BOTS: ONE CARD PER BOT</span>
-                <div class="lh">BOTS <span>5</span></div>
+              <div class="chg bdockw">
+                <span class="dtag">FEEDBACK: BOTS DOCKED AT THE BOTTOM</span>
                 <div
-                  class="bc"
-                  title="Folded: only the runs that need you stay in view. The chevron unfolds the rest."
-                >
-                  <div class="bh">
+                  class="split"
+                  title="Drag to resize. Starts at 4 rows and keeps its height."
+                ></div>
+                <div class="lh">BOTS <span>5</span></div>
+                <div class="bdock">
+                  <div class="brow on" data-go="talk" title="Opens Scout's chat">
                     <div class="ring">
                       <div class="av c1">
                         <svg><use href="#face" /></svg>
                       </div>
                     </div>
-                    <div style="flex: 1; min-width: 0">
+                    <div class="sb">
                       <div class="nm">Scout</div>
-                      <div class="sub">Claude Code · 3 sessions</div>
+                      <div class="sub" style="color: var(--amber)">1 needs you</div>
                     </div>
-                    <span
-                      class="live"
-                      style="color: var(--amber); background: rgba(245, 177, 61, 0.14)"
-                      >1 needs you</span
-                    ><svg class="i s faint" style="transform: rotate(-90deg)">
-                      <use href="#i-chev" />
-                    </svg>
+                    <svg class="i s faint talk" title="Talk to Scout"><use href="#i-msg" /></svg>
                   </div>
-                  <div class="rl">
-                    <div class="run on">
-                      <svg class="i s faint"><use href="#i-clock" /></svg
-                      ><span class="t">Morning CI digest <span class="mono faint">#21</span></span
-                      ><span class="d" style="background: var(--amber)"></span
-                      ><span class="ago mono">2h</span>
-                    </div>
-                  </div>
-                </div>
-                <div class="bc" title="Unfolded: every session as the bot, then its patrol.">
-                  <div class="bh">
-                    <div class="ring work">
+                  <div class="brow" data-go="talk">
+                    <div class="ring busy">
                       <div class="av c5">
                         <svg><use href="#face" /></svg>
                       </div>
                     </div>
-                    <div style="flex: 1; min-width: 0">
+                    <div class="sb">
                       <div class="nm">Quill</div>
-                      <div class="sub">Codex · 2 sessions</div>
-                    </div>
-                    <span
-                      class="d"
-                      style="width: 8px; height: 8px; border-radius: 50%; background: var(--blue)"
-                    ></span
-                    ><svg class="i s faint"><use href="#i-chev" /></svg>
-                  </div>
-                  <div class="rl">
-                    <div class="run">
-                      <svg class="i s faint"><use href="#i-clock" /></svg
-                      ><span class="t">Release notes 0.31 <span class="mono faint">#7</span></span
-                      ><span class="d" style="background: var(--blue)"></span
-                      ><span class="ago mono">2m</span>
-                    </div>
-                    <div class="run">
-                      <svg class="i s faint"><use href="#i-msg" /></svg
-                      ><span class="t">Tone of the 0.30 notes</span><span class="ago mono">3h</span>
+                      <div class="sub" style="color: var(--blue)">Release notes 0.31 · 2m</div>
                     </div>
                   </div>
-                  <div class="bf">
-                    <svg class="i s"><use href="#i-eye" /></svg>Patrol off<span
-                      style="flex: 1"
-                    ></span
-                    ><svg class="i s"><use href="#i-right" /></svg>
+                  <div class="brow" data-go="talk">
+                    <div class="av c3">
+                      <svg><use href="#face" /></svg>
+                    </div>
+                    <div class="sb">
+                      <div class="nm">CI watcher</div>
+                      <div class="sub">Idle · patrol at 14:00</div>
+                    </div>
                   </div>
-                </div>
-              </div>
-              <div class="lh">AUTOMATIONS <span>1</span></div>
-              <div class="si">
-                <div class="av sq c4">
-                  <svg><use href="#face" /></svg>
-                </div>
-                <div class="sb">
-                  <div class="n">
-                    <span>Nightly dependency bump #4</span><span class="h mono">#90e1b2c3</span>
+                  <div class="brow" data-go="talk">
+                    <div class="av c2">
+                      <svg><use href="#face" /></svg>
+                    </div>
+                    <div class="sb">
+                      <div class="nm">Dependency upkeep</div>
+                      <div class="sub">Idle · patrol off</div>
+                    </div>
                   </div>
-                  <div class="s">
-                    <span class="stg">Automation</span><span style="color: var(--green)">Done</span
-                    ><span class="ago mono">9h ago</span>
+                  <div class="brow" data-go="talk">
+                    <div class="av c6">
+                      <svg><use href="#face" /></svg>
+                    </div>
+                    <div class="sb">
+                      <div class="nm">Standup brief</div>
+                      <div class="sub">Idle · weekdays at 09:00</div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -2797,6 +2898,10 @@
 
             <div class="scard">
               <div class="shead">
+                <button class="btn ghost sm" data-go="talk" title="Back to Scout's chat">
+                  <svg class="i s" style="transform: rotate(90deg)"><use href="#i-chev" /></svg
+                  >Scout
+                </button>
                 <div class="av sq c1">
                   <svg><use href="#face" /></svg>
                 </div>
@@ -2974,6 +3079,281 @@
               <div class="faint" style="font-size: 11.5px">From the patrol at 12:00</div>
             </div>
             <button class="btn sm" data-go="bot">Open</button>
+          </div>
+        </main>
+
+        <!-- 9. Agents view: talking to a bot in its Home chat -->
+        <main
+          class="main screen"
+          id="s-talk"
+          style="padding-left: 14px; padding-right: 0; padding-bottom: 0"
+        >
+          <div class="agbar">
+            <svg class="i"><use href="#i-menu" /></svg>
+            <div class="search">
+              <svg class="i"><use href="#i-search" /></svg>Search sessions...
+            </div>
+            <button class="btn">
+              <svg class="i"><use href="#i-clock" /></svg>History
+            </button>
+            <span style="flex: 1"></span>
+            <button class="btn pri" style="margin-right: 14px">
+              <svg class="i"><use href="#i-plus" /></svg>New Session
+            </button>
+          </div>
+          <div class="sess">
+            <div class="slist dock">
+              <div class="stop">
+                <div class="si">
+                  <div class="av sq c3">
+                    <svg><use href="#face" /></svg>
+                  </div>
+                  <div class="sb">
+                    <div class="n">
+                      <span>Look at the auth flow</span><span class="h mono">#2b7e10aa</span>
+                    </div>
+                    <div class="s">
+                      <span class="stg">Claude Code</span><span style="color: var(--mut)">Idle</span
+                      ><span class="ago mono">1h ago</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="lh">TASKS <span>2</span></div>
+                <div class="si">
+                  <div class="av sq c2">
+                    <svg><use href="#face" /></svg>
+                  </div>
+                  <div class="sb">
+                    <div class="n">
+                      <span>Quarantine the flaky n...</span><span class="h mono">#540d9200</span>
+                    </div>
+                    <div class="s">
+                      <span class="stg">Implement</span
+                      ><span style="color: var(--blue)">Acting</span
+                      ><span class="ago mono">41s ago</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="si">
+                  <div class="av sq c2">
+                    <svg><use href="#face" /></svg>
+                  </div>
+                  <div class="sb">
+                    <div class="n">
+                      <span>Add shell completions</span><span class="h mono">#61ac0e25</span>
+                    </div>
+                    <div class="s">
+                      <span class="stg">Review</span><span style="color: var(--green)">Done</span
+                      ><span class="ago mono">5h ago</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="lh">AUTOMATIONS <span>1</span></div>
+                <div class="si">
+                  <div class="av sq c4">
+                    <svg><use href="#face" /></svg>
+                  </div>
+                  <div class="sb">
+                    <div class="n">
+                      <span>Nightly dependency bump #4</span><span class="h mono">#90e1b2c3</span>
+                    </div>
+                    <div class="s">
+                      <span class="stg">Automation</span
+                      ><span style="color: var(--green)">Done</span
+                      ><span class="ago mono">9h ago</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="chg bdockw">
+                <span class="dtag">FEEDBACK: BOTS DOCKED AT THE BOTTOM</span>
+                <div
+                  class="split"
+                  title="Drag to resize. Starts at 4 rows and keeps its height."
+                ></div>
+                <div class="lh">BOTS <span>5</span></div>
+                <div class="bdock">
+                  <div class="brow on" data-go="talk" title="Opens Scout's chat">
+                    <div class="ring">
+                      <div class="av c1">
+                        <svg><use href="#face" /></svg>
+                      </div>
+                    </div>
+                    <div class="sb">
+                      <div class="nm">Scout</div>
+                      <div class="sub" style="color: var(--amber)">1 needs you</div>
+                    </div>
+                    <svg class="i s faint talk" title="Talk to Scout"><use href="#i-msg" /></svg>
+                  </div>
+                  <div class="brow" data-go="talk">
+                    <div class="ring busy">
+                      <div class="av c5">
+                        <svg><use href="#face" /></svg>
+                      </div>
+                    </div>
+                    <div class="sb">
+                      <div class="nm">Quill</div>
+                      <div class="sub" style="color: var(--blue)">Release notes 0.31 · 2m</div>
+                    </div>
+                  </div>
+                  <div class="brow" data-go="talk">
+                    <div class="av c3">
+                      <svg><use href="#face" /></svg>
+                    </div>
+                    <div class="sb">
+                      <div class="nm">CI watcher</div>
+                      <div class="sub">Idle · patrol at 14:00</div>
+                    </div>
+                  </div>
+                  <div class="brow" data-go="talk">
+                    <div class="av c2">
+                      <svg><use href="#face" /></svg>
+                    </div>
+                    <div class="sb">
+                      <div class="nm">Dependency upkeep</div>
+                      <div class="sub">Idle · patrol off</div>
+                    </div>
+                  </div>
+                  <div class="brow" data-go="talk">
+                    <div class="av c6">
+                      <svg><use href="#face" /></svg>
+                    </div>
+                    <div class="sb">
+                      <div class="nm">Standup brief</div>
+                      <div class="sub">Idle · weekdays at 09:00</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="scard">
+              <div class="shead">
+                <div class="av sq c1">
+                  <svg><use href="#face" /></svg>
+                </div>
+                <div style="flex: 1; min-width: 0">
+                  <div style="font-weight: 600; font-size: 14.5px">Scout</div>
+                  <div class="s" style="margin-top: 3px">
+                    <span class="stg">Home chat</span><span class="faint">Claude Code · Opus</span
+                    ><span style="color: var(--amber)">● 1 needs you</span>
+                  </div>
+                </div>
+                <button class="btn sm">
+                  <svg class="i s"><use href="#i-eye" /></svg>Patrol now
+                </button>
+                <button class="btn sm" title="A fresh session. Memory carries over.">
+                  <svg class="i s"><use href="#i-plus" /></svg>New conversation
+                </button>
+                <button class="btn sm" data-go="bot">
+                  Profile<svg class="i s"><use href="#i-right" /></svg>
+                </button>
+                <div class="ctxm">
+                  <span>41%</span>
+                  <div class="bar"><i style="width: 41%"></i></div>
+                </div>
+              </div>
+              <div class="transcript chg" style="margin: 0">
+                <span class="dtag" style="top: 6px"
+                  >FEEDBACK: ONE HOME CHAT PER BOT, RUNS AS CARDS</span
+                >
+                <div class="pre">
+                  Scout's Home chat: one session that stays open. The agent compacts it when the
+                  context fills, and its soul and memory open it.
+                </div>
+                <div class="day">Yesterday</div>
+                <div class="msg user">What is blocking the 0.31 release?</div>
+                <div class="msg">
+                  Two things. #44 waits on your review, and
+                  <code class="mono">notes-sync.test.ts</code> keeps failing on main in its timezone
+                  case. I'll keep an eye on both.
+                </div>
+                <div class="day">Today</div>
+                <div class="rcard" data-go="sess">
+                  <svg class="i s faint"><use href="#i-eye" /></svg>
+                  <span class="t"><b>Patrol #12</b> · 3 suggestions</span>
+                  <span class="ago mono">09:02</span>
+                  <svg class="i s faint"><use href="#i-right" /></svg>
+                </div>
+                <div class="rcard need" data-go="sess">
+                  <svg class="i s faint"><use href="#i-clock" /></svg>
+                  <span class="t"
+                    ><b>Morning CI digest #21</b> ·
+                    <span style="color: var(--amber)"
+                      >needs you: what should I do with notes-sync.test.ts?</span
+                    ></span
+                  >
+                  <span class="ago mono">09:14</span>
+                  <svg class="i s faint"><use href="#i-right" /></svg>
+                </div>
+                <div class="msg user">Quarantine it, then tell me when the fix is in review.</div>
+                <div class="tool">
+                  <svg class="i ok"><use href="#i-check" /></svg>Created and queued
+                  <code>task-15 Fix the timezone case in notes-sync</code>
+                </div>
+                <div class="msg">
+                  Done. The test is quarantined and task-15 is queued. I'll tell you here when it
+                  reaches Review.
+                </div>
+              </div>
+              <div class="composer">
+                <div class="faint" style="font-size: 13px; padding: 2px 0 10px">Talk to Scout…</div>
+                <div
+                  style="display: flex; gap: 8px; align-items: center; font-size: 11.5px"
+                  class="faint"
+                >
+                  <span>Claude Code · Opus · High</span><span style="flex: 1"></span
+                  ><button class="btn pri sm">Send</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="sidep">
+              <div class="stabs">
+                <span class="on"
+                  ><svg class="i s"><use href="#i-bot" /></svg>Bot</span
+                ><span
+                  ><svg class="i s"><use href="#i-grid" /></svg>Overview</span
+                ><span
+                  ><svg class="i s"><use href="#i-file" /></svg>Changes</span
+                ><span
+                  ><svg class="i s"><use href="#i-file" /></svg>Files</span
+                >
+              </div>
+              <div style="padding: 14px; overflow: auto">
+                <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 12px">
+                  <div class="av c1">
+                    <svg><use href="#face" /></svg>
+                  </div>
+                  <div>
+                    <div style="font-weight: 600">Scout</div>
+                    <div class="faint" style="font-size: 11.5px">
+                      Keeps an eye on the whole project.
+                    </div>
+                  </div>
+                </div>
+                <div class="rail">
+                  <div class="box">
+                    <div class="kv"><span>Home chat</span><span>since Dec 3</span></div>
+                    <div class="kv"><span>Compacted</span><span>2 times</span></div>
+                    <div class="kv">
+                      <span>Open asks</span><span style="color: var(--amber)">1</span>
+                    </div>
+                  </div>
+                  <h4 style="margin-top: 4px">
+                    <svg class="i"><use href="#i-brain" /></svg>Remembered in this chat
+                  </h4>
+                  <div class="box" style="font-size: 12px">
+                    <div class="faint mono" style="font-size: 11px">2026-12-14</div>
+                    The 0.31 release waits on #44 and the notes-sync fix.
+                    <div style="margin-top: 8px"><button class="btn sm">Forget it</button></div>
+                  </div>
+                  <button class="btn sm" data-go="bot">
+                    Open Scout's page<svg class="i s"><use href="#i-right" /></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </main>
 
@@ -3633,6 +4013,7 @@
         home: "s-home",
         bots: "s-bots",
         look: "s-bot",
+        talk: "s-talk",
       };
       function bot(tab) {
         document
@@ -3654,7 +4035,7 @@
           .forEach((s) => s.classList.toggle("on", s.id === screens[name]));
         document.getElementById("s-new").style.display = name === "new" ? "grid" : "none";
         document.getElementById("s-look").style.display = name === "look" ? "grid" : "none";
-        const sess = name === "sess";
+        const sess = name === "sess" || name === "talk";
         const home = name === "home" || name === "bots";
         document.getElementById("side").style.display = sess || home ? "none" : "";
         document.getElementById("nav-agents").classList.toggle("on", sess);

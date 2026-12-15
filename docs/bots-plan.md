@@ -710,6 +710,19 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
   on open, with a rail like Memory's: a Folder box (the path, MEMORY.md's lines, topics and
   skills) and a Danger zone box with Delete. Soul and each skill render as markdown, and Edit
   opens the editor.
+- **A bot is someone you talk to** (2026-12-15, designed, not built; mock screen 9). This
+  replaces "New session as <bot>, no separate chat" and the Bots section of grouped sessions:
+  - **Bots dock at the bottom of the Agents tab's session list**, one row per bot (avatar, name,
+    what it is doing or what waits on you), apart from every other session. A draggable divider
+    sets the dock's height; it starts at 4 rows and keeps the height it is given.
+  - **Clicking a bot opens its Home chat**: one session per bot that stays open, as Orca's Home
+    Chat and Grok Bot's chat are, and that the agent compacts when the context fills. New
+    conversation starts a fresh session; memory carries over.
+  - **Its runs show as cards in that chat**, patrols and jobs alike, each opening its own
+    transcript, which leads back to the chat. A run that waits on the user says so on its card.
+  - **The button is "Talk to <bot>"**: text on the bot page, the chat icon with that tooltip on a
+    bot's row.
+  - Bots talking to each other is for a later discussion.
 
 ## Phase 7: docs
 
