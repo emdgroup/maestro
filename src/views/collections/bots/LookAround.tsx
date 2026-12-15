@@ -3,6 +3,7 @@ import { Eye, Link as LinkIcon, Pencil, Play, Sparkles } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { toast } from "sonner";
 import { Button } from "@/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
 import { Switch } from "@/ui/switch";
 import { Textarea } from "@/ui/textarea";
 import {
@@ -75,11 +76,20 @@ export function LookAroundRail({
   return (
     <div className="space-y-1.5">
       <h4 className={`flex items-center gap-1.5 ${SECTION}`}>
-        <Eye className="size-3.5" />
-        Patrol
-        <span className="rounded bg-foreground/7 px-1.5 py-0.5 text-[10px] normal-case tracking-normal">
-          read-only
-        </span>
+        <Tooltip>
+          <TooltipTrigger render={<span className="flex cursor-default items-center gap-1.5" />}>
+            <Eye className="size-3.5" />
+            Patrol
+            <span className="rounded bg-foreground/7 px-1.5 py-0.5 text-[10px] normal-case tracking-normal">
+              read-only
+            </span>
+          </TooltipTrigger>
+          <TooltipContent className="max-w-72">
+            On its schedule, {bot.name} looks over the project: pull requests, CI, issues and tasks.
+            It changes nothing. What you could do next shows here as suggestions, which Start turns
+            into a task. Each patrol replaces the open suggestions.
+          </TooltipContent>
+        </Tooltip>
         <Button
           variant="ghost"
           size="xs"
