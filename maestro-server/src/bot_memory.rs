@@ -71,6 +71,8 @@ output.
 `topic`); topic files are in `.maestro/bots/{slug}/memory/`, read them when you need them.
 - Work in progress belongs in tasks, not in memory.
 - When code has to change, create a task for it and queue it rather than changing it here.
+- Your jobs are your automations: the work you do on a schedule. Make or change one with \
+`create_automation` and `update_automation`.
 
 {PREAMBLE_END}",
         name = bot.name,
@@ -81,7 +83,7 @@ output.
 }
 
 /// The skills in the bot's home, one line each with what its `description` says, so the bot knows
-/// to read one when a job matches. Empty when it has none.
+/// to read one when the work matches. Empty when it has none.
 fn skills_block(home: &Path, slug: &str) -> String {
     let Ok(entries) = std::fs::read_dir(home.join("skills")) else {
         return String::new();
@@ -105,7 +107,7 @@ fn skills_block(home: &Path, slug: &str) -> String {
     }
     lines.sort();
     format!(
-        "\n## Skills\n\nPlaybooks of yours in `.maestro/bots/{slug}/skills/<name>/SKILL.md`. When a job \
+        "\n## Skills\n\nPlaybooks of yours in `.maestro/bots/{slug}/skills/<name>/SKILL.md`. When the work \
          matches one, read it first and follow it.\n\n{}\n",
         lines.join("\n")
     )

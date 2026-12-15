@@ -316,7 +316,7 @@ export function BotSoulTab({
         </span>{" "}
         {file === "SOUL.md"
           ? `opens every session of ${bot.name}: who it is, what it does and how. A change reaches the next session.`
-          : `is a playbook ${bot.name} reads when a job matches its description. A change reaches the next session.`}
+          : `is a playbook ${bot.name} reads when the work matches its description. A change reaches the next session.`}
       </p>
       {contents === null ? (
         <p className="text-xs text-muted-foreground">Reading…</p>

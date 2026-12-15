@@ -121,8 +121,8 @@ export function BotsPanel({
             <BotIcon className="size-8 text-muted-foreground/40" />
             <p className="text-sm font-medium">No bots yet</p>
             <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
-              A bot is a named agent for one job in this project: it keeps a memory across sessions
-              and owns its automations.{" "}
+              A bot is a named agent with one purpose in this project: it keeps a memory across
+              sessions and does its jobs on its own.{" "}
               <button type="button" onClick={() => onCreatingChange(true)} className={LINK}>
                 Create one
               </button>
@@ -181,7 +181,7 @@ export function BotsPanel({
                         )}
                         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
                           <span className={CHIP}>{describeRunsOn(bot, agents)}</span>
-                          <span className={CHIP}>{plural(own.length, "automation")}</span>
+                          <span className={CHIP}>{plural(own.length, "job")}</span>
                           <span className={`${CHIP} inline-flex items-center gap-1`}>
                             <Eye className="size-3" />
                             {look ? `Looks around ${sentence(look.cron)}` : "Look-around off"}
@@ -219,8 +219,8 @@ export function BotsPanel({
         )}
         <p className="px-0.5 text-[11px] text-muted-foreground/70">
           A bot lives in <span className="font-mono">.maestro/bots/&lt;name&gt;/</span> on the
-          machine this project is on. Its automations are ordinary automations: they also show on
-          the Automations page, under the bot's name.
+          machine this project is on. Its jobs are ordinary automations: they also show on the
+          Automations page, under the bot's name.
         </p>
       </div>
       {dialog}

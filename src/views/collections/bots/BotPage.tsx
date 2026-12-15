@@ -144,7 +144,7 @@ function HomeTab({
             >
               Start one
             </button>
-            , or give it an automation.
+            , or give it a job.
           </p>
         ) : (
           <div className={`${BOX} divide-y divide-foreground/7`}>
@@ -174,7 +174,7 @@ function HomeTab({
       <div className="w-64 shrink-0 space-y-1.5">
         <h4 className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
           <Cog className="size-3.5" />
-          Automations
+          Jobs
         </h4>
         <div className={`${BOX} space-y-2 p-2.5 text-xs`}>
           {automations.map((automation) => (
@@ -193,7 +193,7 @@ function HomeTab({
             className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
           >
             <Plus className="size-3" />
-            New automation for {bot.name}
+            New job for {bot.name}
           </button>
         </div>
         <div className="pt-3">
@@ -307,7 +307,7 @@ function SettingsTab({
                 checked={deleteAutomations}
                 onCheckedChange={(checked) => setDeleteAutomations(checked === true)}
               />
-              Delete its {plural(automationCount, "automation")} too. Otherwise they stay as plain
+              Delete its {plural(automationCount, "job")} too. Otherwise they stay as plain
               automations.
             </label>
           )}
@@ -427,7 +427,7 @@ export function BotPage({
             {asks.length > 0 && <span className="text-amber-600">{asks.length}</span>}
           </TabsTrigger>
           <TabsTrigger value="automations" className="text-xs">
-            Automations
+            Jobs
           </TabsTrigger>
           <TabsTrigger value="memory" className="text-xs">
             Memory
@@ -469,7 +469,7 @@ export function BotPage({
           <div className="flex justify-end px-4 pt-3">
             <Button size="sm" variant="outline" className="text-xs" onClick={newAutomation}>
               <Plus className="size-3" />
-              New automation for {bot.name}
+              New job for {bot.name}
             </Button>
           </div>
           <div className="flex min-h-0 flex-1 pt-3">

@@ -196,8 +196,8 @@ export function BotFields({
             onChange={onChange}
           />
           <p className="text-[11px] text-muted-foreground/70">
-            Defaults: a new automation of the bot starts from them, and so does a session started as
-            it. Each can be changed afterwards.
+            Defaults: a new job of the bot starts from them, and so does a session started as it.
+            Each can be changed afterwards.
           </p>
         </CollapsibleContent>
       </Collapsible>
@@ -268,8 +268,8 @@ export function BotEditorDialog({
         <DialogHeader>
           <DialogTitle>New bot</DialogTitle>
           <DialogDescription>
-            A bot is a named agent for one job in this project. It keeps a memory and owns its
-            automations.
+            A bot is a named agent with one purpose in this project. It keeps a memory and does its
+            jobs on its own.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-1">

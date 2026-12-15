@@ -90,8 +90,8 @@ flowchart LR
 A bot is a row in `bots`: name, purpose, avatar, colour, and default agent, model, effort and
 permission mode. Saving a new bot creates its home, seeds `SOUL.md`, and creates its hidden
 look-around, tidy-up and wake automations. Deleting it removes its folder and hidden automations,
-and keeps or deletes its own automations as the user chooses. The bot page has Home, Automations,
-Memory, Soul and Settings tabs. "New session as" opens an ordinary Agents-tab session carrying
+and keeps or deletes its own automations as the user chooses. The bot page has Home, Jobs,
+Memory, Soul and Settings tabs. The app calls a bot's own automations its jobs, next to its soul and memory; the Automations page, the MCP tools and the code keep "automation". "New session as" opens an ordinary Agents-tab session carrying
 `bot_id`.
 
 ### Soul, memory and the preamble

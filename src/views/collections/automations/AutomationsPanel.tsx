@@ -491,9 +491,10 @@ export function AutomationsPanel({
           ) : (automations ?? []).length === 0 && bot ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
               <Cog className="size-8 text-muted-foreground/40" />
-              <p className="text-sm font-medium">No automations for {bot.name} yet</p>
+              <p className="text-sm font-medium">No jobs for {bot.name} yet</p>
               <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
-                An automation of {bot.name} runs as it: each run opens with its soul and memory.{" "}
+                A job of {bot.name} is an automation that runs as it: each run opens with its soul
+                and memory.{" "}
                 <button type="button" onClick={onNew} className={LINK}>
                   Create one
                 </button>

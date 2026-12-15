@@ -104,7 +104,14 @@ export function BotPanel({
 
       <div className={`${BOX} space-y-1`}>
         <Row
-          label={run ? "Automation" : "Started"}
+          label={
+            // A look-around, tidy-up or wake run is the bot's own upkeep, not one of its jobs.
+            !run
+              ? "Started"
+              : /^(look-around|memory-tidy|wake)-/.test(run.automation_id)
+                ? "Run"
+                : "Job"
+          }
           value={
             run ? `${run.automation_name}, run ${run.ordinal ?? 1}` : `New session as ${bot.name}`
           }

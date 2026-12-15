@@ -676,6 +676,15 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
 - **A template's checks are `gh` queries**: failed runs on `main`, and pull requests asking for
   the user's review with their head commit, so new commits run the review again.
 
+## Feedback after phase 6
+
+- **A bot's automations are its jobs** (2026-12-15), next to its soul and memory, so a user does
+  not take them for the Automations page's. Orca says automations, dots says recurring tasks and
+  Grok Bot says jobs; task is taken by the board. Only the bot's surfaces say it: the bot page tab
+  and rail, the Bots list chip, the New bot and delete dialogs, the automation editor opened for a
+  bot, and the side panel's Bot tab. The Automations page, the MCP tools and the code keep
+  "automation", and the preamble tells the bot its jobs are its automations.
+
 ## Phase 7: docs
 
 The website guide gets a Bots page: create, soul and memory, asks, look-around, what the daemon

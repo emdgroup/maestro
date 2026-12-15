@@ -389,7 +389,9 @@ export function AutomationEditorDialog({
       <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            {template ? "Edit template" : editing ? "Edit automation" : "New automation"}
+            {template
+              ? "Edit template"
+              : `${editing ? "Edit" : "New"} ${draft.bot_id ? "job" : "automation"}`}
           </DialogTitle>
           <DialogDescription>
             {template

@@ -1861,7 +1861,7 @@
                     </div>
                     <div class="meta">
                       <span class="chip">Claude Code · Opus · high</span
-                      ><span class="chip">2 automations</span
+                      ><span class="chip">2 jobs</span
                       ><span class="chip"
                         ><svg class="i s"><use href="#i-eye" /></svg>Looks around every 4 h</span
                       ><span class="chip"
@@ -1888,8 +1888,7 @@
                     </div>
                     <div class="meta">
                       <span class="chip">Codex · gpt-5.5 · medium</span
-                      ><span class="chip">1 automation</span
-                      ><span class="chip faint">Look-around off</span
+                      ><span class="chip">1 job</span><span class="chip faint">Look-around off</span
                       ><span class="chip"
                         ><svg class="i s"><use href="#i-brain" /></svg>Memory tidied weekly</span
                       >
@@ -1916,7 +1915,7 @@
                     </div>
                     <div class="meta">
                       <span class="chip">Claude Code · Sonnet</span
-                      ><span class="chip">1 automation, paused</span
+                      ><span class="chip">1 job, paused</span
                       ><span class="chip faint">Look-around off</span>
                     </div>
                   </div>
@@ -1931,7 +1930,7 @@
               </div>
               <p class="faint" style="font-size: 12px; margin: 14px 2px 0">
                 A bot lives in <span class="mono">.maestro/bots/&lt;name&gt;/</span> on the machine
-                this project is on. Its automations are ordinary automations: they also show on the
+                this project is on. Its jobs are ordinary automations: they also show on the
                 Automations page, under the bot's name.
               </p>
             </div>
@@ -1968,7 +1967,7 @@
             </div>
             <div class="tabs" id="btabs">
               <button data-b="home" class="on">Home<span class="count">1</span></button>
-              <button data-b="autos">Automations</button>
+              <button data-b="autos">Jobs</button>
               <button data-b="memory">Memory</button>
               <button data-b="soul">Soul</button>
               <button data-b="settings">Settings</button>
@@ -2143,17 +2142,16 @@
                     </div>
                   </div>
                   <div class="faint" style="font-size: 11.5px; margin-top: 6px">
-                    Phase 1 Home has only this list and the Automations rail. Needs you,
-                    Suggestions, Tasks, Look around and Memory upkeep arrive in phases 2 to 5. With
-                    no session open it reads "No session is open as Scout. Start one, or give it an
-                    automation."
+                    Phase 1 Home has only this list and the Jobs rail. Needs you, Suggestions,
+                    Tasks, Look around and Memory upkeep arrive in phases 2 to 5. With no session
+                    open it reads "No session is open as Scout. Start one, or give it a job."
                   </div>
                 </div>
               </div>
 
               <div class="r rail">
                 <h4>
-                  <svg class="i"><use href="#i-cog" /></svg>Automations
+                  <svg class="i"><use href="#i-cog" /></svg>Jobs
                 </h4>
                 <div class="box">
                   <div class="auto">
@@ -2179,7 +2177,7 @@
                     </div>
                   </div>
                   <button class="btn sm ghost" style="margin-top: 4px; padding-left: 0">
-                    <svg class="i s"><use href="#i-plus" /></svg>New automation for Scout
+                    <svg class="i s"><use href="#i-plus" /></svg>New job for Scout
                   </button>
                 </div>
                 <div class="chg" style="margin-bottom: 14px">
@@ -2704,9 +2702,7 @@
                 </div>
                 <div class="rail">
                   <div class="box">
-                    <div class="kv">
-                      <span>Automation</span><span>Morning CI digest, run 21</span>
-                    </div>
+                    <div class="kv"><span>Job</span><span>Morning CI digest, run 21</span></div>
                     <div class="kv"><span>Remembered</span><span>1 line this run</span></div>
                     <div class="kv">
                       <span>Open asks</span><span style="color: var(--amber)">1</span>
@@ -3266,8 +3262,8 @@
             </button>
           </div>
           <div class="lead">
-            A bot is a named agent for one job in this project. It keeps a memory, owns its
-            automations, and asks you when it needs a decision.
+            A bot is a named agent with one purpose in this project. It keeps a memory, does its
+            jobs on its own, and asks you when it needs a decision.
           </div>
           <div class="fl">Start from</div>
           <div class="tpls" id="tpls">
