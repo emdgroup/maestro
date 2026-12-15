@@ -1930,8 +1930,8 @@
               </div>
               <p class="faint" style="font-size: 12px; margin: 14px 2px 0">
                 A bot lives in <span class="mono">.maestro/bots/&lt;name&gt;/</span> on the machine
-                this project is on. Its jobs are ordinary automations: they also show on the
-                Automations page, under the bot's name.
+                this project is on. Its jobs run like automations, but show only here, not on the
+                Automations page.
               </p>
             </div>
           </div>
@@ -2145,6 +2145,71 @@
                     Phase 1 Home has only this list and the Jobs rail. Needs you, Suggestions,
                     Tasks, Look around and Memory upkeep arrive in phases 2 to 5. With no session
                     open it reads "No session is open as Scout. Start one, or give it a job."
+                  </div>
+                </div>
+                <div class="block chg">
+                  <span class="dtag">FEEDBACK: EVERY RUN OF SCOUT</span>
+                  <div class="sec">Runs <span class="n">5 today</span></div>
+                  <div class="rowcard">
+                    <div class="work">
+                      <span class="chip" style="width: 78px; justify-content: center">Job</span
+                      ><span style="flex: 1"
+                        >Morning CI digest <span class="mono faint">#21</span></span
+                      ><span style="color: var(--amber); font-size: 11.5px">Needs you</span
+                      ><span
+                        class="faint mono"
+                        style="font-size: 11px; width: 56px; text-align: right"
+                        >2h ago</span
+                      ><button class="btn sm">Open</button>
+                    </div>
+                    <div class="work">
+                      <span class="chip" style="width: 78px; justify-content: center"
+                        >Look-around</span
+                      ><span style="flex: 1"
+                        >Scout looks around <span class="mono faint">#34</span></span
+                      ><span style="color: var(--green); font-size: 11.5px">Done · 1m 12s</span
+                      ><span
+                        class="faint mono"
+                        style="font-size: 11px; width: 56px; text-align: right"
+                        >4h ago</span
+                      ><button class="btn sm">Open</button>
+                    </div>
+                    <div class="work">
+                      <span class="chip" style="width: 78px; justify-content: center">Job</span
+                      ><span style="flex: 1"
+                        >Triage new issues <span class="mono faint">#12</span></span
+                      ><span style="color: var(--green); font-size: 11.5px">Done · 48s</span
+                      ><span
+                        class="faint mono"
+                        style="font-size: 11px; width: 56px; text-align: right"
+                        >5h ago</span
+                      ><button class="btn sm">Open</button>
+                    </div>
+                    <div class="work">
+                      <span class="chip" style="width: 78px; justify-content: center">Wake</span
+                      ><span style="flex: 1"
+                        >task-12 reached Review <span class="mono faint">#3</span></span
+                      ><span style="color: var(--green); font-size: 11.5px">Done · 22s</span
+                      ><span
+                        class="faint mono"
+                        style="font-size: 11px; width: 56px; text-align: right"
+                        >6h ago</span
+                      ><button class="btn sm">Open</button>
+                    </div>
+                    <div class="work">
+                      <span class="chip" style="width: 78px; justify-content: center">Tidy-up</span
+                      ><span style="flex: 1">Memory tidy-up <span class="mono faint">#8</span></span
+                      ><span style="color: var(--green); font-size: 11.5px">Done · −3 +1 lines</span
+                      ><span
+                        class="faint mono"
+                        style="font-size: 11px; width: 56px; text-align: right"
+                        >03:12</span
+                      ><button class="btn sm">Open</button>
+                    </div>
+                  </div>
+                  <div class="faint" style="font-size: 11.5px; margin-top: 6px">
+                    Every run of Scout, newest first. Job runs show only here, not in the
+                    Automations page's run history.
                   </div>
                 </div>
               </div>
@@ -2395,6 +2460,86 @@
               </div>
             </div>
 
+            <div class="split bscreen" id="b-jobs">
+              <div class="l">
+                <div class="block chg" style="max-width: 760px">
+                  <span class="dtag">FEEDBACK: JOB CARDS, NO RUN HISTORY</span>
+                  <div class="sec">
+                    Jobs <span class="n">2</span><span style="flex: 1"></span
+                    ><button class="btn sm" style="letter-spacing: 0; text-transform: none">
+                      <svg class="i s"><use href="#i-plus" /></svg>New job
+                    </button>
+                  </div>
+                  <div class="rowcard" style="margin-bottom: 10px; padding: 12px 14px">
+                    <div style="display: flex; align-items: center; gap: 10px">
+                      <div style="flex: 1; font-weight: 600; font-size: 13.5px">
+                        Triage new issues
+                      </div>
+                      <div class="sw"></div>
+                      <svg class="i faint"><use href="#i-dots" /></svg>
+                    </div>
+                    <div class="faint" style="font-size: 12px; margin-top: 3px">
+                      <svg class="i s" style="vertical-align: -2px"><use href="#i-hook" /></svg>
+                      Webhook, when an issue is opened
+                    </div>
+                    <div
+                      style="
+                        display: flex;
+                        align-items: center;
+                        gap: 8px;
+                        margin-top: 10px;
+                        font-size: 12px;
+                      "
+                    >
+                      <span class="mutd">Last run</span
+                      ><span>10:42 · <span style="color: var(--green)">Done</span> · 48s</span
+                      ><span style="flex: 1"></span
+                      ><button class="btn sm">
+                        <svg class="i s"><use href="#i-play" /></svg>Run now</button
+                      ><button class="btn sm">
+                        <svg class="i s"><use href="#i-edit" /></svg>Edit
+                      </button>
+                    </div>
+                  </div>
+                  <div class="rowcard" style="margin-bottom: 10px; padding: 12px 14px">
+                    <div style="display: flex; align-items: center; gap: 10px">
+                      <div style="flex: 1; font-weight: 600; font-size: 13.5px">
+                        Morning CI digest
+                        <span class="chip amb" style="font-size: 10px">waiting on you</span>
+                      </div>
+                      <div class="sw"></div>
+                      <svg class="i faint"><use href="#i-dots" /></svg>
+                    </div>
+                    <div class="faint" style="font-size: 12px; margin-top: 3px">
+                      Weekdays at 09:00 · next Mon 09:00
+                    </div>
+                    <div
+                      style="
+                        display: flex;
+                        align-items: center;
+                        gap: 8px;
+                        margin-top: 10px;
+                        font-size: 12px;
+                      "
+                    >
+                      <span class="mutd">Last run</span
+                      ><span>today 09:00 · <span style="color: var(--amber)">Needs you</span></span
+                      ><span style="flex: 1"></span
+                      ><button class="btn sm">
+                        <svg class="i s"><use href="#i-play" /></svg>Run now</button
+                      ><button class="btn sm">
+                        <svg class="i s"><use href="#i-edit" /></svg>Edit
+                      </button>
+                    </div>
+                  </div>
+                  <div class="faint" style="font-size: 11.5px">
+                    A job with a check shows it under its schedule: "Only when
+                    <span class="mono">gh run list ...</span> prints something new". Delete is in
+                    the ··· menu. Runs are on Home.
+                  </div>
+                </div>
+              </div>
+            </div>
             <div class="split bscreen" id="b-other">
               <div class="l faint" style="display: grid; place-items: center">
                 Not drawn in this mock.
@@ -3391,7 +3536,8 @@
         document
           .querySelectorAll("#btabs button")
           .forEach((b) => b.classList.toggle("on", b.dataset.b === tab));
-        const id = tab === "home" || tab === "memory" ? "b-" + tab : "b-other";
+        const id =
+          tab === "home" || tab === "memory" ? "b-" + tab : tab === "autos" ? "b-jobs" : "b-other";
         document.querySelectorAll(".bscreen").forEach((s) => s.classList.toggle("on", s.id === id));
       }
       function go(name) {

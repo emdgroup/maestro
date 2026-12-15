@@ -256,6 +256,14 @@ pub fn delete(conn: &Connection, bot_id: &str, delete_automations: bool) -> Resu
     for id in ids {
         crate::automations::delete(conn, &id)?;
     }
+    // Automations the user keeps become their own, and so do their runs. The rest of the bot's runs
+    // keep its id, so they stay out of the Automations page's history.
+    conn.execute(
+        "UPDATE runs SET bot_id = NULL WHERE automation_id IN
+            (SELECT id FROM automations WHERE bot_id = ?)",
+        [bot_id],
+    )
+    .map_err(|e| format!("cannot release the bot's runs: {e}"))?;
     crate::look_around::delete_for_bot(conn, bot_id)?;
     conn.execute("DELETE FROM bots WHERE id = ?", [bot_id])
         .map(|_| ())
@@ -265,7 +273,7 @@ pub fn delete(conn: &Connection, bot_id: &str, delete_automations: bool) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
-    use maestro_protocol::{Automation, AutomationWorkspace};
+    use maestro_protocol::{Automation, AutomationWorkspace, RunTrigger};
 
     fn bot(id: &str, project_path: &str, name: &str) -> Bot {
         Bot {
@@ -379,6 +387,15 @@ mod tests {
         let mut look = automation("look", &project, Some("keep"));
         look.kind = maestro_protocol::AutomationKind::LookAround;
         crate::automations::save(&conn, &project, &look).unwrap();
+        // A run records its bot, so its history stays the bot's until the automation is the user's.
+        let mut runs = Vec::new();
+        for id in ["keep", "look", "drop"] {
+            let automation = crate::automations::get(&conn, id).unwrap().unwrap();
+            let run =
+                crate::automations::start_run(&conn, &automation, RunTrigger::Manual).unwrap();
+            assert_eq!(run.bot_id, automation.bot_id);
+            runs.push(run.id);
+        }
 
         delete(&conn, "keep", false).expect("delete, keeping automations");
         delete(&conn, "drop", true).expect("delete with automations");
@@ -394,6 +411,19 @@ mod tests {
         );
         assert!(!home(&project, "keep").exists() && !home(&project, "drop").exists());
         assert!(list(&conn, &project).unwrap().is_empty());
+        let run_bots: Vec<Option<String>> = runs
+            .iter()
+            .map(|id| {
+                conn.query_row("SELECT bot_id FROM runs WHERE id = ?", [id], |row| {
+                    row.get(0)
+                })
+                .unwrap()
+            })
+            .collect();
+        assert_eq!(
+            run_bots,
+            vec![None, Some("keep".into()), Some("drop".into())]
+        );
         delete(&conn, "gone", true).expect("an unknown bot is already deleted");
     }
 }

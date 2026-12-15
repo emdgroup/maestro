@@ -219,8 +219,8 @@ export function BotsPanel({
         )}
         <p className="px-0.5 text-[11px] text-muted-foreground/70">
           A bot lives in <span className="font-mono">.maestro/bots/&lt;name&gt;/</span> on the
-          machine this project is on. Its jobs are ordinary automations: they also show on the
-          Automations page, under the bot's name.
+          machine this project is on. Its jobs run like automations, but show only here, not on the
+          Automations page.
         </p>
       </div>
       {dialog}

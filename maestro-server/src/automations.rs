@@ -146,6 +146,7 @@ const MIGRATIONS: &[&str] = &[
     crate::bots::V2_BOTS,
     V3_GATED_RUNS,
     V4_RUN_CHECKS,
+    V5_RUN_BOTS,
 ];
 
 /// A run can wait on its agent's usage-limit gate: `payload` is what it starts with when the gate
@@ -160,6 +161,13 @@ ALTER TABLE runs ADD COLUMN gated_until TEXT;
 const V4_RUN_CHECKS: &str = "
 ALTER TABLE automations ADD COLUMN check_command TEXT;
 ALTER TABLE automations ADD COLUMN check_last TEXT;
+";
+
+/// A run records its bot, so the bot's page and the Automations page can tell its runs apart
+/// even after the automation is gone. Runs from before take their automation's bot.
+const V5_RUN_BOTS: &str = "
+ALTER TABLE runs ADD COLUMN bot_id TEXT;
+UPDATE runs SET bot_id = (SELECT bot_id FROM automations WHERE automations.id = runs.automation_id);
 ";
 
 /// Columns added to tables that already existed on machines that had run a daemon, before the file
@@ -716,6 +724,7 @@ fn row_to_run(row: &rusqlite::Row<'_>) -> rusqlite::Result<AutomationRun> {
         ordinal: row.get("ordinal")?,
         result: row.get("result")?,
         gated_until: row.get("gated_until")?,
+        bot_id: row.get("bot_id")?,
     })
 }
 
@@ -806,12 +815,13 @@ fn open_run(
         ordinal: Some(ordinal),
         result: None,
         gated_until: gated.map(|(_, _, until)| until.to_rfc3339()),
+        bot_id: automation.bot_id.clone(),
     };
     conn.execute(
         "INSERT INTO runs (
             id, automation_id, project_path, automation_name, status, scheduled, started_at, ordinal,
-            origin, agent_id, payload, gated_until
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            origin, agent_id, payload, gated_until, bot_id
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         params![
             run.id,
             run.automation_id,
@@ -831,6 +841,7 @@ fn open_run(
             gated.map(|(_, agent_id, _)| agent_id),
             gated.and_then(|(payload, _, _)| payload),
             run.gated_until,
+            run.bot_id,
         ],
     )
     .map_err(|e| format!("cannot record the run: {e}"))?;
@@ -1278,6 +1289,7 @@ mod tests {
         conn.execute_batch(crate::bots::V2_BOTS).expect("bots");
         conn.execute_batch(V3_GATED_RUNS).expect("gated runs");
         conn.execute_batch(V4_RUN_CHECKS).expect("checks");
+        conn.execute_batch(V5_RUN_BOTS).expect("run bots");
         conn
     }
 
@@ -1522,6 +1534,7 @@ mod tests {
         conn.execute_batch(crate::bots::V2_BOTS).expect("bots");
         conn.execute_batch(V3_GATED_RUNS).expect("gated runs");
         conn.execute_batch(V4_RUN_CHECKS).expect("checks");
+        conn.execute_batch(V5_RUN_BOTS).expect("run bots");
 
         let saved = save(&conn, "/p", &automation("a", None)).expect("save");
         let run = start_run(&conn, &saved, RunTrigger::Schedule).expect("start");

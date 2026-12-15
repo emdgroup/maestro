@@ -1616,6 +1616,11 @@ export type AutomationRun = {
 	 *  the record of why it started late.
 	 */
 	gated_until?: string | null,
+	/**
+	 *  The bot whose automation this was, copied when it opened. Its runs show on the bot's page,
+	 *  not in the Automations page's history, and a deleted bot's stay out of that history too.
+	 */
+	bot_id?: string | null,
 };
 
 /**  What happened to one firing of an automation. */

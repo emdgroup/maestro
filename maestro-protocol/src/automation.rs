@@ -185,6 +185,10 @@ pub struct AutomationRun {
     /// the record of why it started late.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gated_until: Option<String>,
+    /// The bot whose automation this was, copied when it opened. Its runs show on the bot's page,
+    /// not in the Automations page's history, and a deleted bot's stay out of that history too.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bot_id: Option<String>,
 }
 
 /// Every request below names a project by the path the client knows it by. The daemon

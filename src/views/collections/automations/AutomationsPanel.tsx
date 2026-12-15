@@ -58,9 +58,7 @@ import { useOpenRun, useRunEntries } from "./runs/useRunEntries";
 import { describeSchedule } from "./schedule";
 import { describeNextRun, localTimezone } from "@/lib/format-utils";
 import { keptCount, runDuration, waitDuration, type RunEntry } from "./runs/runs";
-import { useBotsQuery } from "@/services/bot.service";
-import { BotAvatar } from "@/components/common/BotAvatar";
-import type { Automation, AutomationRun, Bot, ConnectionKey } from "@/types/bindings";
+import type { Automation, AutomationRun, ConnectionKey } from "@/types/bindings";
 import { plural } from "@/lib/format-utils";
 
 export type AutomationsTab = "dashboard" | "templates";
@@ -79,7 +77,6 @@ function describeWorkspace(workspace: Automation["workspace"]): string {
 function AutomationRow({
   projectId,
   automation,
-  bot,
   agents,
   running,
   runs,
@@ -97,8 +94,6 @@ function AutomationRow({
 }: {
   projectId: number;
   automation: Automation;
-  /** The bot it belongs to, shown on the Automations page. Left out on the bot's own page. */
-  bot: Bot | undefined;
   agents: Array<{ id: string; name: string }>;
   /** The run in flight for this automation, if there is one. */
   running: AutomationRun | undefined;
@@ -192,12 +187,6 @@ function AutomationRow({
             >
               {automation.name}
             </span>
-            {bot && (
-              <span className="flex shrink-0 items-center gap-1 rounded bg-foreground/7 py-0.5 pl-0.5 pr-1.5 text-[10px] text-muted-foreground">
-                <BotAvatar color={bot.color} size="xs" className="size-3.5 rounded-[4px]" />
-                {bot.name}
-              </span>
-            )}
             {/* Status only: getting into the session is the button beside Stop. */}
             {running &&
               (waiting ? (
@@ -401,7 +390,6 @@ export function AutomationsPanel({
   tab,
   onTabChange,
   templates,
-  bot,
 }: {
   projectId: number;
   projectPath: string;
@@ -421,11 +409,8 @@ export function AutomationsPanel({
   onTabChange: (tab: AutomationsTab) => void;
   /** What the Templates tab shows. */
   templates: React.ReactNode;
-  /** Only this bot's automations and runs, on its page, with no tabs. */
-  bot?: Bot;
 }) {
   const { data: list } = useAutomationsQuery(projectId);
-  const { data: bots } = useBotsQuery(projectId);
   const { data: runs } = useAutomationRunsQuery(projectId);
   useAutomationRunEvents(projectId);
   const save = useSaveAutomationMutation();
@@ -448,13 +433,9 @@ export function AutomationsPanel({
   const [shownRunId, setShownRunId] = useState<string | null>(null);
   const [webhookCreated, setWebhookCreated] = useState<Automation | null>(null);
   const [templateFrom, setTemplateFrom] = useState<Automation | null>(null);
-  const automations = bot
-    ? list?.automations.filter((automation) => automation.bot_id === bot.id)
-    : list?.automations;
-  const shownIds = new Set((automations ?? []).map((automation) => automation.id));
-  const entries = bot
-    ? allEntries.filter((entry) => shownIds.has(entry.run.automation_id))
-    : allEntries;
+  // A bot's jobs, and its look-around, tidy-up and wake, are on the bot's page, runs and all.
+  const automations = list?.automations.filter((automation) => !automation.bot_id);
+  const entries = allEntries.filter(({ run }) => !run.bot_id);
   const shownRun = entries.find((entry) => entry.run.id === shownRunId) ?? null;
   const agents = discovery?.agents ?? [];
   const running = new Map(
@@ -469,38 +450,23 @@ export function AutomationsPanel({
       {/* Its own top edge, rounding away from Recent runs on its right and the sidebar on its left.
           Recent runs stays beside both tabs, so switching moves nothing but this pane's body. */}
       <div className="flex h-full min-w-0 flex-1 flex-col rounded-t-xl border-x border-t inner-glass">
-        {!bot && (
-          <Tabs
-            value={tab}
-            onValueChange={(value) => onTabChange(value as AutomationsTab)}
-            className="shrink-0 border-b border-accent/10 px-4 pt-2"
-          >
-            <TabsList variant="line">
-              <TabsTrigger value="dashboard" className="text-xs">
-                Dashboard
-              </TabsTrigger>
-              <TabsTrigger value="templates" className="text-xs">
-                Templates
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-        )}
+        <Tabs
+          value={tab}
+          onValueChange={(value) => onTabChange(value as AutomationsTab)}
+          className="shrink-0 border-b border-accent/10 px-4 pt-2"
+        >
+          <TabsList variant="line">
+            <TabsTrigger value="dashboard" className="text-xs">
+              Dashboard
+            </TabsTrigger>
+            <TabsTrigger value="templates" className="text-xs">
+              Templates
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
-          {tab === "templates" && !bot ? (
+          {tab === "templates" ? (
             templates
-          ) : (automations ?? []).length === 0 && bot ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
-              <Cog className="size-8 text-muted-foreground/40" />
-              <p className="text-sm font-medium">No jobs for {bot.name} yet</p>
-              <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
-                A job of {bot.name} is an automation that runs as it: each run opens with its soul
-                and memory.{" "}
-                <button type="button" onClick={onNew} className={LINK}>
-                  Create one
-                </button>
-                .
-              </p>
-            </div>
           ) : (automations ?? []).length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
               <Cog className="size-8 text-muted-foreground/40" />
@@ -527,7 +493,6 @@ export function AutomationsPanel({
                     <AutomationRow
                       projectId={projectId}
                       automation={automation}
-                      bot={bot ? undefined : bots?.find((b) => b.id === automation.bot_id)}
                       agents={agents}
                       running={running.get(automation.id)}
                       runs={entries.filter((entry) => entry.run.automation_id === automation.id)}

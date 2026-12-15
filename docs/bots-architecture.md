@@ -74,7 +74,8 @@ flowchart LR
 
 - **`automations.db`** holds `bots`, the `automations` rows (with `bot_id` and `kind`), `runs`
   (with `payload` and `gated_until`) and `suggestions`. Migrations: `V2_BOTS` (bots, kind,
-  suggestions), `V3_GATED_RUNS` and `V4_RUN_CHECKS` (`check_command`, `check_last`).
+  suggestions), `V3_GATED_RUNS`, `V4_RUN_CHECKS` (`check_command`, `check_last`) and `V5_RUN_BOTS`
+  (`runs.bot_id`).
 - **`projects.db`** holds the `asks`, `tasks.bot_id`, the session rows (whose meta carries
   `bot_id`), `agent_gates` and `usage_turns`. Migration: `V15_BOTS`.
 - **The bot's home** is `.maestro/bots/<slug>/` in the project, on whatever host the project lives
@@ -91,7 +92,7 @@ A bot is a row in `bots`: name, purpose, avatar, colour, and default agent, mode
 permission mode. Saving a new bot creates its home, seeds `SOUL.md`, and creates its hidden
 look-around, tidy-up and wake automations. Deleting it removes its folder and hidden automations,
 and keeps or deletes its own automations as the user chooses. The bot page has Home, Jobs,
-Memory, Soul and Settings tabs. The app calls a bot's own automations its jobs, next to its soul and memory; the Automations page, the MCP tools and the code keep "automation". "New session as" opens an ordinary Agents-tab session carrying
+Memory, Soul and Settings tabs. The app calls a bot's own automations its jobs, next to its soul and memory; the Automations page, the MCP tools and the code keep "automation". Jobs show only on the bot's page: one card each on the Jobs tab, and every run of the bot under Runs on Home. The Automations page leaves out a bot's jobs, and any run whose `bot_id` is set. "New session as" opens an ordinary Agents-tab session carrying
 `bot_id`.
 
 ### Soul, memory and the preamble
@@ -180,6 +181,7 @@ agent. Templates live in `src/views/collections/bots/templates/`.
   Look-around, Memory tidy-up or Wake.
 - **Session side panel:** a Bot tab with what started the session and the lines it remembered.
 - **Collections:** the Bots list, with a look-around chip and a memory chip per row.
+- **Bot page Home:** every run of the bot, jobs and upkeep, newest first.
 - **Bots dashboard, per connection:** need-you, suggestions and tasks cards, bots with a week of
   cost, and Today (runs, look-arounds, wakes, questions, remembered lines, tidy-ups with Undo).
   Reached from one line on the connection's Home panel.

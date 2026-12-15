@@ -684,6 +684,12 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
   and rail, the Bots list chip, the New bot and delete dialogs, the automation editor opened for a
   bot, and the side panel's Bot tab. The Automations page, the MCP tools and the code keep
   "automation", and the preamble tells the bot its jobs are its automations.
+- **Jobs live on the bot's page only** (2026-12-15). The Jobs tab is one card per job: its
+  schedule or webhook, its check, an on/off switch, its last run, Run now, Edit, and Delete in a
+  menu. Every run of the bot, jobs and upkeep alike, is listed newest first under Runs on Home.
+  The Automations page shows neither a bot's jobs nor any of its runs. Each run records its bot
+  (`runs.bot_id`, `V5_RUN_BOTS`, backfilled from the automation), so a deleted job's runs stay
+  out of that page too; deleting a bot while keeping its jobs hands their runs to the user.
 
 ## Phase 7: docs
 

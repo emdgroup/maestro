@@ -32,7 +32,7 @@ import { useActiveSessionsQuery } from "@/services/execution.service";
 import { useNavigate } from "@/store/navigationStore";
 import { formatTimeAgoCompact, plural, relativeAge } from "@/lib/format-utils";
 import { useNow } from "@/hooks/useNow";
-import { AutomationsPanel } from "../automations/AutomationsPanel";
+import { BotJobsTab, BotRuns } from "./BotJobs";
 import { describeSchedule } from "../automations/schedule";
 import { describeNextRun } from "@/lib/format-utils";
 import { BotFields, describeRunsOn } from "./BotEditorDialog";
@@ -48,20 +48,9 @@ import {
 } from "./LookAround";
 import type { Ask, Automation, Bot, ConnectionKey, Suggestion, Task } from "@/types/bindings";
 
-type BotTab = "home" | "automations" | "memory" | "soul" | "settings";
+type BotTab = "home" | "jobs" | "memory" | "soul" | "settings";
 
 const BOX = "rounded-[10px] border border-foreground/7 bg-background/40";
-
-/** What a new automation of the bot starts from: the bot, and its agent settings. */
-function seedFor(bot: Bot): Partial<Automation> {
-  return {
-    bot_id: bot.id,
-    agent_id: bot.agent_id,
-    model: bot.model ?? null,
-    effort: bot.effort ?? null,
-    permission_mode: bot.permission_mode ?? null,
-  };
-}
 
 /** Where an answer goes, said before it is sent, since a closed session changes what it does. */
 function destination(ask: Ask, live: boolean): string {
@@ -78,6 +67,7 @@ function destination(ask: Ask, live: boolean): string {
 function HomeTab({
   bot,
   projectId,
+  connection,
   automations,
   asks,
   lookAround,
@@ -90,6 +80,7 @@ function HomeTab({
 }: {
   bot: Bot;
   projectId: number;
+  connection: ConnectionKey;
   automations: Automation[];
   asks: Ask[];
   lookAround: Automation | null;
@@ -106,7 +97,7 @@ function HomeTab({
   const live = (ask: Ask) => (sessions ?? []).some((s) => s.session_id === ask.session_id);
   const now = useNow(30_000);
   // The rail's last look-around and "Look around now" follow runs as they open and close. Here and
-  // not on the page: the Automations tab's panel listens for itself.
+  // not on the page: the Jobs tab listens for itself.
   useAutomationRunEvents(projectId);
   return (
     <div className="flex min-h-0 flex-1 gap-4 overflow-y-auto p-4">
@@ -169,6 +160,7 @@ function HomeTab({
             ))}
           </div>
         )}
+        <BotRuns bot={bot} projectId={projectId} connection={connection} />
       </div>
 
       <div className="w-64 shrink-0 space-y-1.5">
@@ -369,7 +361,7 @@ export function BotPage({
   const tasks = (allTasks ?? []).filter((task) => task.bot_id === bot.id);
 
   const newAutomation = () => {
-    setTab("automations");
+    setTab("jobs");
     setEditing(null);
     setEditorOpen(true);
   };
@@ -426,7 +418,7 @@ export function BotPage({
             Home
             {asks.length > 0 && <span className="text-amber-600">{asks.length}</span>}
           </TabsTrigger>
-          <TabsTrigger value="automations" className="text-xs">
+          <TabsTrigger value="jobs" className="text-xs">
             Jobs
           </TabsTrigger>
           <TabsTrigger value="memory" className="text-xs">
@@ -445,6 +437,7 @@ export function BotPage({
         <HomeTab
           bot={bot}
           projectId={projectId}
+          connection={connection}
           automations={automations}
           asks={asks}
           lookAround={lookAround}
@@ -464,36 +457,21 @@ export function BotPage({
         lookAround={lookAround}
         agents={agents}
       />
-      {tab === "automations" && (
-        <div className="flex min-h-0 flex-1 flex-col">
-          <div className="flex justify-end px-4 pt-3">
-            <Button size="sm" variant="outline" className="text-xs" onClick={newAutomation}>
-              <Plus className="size-3" />
-              New job for {bot.name}
-            </Button>
-          </div>
-          <div className="flex min-h-0 flex-1 pt-3">
-            <AutomationsPanel
-              projectId={projectId}
-              projectPath={projectPath}
-              connection={connection}
-              editorOpen={editorOpen}
-              onEditorOpenChange={setEditorOpen}
-              editing={editing}
-              seed={editing ? null : seedFor(bot)}
-              onEdit={(automation) => {
-                setEditing(automation);
-                setEditorOpen(true);
-              }}
-              onNew={newAutomation}
-              onBrowseTemplates={() => {}}
-              tab="dashboard"
-              onTabChange={() => {}}
-              templates={null}
-              bot={bot}
-            />
-          </div>
-        </div>
+      {tab === "jobs" && (
+        <BotJobsTab
+          bot={bot}
+          projectId={projectId}
+          projectPath={projectPath}
+          connection={connection}
+          editorOpen={editorOpen}
+          onEditorOpenChange={setEditorOpen}
+          editing={editing}
+          onEdit={(job) => {
+            setEditing(job);
+            setEditorOpen(true);
+          }}
+          onNew={newAutomation}
+        />
       )}
       {tab === "memory" && (
         <BotMemoryTab
