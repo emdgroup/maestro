@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Brain, ChevronRight } from "lucide-react";
+import { Brain, ChevronRight, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/ui/button";
 import { BotAvatar } from "@/components/common/BotAvatar";
@@ -9,7 +9,8 @@ import {
   useListDirContents,
   useWriteFile,
 } from "@/services/connection.service";
-import { useAutomationRunsQuery } from "@/services/automation.service";
+import { useAutomationRunsQuery, useLookAroundQuery } from "@/services/automation.service";
+import { useLookAroundNow } from "@/hooks/useLookAroundNow";
 import { botRunName } from "@/hooks/useLookAroundNow";
 import { useAsksQuery } from "@/services/bot.service";
 import { useNavigate } from "@/store/navigationStore";
@@ -45,6 +46,8 @@ export function BotPanel({
   const queryClient = useQueryClient();
   const write = useWriteFile();
   const { data: runs } = useAutomationRunsQuery(projectId);
+  const lookAround = useLookAroundQuery(projectId, bot.id).data ?? null;
+  const lookNow = useLookAroundNow(projectId, bot, lookAround);
   const run = runs?.find(
     (r) => r.agent_session_id != null && r.agent_session_id === session.acp_session_id,
   );
@@ -103,6 +106,28 @@ export function BotPanel({
         </div>
       </div>
 
+      <div className="flex gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          className="text-xs"
+          disabled={lookNow.busy}
+          onClick={() => void lookNow.start()}
+        >
+          <Eye className="size-3.5" />
+          Patrol now
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          className="text-xs"
+          onClick={() => navigate({ botId: bot.id })}
+        >
+          Profile
+          <ChevronRight className="size-3.5" />
+        </Button>
+      </div>
+
       <div className={`${BOX} space-y-1`}>
         <Row
           label={
@@ -148,16 +173,6 @@ export function BotPanel({
           ))}
         </div>
       )}
-
-      <Button
-        variant="outline"
-        size="sm"
-        className="text-xs"
-        onClick={() => navigate({ botId: bot.id })}
-      >
-        Open {bot.name}'s page
-        <ChevronRight className="size-3.5" />
-      </Button>
     </div>
   );
 }

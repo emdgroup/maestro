@@ -207,7 +207,7 @@ Built on 2026-12-12. What the build settled that the bullets above leave open:
 
 - **Where the preamble shows.** Folded in the transcript only where it went ahead of the first
   prompt. Where it is the system prompt it is not in the transcript at all, so the session header
-  carries an `as Scout` chip in both cases.
+  shows the bot's avatar in both cases (an `as Scout` chip until 2026-12-15).
 - **Home, before phases 2 to 5 fill it**, lists the sessions open as the bot and, in its rail, the
   bot's automations. The Bots list shows the agent, the number of automations and the last run.
 - **"New session as" sends `bot_id` in `Spawn`.** The daemon applies the bot's model, effort and
@@ -730,8 +730,11 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
     row and reloads it when the project opens, so the chat needs no storage of its own.
   - `BotDock` in `AgentMonitor.tsx` holds the rows. Its height is a `maxHeight` kept in
     localStorage under `maestro.agents.botDockHeight`; it folds like any group header. A run's
-    session gets a back button to its bot; the Home chat's header carries Patrol now, New
-    conversation and Profile.
+    session gets a back button to its bot; the Home chat's header carries New conversation.
+  - A bot's session wears the bot's avatar in its header, with the agent in the tooltip, in place
+    of the `as Scout` chip. Patrol now and Profile sit in the session's Bot tab.
+  - Reload selects the session again under its new id. It used to run that through `mutate`'s own
+    callback, which never fires once the old session's header, holding the button, unmounts.
   - Run cards come from `useBotTimeline` in `BotJobs.tsx` (views own the run UI, so `AgentsView`
     hands them to `AgentMonitor` as `botTimeline`). `placeTimeline` puts each before the first user
     message sent after it. A transcript replayed by `session/load` carries no times, so messages are

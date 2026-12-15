@@ -16,7 +16,6 @@ import {
   BotOff,
   ChevronDown,
   ChevronLeft,
-  ChevronRight,
   Eye,
   FolderOpen,
   GitBranch,
@@ -144,17 +143,6 @@ function getStatusLabel(activityInfo: SessionActivityInfo): string {
  * words on every project and so reads at a glance, while the profile is named by whoever wrote it
  * and is what answers "with which settings".
  */
-/** The bot a session runs as. Its soul and memory may be in the system prompt, out of sight. */
-function BotChip({ bot }: { bot: { name: string; color: string } | undefined }) {
-  if (!bot) return null;
-  return (
-    <span className="flex shrink-0 items-center gap-1 rounded-full border border-border bg-muted/50 py-px pl-0.5 pr-1.5 text-[11px] leading-[14px] text-muted-foreground">
-      <BotAvatar color={bot.color} size="xs" className="size-3.5 rounded-full" />
-      as {bot.name}
-    </span>
-  );
-}
-
 function RoleChip({
   session,
   profileNames,
@@ -662,8 +650,8 @@ function BotBackButton({
   );
 }
 
-/** The Home chat's own buttons: a patrol, a fresh conversation, and the bot's page. */
-function BotChatActions({
+/** The Home chat's own button: a fresh conversation. Patrol and the bot's page are in its Bot tab. */
+function NewConversationButton({
   bot,
   session,
   projectId,
@@ -678,56 +666,31 @@ function BotChatActions({
   connection: ConnectionKey;
   onClose?: (session: MonitorSession) => void;
 }) {
-  const navigate = useNavigate();
   const talkTo = useTalkTo(projectId, projectPath, connection);
-  const lookAround = useLookAroundQuery(projectId, bot.id).data ?? null;
-  const lookNow = useLookAroundNow(projectId, bot, lookAround);
-  const button = "h-7 gap-1 px-2 text-xs";
   return (
-    <>
-      <Button
-        variant="outline"
-        size="sm"
-        className={button}
-        disabled={lookNow.busy}
-        onClick={() => void lookNow.start()}
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 gap-1 px-2 text-xs"
+            disabled={talkTo.starting}
+            onClick={() => {
+              onClose?.(session);
+              talkTo.startNew(bot);
+            }}
+          />
+        }
       >
-        <Eye className="size-3.5" />
-        Patrol now
-      </Button>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              variant="outline"
-              size="sm"
-              className={button}
-              disabled={talkTo.starting}
-              onClick={() => {
-                onClose?.(session);
-                talkTo.startNew(bot);
-              }}
-            />
-          }
-        >
-          <Plus className="size-3.5" />
-          New conversation
-        </TooltipTrigger>
-        <TooltipContent>
-          A fresh session. This one closes and stays in History; {bot.name}&apos;s memory carries
-          over.
-        </TooltipContent>
-      </Tooltip>
-      <Button
-        variant="outline"
-        size="sm"
-        className={button}
-        onClick={() => navigate({ botId: bot.id })}
-      >
-        Profile
-        <ChevronRight className="size-3.5" />
-      </Button>
-    </>
+        <Plus className="size-3.5" />
+        New conversation
+      </TooltipTrigger>
+      <TooltipContent>
+        A fresh session. This one closes and stays in History; {bot.name}&apos;s memory carries
+        over.
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -763,16 +726,16 @@ function ReloadSessionButton({
             className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
             onClick={() => {
               if (reloadSession.isPending) return;
-              reloadSession.mutate(
-                { sessionId, projectId },
-                {
-                  onSuccess: (reloaded) => {
-                    if (reloaded === sessionId) return;
-                    onReloaded(reloaded);
-                    releaseSession(sessionId);
-                  },
-                },
-              );
+              // Not `mutate`'s own callback: the reload drops the old session, whose header holds
+              // this button, so it unmounts first and that callback would never run.
+              reloadSession
+                .mutateAsync({ sessionId, projectId })
+                .then((reloaded) => {
+                  if (reloaded === sessionId) return;
+                  onReloaded(reloaded);
+                  releaseSession(sessionId);
+                })
+                .catch(() => {});
             }}
           />
         }
@@ -986,6 +949,7 @@ export function AgentMonitor({
 
   const renderSessionHeader = (session: MonitorSession) => {
     const bot = botSessionOf(session);
+    const asBot = botOf(session);
     const isHomeChat = homeChats.has(session.session_id);
     const botActions = bot && projectId != null && projectPath != null;
     return (
@@ -999,7 +963,18 @@ export function AgentMonitor({
               connection={connection}
             />
           )}
-          {session.execution_mode === "acp" && session.agent_id ? (
+          {asBot ? (
+            // A bot's session wears the bot's face; the agent it runs on is in the tooltip.
+            <Tooltip>
+              <TooltipTrigger render={<span className="shrink-0 inline-flex" />}>
+                <BotAvatar color={asBot.color} className="size-10 rounded-[11px]" />
+              </TooltipTrigger>
+              <TooltipContent>
+                {asBot.name} on{" "}
+                {agentNames?.[session.agent_id ?? ""] ?? session.agent_id ?? "its agent"}
+              </TooltipContent>
+            </Tooltip>
+          ) : session.execution_mode === "acp" && session.agent_id ? (
             <Tooltip>
               <TooltipTrigger render={<span className="shrink-0 inline-flex" />}>
                 <AgentIcon
@@ -1076,7 +1051,6 @@ export function AgentMonitor({
             </div>
             <div className="flex items-center gap-2 mt-0.5">
               <RoleChip session={session} profileNames={profileNames} />
-              <BotChip bot={botOf(session)} />
               {session.execution_mode !== "files" && selectedActivityInfo?.status === "stale" ? (
                 <>
                   <span className="text-xs text-destructive truncate">
@@ -1128,7 +1102,7 @@ export function AgentMonitor({
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {botActions && isHomeChat && (
-              <BotChatActions
+              <NewConversationButton
                 bot={bot}
                 session={session}
                 projectId={projectId}
