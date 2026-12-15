@@ -131,7 +131,7 @@ export function LookAroundRail({
           </Button>
           <Switch
             size="sm"
-            className="ml-auto"
+            className="ml-auto data-unchecked:bg-muted data-unchecked:border-border/50"
             checked={on}
             disabled={save.isPending}
             aria-label={`Turn ${bot.name}'s patrol ${on ? "off" : "on"}`}
@@ -220,6 +220,7 @@ function LookAroundForm({
       <div className="space-y-4 text-xs">
         <label className="flex items-center gap-2">
           <Switch
+            className="data-unchecked:bg-muted data-unchecked:border-border/50"
             checked={draft.enabled}
             onCheckedChange={(enabled) => setDraft({ ...draft, enabled })}
           />

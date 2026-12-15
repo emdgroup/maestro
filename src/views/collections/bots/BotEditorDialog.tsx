@@ -70,7 +70,13 @@ function ComesWith({
 }) {
   return (
     <label className="flex items-center gap-2.5 text-xs">
-      <Switch size="sm" checked={on} onCheckedChange={onChange} aria-label={label} />
+      <Switch
+        size="sm"
+        className="data-unchecked:bg-muted data-unchecked:border-border/50"
+        checked={on}
+        onCheckedChange={onChange}
+        aria-label={label}
+      />
       <span>{label}</span>
       <span className="min-w-0 truncate text-[11px] text-muted-foreground">{when}</span>
     </label>
