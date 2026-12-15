@@ -19,7 +19,7 @@ export function newLookAround(bot: Bot): Automation {
     id: `look-around-${bot.id}`,
     project_path: "",
     next_due_at: null,
-    name: `${bot.name} looks around`,
+    name: `${bot.name} patrols`,
     prompt: "",
     agent_id: bot.agent_id,
     model: bot.model ?? null,
@@ -36,7 +36,17 @@ export function newLookAround(bot: Bot): Automation {
   };
 }
 
-/** "Look around now": saves the look-around first if the bot has none yet, then runs it. */
+/**
+ * What a run of the bot is called. A patrol is named afresh, because one saved before the rename
+ * still says "looks around", and so do the runs it copied that into.
+ */
+export function botRunName(bot: Bot, run: { automation_id: string; automation_name: string }) {
+  return run.automation_id === `look-around-${bot.id}`
+    ? `${bot.name} patrols`
+    : run.automation_name;
+}
+
+/** "Patrol now": saves the look-around first if the bot has none yet, then runs it. */
 export function useLookAroundNow(projectId: number, bot: Bot, lookAround: Automation | null) {
   const save = useSaveAutomationMutation();
   const run = useRunAutomationMutation();
@@ -51,7 +61,7 @@ export function useLookAroundNow(projectId: number, bot: Bot, lookAround: Automa
         lookAround ?? (await save.mutateAsync({ projectId, automation: newLookAround(bot) }));
       run.mutate(
         { projectId, automationId: automation.id },
-        { onSuccess: () => toast.success(`${bot.name} is looking around`) },
+        { onSuccess: () => toast.success(`${bot.name} is on patrol`) },
       );
     },
   };

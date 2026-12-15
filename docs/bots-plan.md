@@ -690,6 +690,12 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
   The Automations page shows neither a bot's jobs nor any of its runs. Each run records its bot
   (`runs.bot_id`, `V5_RUN_BOTS`, backfilled from the automation), so a deleted job's runs stay
   out of that page too; deleting a bot while keeping its jobs hands their runs to the user.
+- **The look-around is a patrol** (2026-12-15) on every screen: the rail box, its dialog, the
+  Bots list chip, Runs, the Agents tab and the dashboard. The code, the `look_around` kind and
+  what the agent is told keep "look-around". "Patrol now" moved from the bot page's header into
+  the Patrol box beside Edit, and the box's on/off switch has its own "On" row, so it no longer
+  sits next to the read-only tag it has nothing to do with. A patrol saved before the rename is
+  still named "looks around"; the app names its runs afresh.
 
 ## Phase 7: docs
 

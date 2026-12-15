@@ -337,7 +337,7 @@ export function BotEditorDialog({
             />
           ))}
           <ComesWith
-            label="Look around"
+            label="Patrol"
             when="every 4 h on weekdays · read-only"
             on={lookAround}
             onChange={setLookAround}

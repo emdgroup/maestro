@@ -10,6 +10,7 @@ import {
   useWriteFile,
 } from "@/services/connection.service";
 import { useAutomationRunsQuery } from "@/services/automation.service";
+import { botRunName } from "@/hooks/useLookAroundNow";
 import { useAsksQuery } from "@/services/bot.service";
 import { useNavigate } from "@/store/navigationStore";
 import { botHome, memoryLines, withoutLine, type MemoryLine } from "@/lib/bot-memory";
@@ -113,7 +114,7 @@ export function BotPanel({
                 : "Job"
           }
           value={
-            run ? `${run.automation_name}, run ${run.ordinal ?? 1}` : `New session as ${bot.name}`
+            run ? `${botRunName(bot, run)}, run ${run.ordinal ?? 1}` : `New session as ${bot.name}`
           }
         />
         <Row label="Remembered" value={`${plural(added.length, "line")} this run`} />

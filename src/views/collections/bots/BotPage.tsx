@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Cog, CornerDownRight, MessageSquare, Play, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Cog, CornerDownRight, MessageSquare, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
@@ -39,7 +39,6 @@ import { BotFields, describeRunsOn } from "./BotEditorDialog";
 import { BotMemoryTab, BotSoulTab } from "./BotFileTabs";
 import { MemoryUpkeepRail } from "./MemoryUpkeep";
 import { useNewSessionAs } from "@/hooks/useNewSessionAs";
-import { useLookAroundNow } from "@/hooks/useLookAroundNow";
 import {
   LookAroundDialog,
   LookAroundRail,
@@ -96,7 +95,7 @@ function HomeTab({
   const own = (sessions ?? []).filter((session) => session.bot_id === bot.id);
   const live = (ask: Ask) => (sessions ?? []).some((s) => s.session_id === ask.session_id);
   const now = useNow(30_000);
-  // The rail's last look-around and "Look around now" follow runs as they open and close. Here and
+  // The rail's last patrol and "Patrol now" follow runs as they open and close. Here and
   // not on the page: the Jobs tab listens for itself.
   useAutomationRunEvents(projectId);
   return (
@@ -353,7 +352,6 @@ export function BotPage({
   const asks = (allAsks ?? []).filter((ask) => ask.bot_id === bot.id);
   const newSession = useNewSessionAs(projectId, projectPath, connection);
   const lookAround = useLookAroundQuery(projectId, bot.id).data ?? null;
-  const lookNow = useLookAroundNow(projectId, bot, lookAround);
   const [lookAroundOpen, setLookAroundOpen] = useState(false);
   const { data: allSuggestions } = useSuggestionsQuery(projectId);
   const suggestions = (allSuggestions ?? []).filter((s) => s.bot_id === bot.id);
@@ -374,16 +372,6 @@ export function BotPage({
           All bots
         </Button>
         <span className="flex-1" />
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8 rounded-xl px-4 text-xs"
-          disabled={lookNow.busy}
-          onClick={() => void lookNow.start()}
-        >
-          <Play className="size-3.5" />
-          Look around now
-        </Button>
         <Button
           size="sm"
           className="h-8 rounded-xl px-4 bg-clip-border text-xs"

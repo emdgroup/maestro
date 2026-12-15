@@ -556,7 +556,7 @@ function BotCard({
                 render={
                   <button
                     type="button"
-                    aria-label="Look around now"
+                    aria-label="Patrol now"
                     className={action}
                     disabled={lookNow.busy}
                     onClick={(e) => {
@@ -568,7 +568,7 @@ function BotCard({
               >
                 <Eye className="size-full" />
               </TooltipTrigger>
-              <TooltipContent>Look around now</TooltipContent>
+              <TooltipContent>Patrol now</TooltipContent>
             </Tooltip>
           </span>
           <RankSummary ranks={sessions.map(rankOf)} />
@@ -588,7 +588,7 @@ function BotCard({
             const tidy = run?.automation_id === `memory-tidy-${bot.id}`;
             const wake = run?.automation_id === `wake-${bot.id}`;
             const title = look
-              ? "Look-around"
+              ? "Patrol"
               : tidy
                 ? "Memory tidy-up"
                 : wake
@@ -617,8 +617,8 @@ function BotCard({
           <Eye className="size-3" />
           <span className="flex-1 truncate">
             {lookAround?.enabled && lookAround.next_due_at
-              ? `Next look-around ${describeNextRun(new Date(lookAround.next_due_at), new Date(now))}`
-              : "Look-around off"}
+              ? `Next patrol ${describeNextRun(new Date(lookAround.next_due_at), new Date(now))}`
+              : "Patrol off"}
           </span>
           <ChevronRight className="size-3" />
         </button>

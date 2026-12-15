@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Eye, Link as LinkIcon, Pencil, Sparkles } from "lucide-react";
+import { Eye, Link as LinkIcon, Pencil, Play, Sparkles } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { toast } from "sonner";
 import { Button } from "@/ui/button";
@@ -21,14 +21,14 @@ import { STATUS_LABELS } from "@/components/kanban/kanban-column/KanbanColumn";
 import { liveChip } from "@/components/kanban/task-card/phase-labels";
 import { CronEditor } from "../automations/cron/CronEditor";
 import { describeSchedule } from "../automations/schedule";
-import { LOOK_AROUND_CRON, newLookAround } from "@/hooks/useLookAroundNow";
+import { LOOK_AROUND_CRON, newLookAround, useLookAroundNow } from "@/hooks/useLookAroundNow";
 import { describeRunsOn } from "./BotEditorDialog";
 import type { Automation, Bot, Suggestion, Task } from "@/types/bindings";
 
 const BOX = "rounded-[10px] border border-foreground/7 bg-background/40";
 const SECTION = "text-[11px] font-medium uppercase tracking-wide text-muted-foreground";
 
-/** The Look around box on the bot's Home rail: its switch, schedule, last run and focus. */
+/** The Patrol box on the bot's Home rail: its switch, schedule, last run, focus, and Patrol now. */
 export function LookAroundRail({
   bot,
   projectId,
@@ -45,6 +45,7 @@ export function LookAroundRail({
   onEdit: () => void;
 }) {
   const save = useSaveAutomationMutation();
+  const patrolNow = useLookAroundNow(projectId, bot, lookAround);
   const { data: runs } = useAutomationRunsQuery(projectId);
   const last = lookAround
     ? (runs ?? [])
@@ -75,24 +76,28 @@ export function LookAroundRail({
     <div className="space-y-1.5">
       <h4 className={`flex items-center gap-1.5 ${SECTION}`}>
         <Eye className="size-3.5" />
-        Look around
+        Patrol
         <span className="ml-auto rounded bg-foreground/7 px-1.5 py-0.5 text-[10px] normal-case tracking-normal">
           read-only
         </span>
-        <Switch
-          size="sm"
-          checked={on}
-          disabled={save.isPending}
-          aria-label={`Turn ${bot.name}'s look-around ${on ? "off" : "on"}`}
-          onCheckedChange={(enabled) =>
-            save.mutate({
-              projectId,
-              automation: { ...(lookAround ?? newLookAround(bot)), enabled },
-            })
-          }
-        />
       </h4>
       <div className={`${BOX} space-y-1 p-2.5 text-xs`}>
+        {/* Its own row, away from the read-only tag, which it has nothing to do with. */}
+        <label className="flex items-center gap-2 text-[11px]">
+          <span className="w-10 shrink-0 text-muted-foreground">On</span>
+          <Switch
+            size="sm"
+            checked={on}
+            disabled={save.isPending}
+            aria-label={`Turn ${bot.name}'s patrol ${on ? "off" : "on"}`}
+            onCheckedChange={(enabled) =>
+              save.mutate({
+                projectId,
+                automation: { ...(lookAround ?? newLookAround(bot)), enabled },
+              })
+            }
+          />
+        </label>
         {on && lookAround ? (
           <>
             <Row label="Every" value={describeSchedule(lookAround.cron)} />
@@ -105,7 +110,7 @@ export function LookAroundRail({
           </>
         ) : (
           <p className="text-[11px] leading-relaxed text-muted-foreground">
-            Off. {bot.name} can look around on a schedule, read-only, and list what you could do
+            {bot.name} can patrol the project on a schedule, read-only, and list what you could do
             next.
           </p>
         )}
@@ -115,10 +120,22 @@ export function LookAroundRail({
             Focus: {lookAround.prompt}
           </p>
         )}
-        <Button variant="outline" size="xs" className="mt-1 text-xs" onClick={onEdit}>
-          <Pencil className="size-3" />
-          Edit
-        </Button>
+        <div className="flex gap-1.5 pt-1">
+          <Button
+            variant="outline"
+            size="xs"
+            className="text-xs"
+            disabled={patrolNow.busy}
+            onClick={() => void patrolNow.start()}
+          >
+            <Play className="size-3" />
+            Patrol now
+          </Button>
+          <Button variant="outline" size="xs" className="text-xs" onClick={onEdit}>
+            <Pencil className="size-3" />
+            Edit
+          </Button>
+        </div>
       </div>
     </div>
   );
@@ -133,7 +150,7 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** Edit the look-around: on or off, its schedule and its focus. */
+/** Edit the patrol: on or off, its schedule and its focus. */
 export function LookAroundDialog({
   open,
   onOpenChange,
@@ -187,10 +204,10 @@ function LookAroundForm({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Look around</DialogTitle>
+        <DialogTitle>Patrol</DialogTitle>
         <DialogDescription>
-          {bot.name} looks around on this schedule, read-only, and lists what you could do next.
-          Each look-around replaces the open suggestions.
+          {bot.name} patrols on this schedule, read-only, and lists what you could do next. Each
+          patrol replaces the open suggestions.
         </DialogDescription>
       </DialogHeader>
       <div className="space-y-4 text-xs">
@@ -270,7 +287,7 @@ export function SuggestionsSection({
       <div className={`flex items-center ${SECTION}`}>
         Suggestions <span className="ml-1 font-normal">{suggestions.length}</span>
         <span className="ml-auto font-normal normal-case tracking-normal">
-          from look-around at {formatTimeOfDay(newest.created_at)} · read-only
+          from patrol at {formatTimeOfDay(newest.created_at)} · read-only
         </span>
       </div>
       <div className={`${BOX} divide-y divide-foreground/7`}>

@@ -55,7 +55,7 @@ export function useSuggestionNotifications(
     for (const [botId, list] of fresh) {
       const name = botsRef.current?.find((bot) => bot.id === botId)?.name ?? "A bot";
       toast.info(`${name} has ${plural(list.length, "new suggestion")}`, {
-        description: `From the look-around at ${formatTimeOfDay(list[0].created_at)}`,
+        description: `From the patrol at ${formatTimeOfDay(list[0].created_at)}`,
         action: { label: "Open", onClick: () => navigate({ botId }) },
       });
     }

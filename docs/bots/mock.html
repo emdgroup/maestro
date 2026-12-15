@@ -1781,7 +1781,7 @@
       <button data-s="new">5 · New bot</button>
       <button data-s="home">6 · Home: the way in</button>
       <button data-s="bots">7 · Bots dashboard</button>
-      <button data-s="look">8 · Look around settings</button>
+      <button data-s="look">8 · Patrol settings</button>
     </div>
 
     <div class="win" id="win">
@@ -1863,7 +1863,7 @@
                       <span class="chip">Claude Code · Opus · high</span
                       ><span class="chip">2 jobs</span
                       ><span class="chip"
-                        ><svg class="i s"><use href="#i-eye" /></svg>Looks around every 4 h</span
+                        ><svg class="i s"><use href="#i-eye" /></svg>Patrols every 4 h</span
                       ><span class="chip"
                         ><svg class="i s"><use href="#i-brain" /></svg>Memory tidied nightly</span
                       >
@@ -1888,7 +1888,7 @@
                     </div>
                     <div class="meta">
                       <span class="chip">Codex · gpt-5.5 · medium</span
-                      ><span class="chip">1 job</span><span class="chip faint">Look-around off</span
+                      ><span class="chip">1 job</span><span class="chip faint">Patrol off</span
                       ><span class="chip"
                         ><svg class="i s"><use href="#i-brain" /></svg>Memory tidied weekly</span
                       >
@@ -1916,7 +1916,7 @@
                     <div class="meta">
                       <span class="chip">Claude Code · Sonnet</span
                       ><span class="chip">1 job, paused</span
-                      ><span class="chip faint">Look-around off</span>
+                      ><span class="chip faint">Patrol off</span>
                     </div>
                   </div>
                   <div class="stat"><b class="faint">0</b><span>need you</span></div>
@@ -1944,9 +1944,6 @@
               <svg class="i" style="transform: rotate(180deg)"><use href="#i-right" /></svg>All bots
             </button>
             <span style="flex: 1"></span>
-            <button class="btn">
-              <svg class="i"><use href="#i-play" /></svg>Look around now
-            </button>
             <button class="btn pri">
               <svg class="i"><use href="#i-msg" /></svg>New session as Scout
             </button>
@@ -2035,7 +2032,7 @@
                     ><span
                       style="margin-left: auto; letter-spacing: 0; text-transform: none"
                       class="faint"
-                      >from look-around at 08:00 · read-only</span
+                      >from patrol at 08:00 · read-only</span
                     >
                   </div>
                   <div class="sug">
@@ -2143,8 +2140,8 @@
                   </div>
                   <div class="faint" style="font-size: 11.5px; margin-top: 6px">
                     Phase 1 Home has only this list and the Jobs rail. Needs you, Suggestions,
-                    Tasks, Look around and Memory upkeep arrive in phases 2 to 5. With no session
-                    open it reads "No session is open as Scout. Start one, or give it a job."
+                    Tasks, Patrol and Memory upkeep arrive in phases 2 to 5. With no session open it
+                    reads "No session is open as Scout. Start one, or give it a job."
                   </div>
                 </div>
                 <div class="block chg">
@@ -2163,10 +2160,8 @@
                       ><button class="btn sm">Open</button>
                     </div>
                     <div class="work">
-                      <span class="chip" style="width: 78px; justify-content: center"
-                        >Look-around</span
-                      ><span style="flex: 1"
-                        >Scout looks around <span class="mono faint">#34</span></span
+                      <span class="chip" style="width: 78px; justify-content: center">Patrol</span
+                      ><span style="flex: 1">Scout patrols <span class="mono faint">#34</span></span
                       ><span style="color: var(--green); font-size: 11.5px">Done · 1m 12s</span
                       ><span
                         class="faint mono"
@@ -2246,15 +2241,20 @@
                   </button>
                 </div>
                 <div class="chg" style="margin-bottom: 14px">
-                  <span class="dtag" style="top: auto; bottom: -9px">PHASE 3: SWITCH AND EDIT</span>
+                  <span class="dtag" style="top: auto; bottom: -9px"
+                    >FEEDBACK: SWITCH IN ITS ROW, PATROL NOW HERE</span
+                  >
                   <h4>
-                    <svg class="i"><use href="#i-eye" /></svg>Look around
+                    <svg class="i"><use href="#i-eye" /></svg>Patrol
                     <span class="ro" style="margin-left: auto"
                       ><svg class="i s"><use href="#i-eye" /></svg>read-only</span
                     >
-                    <div class="sw"></div>
                   </h4>
                   <div class="box" style="margin-bottom: 0">
+                    <div class="kv" style="justify-content: flex-start; align-items: center">
+                      <span style="width: 44px">On</span>
+                      <div class="sw"></div>
+                    </div>
                     <div class="kv">
                       <span>Every</span><span>4 h, 08:00 to 20:00, weekdays</span>
                     </div>
@@ -2274,9 +2274,13 @@
                       Focus: failing checks on my pull requests, issues labelled
                       <span class="chip">bug</span>
                     </div>
-                    <button class="btn sm" style="margin-top: 6px" data-go="look">
-                      <svg class="i s"><use href="#i-edit" /></svg>Edit
-                    </button>
+                    <div style="display: flex; gap: 6px; margin-top: 6px">
+                      <button class="btn sm">
+                        <svg class="i s"><use href="#i-play" /></svg>Patrol now</button
+                      ><button class="btn sm" data-go="look">
+                        <svg class="i s"><use href="#i-edit" /></svg>Edit
+                      </button>
+                    </div>
                   </div>
                 </div>
                 <h4>
@@ -2646,7 +2650,7 @@
                     </div>
                   </div>
                 </div>
-                <div class="bc" title="Unfolded: every session as the bot, then its look-around.">
+                <div class="bc" title="Unfolded: every session as the bot, then its patrol.">
                   <div class="bh">
                     <div class="ring work">
                       <div class="av c5">
@@ -2676,7 +2680,7 @@
                     </div>
                   </div>
                   <div class="bf">
-                    <svg class="i s"><use href="#i-eye" /></svg>Look-around off<span
+                    <svg class="i s"><use href="#i-eye" /></svg>Patrol off<span
                       style="flex: 1"
                     ></span
                     ><svg class="i s"><use href="#i-right" /></svg>
@@ -2876,7 +2880,7 @@
             </div>
             <div style="flex: 1; min-width: 0">
               <div style="font-weight: 600">Scout has 3 new suggestions</div>
-              <div class="faint" style="font-size: 11.5px">From the look-around at 12:00</div>
+              <div class="faint" style="font-size: 11.5px">From the patrol at 12:00</div>
             </div>
             <button class="btn sm" data-go="bot">Open</button>
           </div>
@@ -3015,7 +3019,7 @@
               <span class="rng">This computer ▾</span>
             </div>
             <div class="faint" style="font-size: 12px; margin: 4px 0 14px">
-              3 bots in 2 projects · next look-around 12:00 · $12.40 this week
+              3 bots in 2 projects · next patrol 12:00 · $12.40 this week
             </div>
             <div
               style="
@@ -3037,7 +3041,7 @@
               <button class="bd-card" data-k="sugg">
                 <div class="faint">Suggestions</div>
                 <div class="v">4</div>
-                <div class="faint" style="font-size: 11.5px">from 2 look-arounds today</div>
+                <div class="faint" style="font-size: 11.5px">from 2 patrols today</div>
               </button>
               <button class="bd-card" data-k="tasks">
                 <div class="faint">Tasks bots started</div>
@@ -3217,7 +3221,7 @@
                       >acme-notes</span
                     >
                   </div>
-                  <div class="faint" style="font-size: 11.5px">Ran 2 h ago · look-around 12:00</div>
+                  <div class="faint" style="font-size: 11.5px">Ran 2 h ago · patrol 12:00</div>
                 </div>
                 <span style="font-size: 11.5px; color: var(--amber)">Needs you</span
                 ><svg class="spark" width="47" height="18">
@@ -3311,7 +3315,7 @@
                 <div class="av xs c1">
                   <svg><use href="#face" /></svg>
                 </div>
-                <span><b>Scout</b> looked around: 3 suggestions</span>
+                <span><b>Scout</b> patrolled: 3 suggestions</span>
               </div>
               <div class="ev">
                 <span class="mono faint" style="width: 40px; flex: none">06:40</span>
@@ -3334,19 +3338,19 @@
         </main>
       </div>
 
-      <!-- 8. Look around settings, over Scout's Home -->
+      <!-- 8. Patrol settings, over Scout's Home -->
       <div class="scrim" id="s-look" style="display: none">
         <div class="dlg" style="width: 560px">
           <div style="display: flex; align-items: center">
-            <h3>LOOK AROUND</h3>
+            <h3>PATROL</h3>
             <span style="flex: 1"></span
             ><button class="btn ghost" data-go="bot">
               <svg class="i"><use href="#i-x" /></svg>
             </button>
           </div>
           <div class="lead">
-            Scout looks around on this schedule, read-only, and lists what you could do next. Each
-            look-around replaces the open suggestions.
+            Scout patrols on this schedule, read-only, and lists what you could do next. Each patrol
+            replaces the open suggestions.
           </div>
           <div class="opt2">
             <div class="sw"></div>
@@ -3503,7 +3507,7 @@
           </div>
           <div class="opt2">
             <div class="sw off"></div>
-            <span>Look around</span><span class="faint">every 4 h on weekdays · read-only</span>
+            <span>Patrol</span><span class="faint">every 4 h on weekdays · read-only</span>
           </div>
           <div class="opt2">
             <div class="sw"></div>

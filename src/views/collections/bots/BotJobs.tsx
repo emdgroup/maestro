@@ -20,6 +20,7 @@ import {
 import { useAgentDiscoveryQuery } from "@/services/execution.service";
 import { useWorktreesQuery } from "@/services/worktree.service";
 import { useNow } from "@/hooks/useNow";
+import { botRunName } from "@/hooks/useLookAroundNow";
 import { describeNextRun, localTimezone } from "@/lib/format-utils";
 import { AutomationEditorDialog } from "../automations/AutomationEditorDialog";
 import { WebhookCreatedDialog } from "../automations/WebhookSection";
@@ -46,7 +47,7 @@ function seedFor(bot: Bot): Partial<Automation> {
 
 /** What a run of the bot was: one of its jobs, or its own upkeep. */
 function runKind(bot: Bot, automationId: string): string {
-  if (automationId === `look-around-${bot.id}`) return "Look-around";
+  if (automationId === `look-around-${bot.id}`) return "Patrol";
   if (automationId === `memory-tidy-${bot.id}`) return "Tidy-up";
   if (automationId === `wake-${bot.id}`) return "Wake";
   return "Job";
@@ -117,7 +118,7 @@ export function BotRuns({
             <span className="w-20 shrink-0 rounded bg-foreground/7 px-1.5 py-0.5 text-center text-[10px] text-muted-foreground">
               {runKind(bot, entry.run.automation_id)}
             </span>
-            <span className="w-48 shrink-0 truncate text-xs">{entry.run.automation_name}</span>
+            <span className="w-48 shrink-0 truncate text-xs">{botRunName(bot, entry.run)}</span>
             <div className="min-w-0 flex-1">{card(entry)}</div>
           </div>
         ))}

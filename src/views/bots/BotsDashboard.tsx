@@ -45,7 +45,7 @@ function eventText(event: BotEvent): string {
     case "run_started":
       return `started ${event.label}`;
     case "looked_around":
-      return `looked around: ${plural(event.count ?? 0, "suggestion")}`;
+      return `patrolled: ${plural(event.count ?? 0, "suggestion")}`;
     case "asked":
       return `asked "${event.label}"`;
     case "remembered":
@@ -171,7 +171,7 @@ export function BotsDashboard({
       "suggestions",
       "Suggestions",
       suggestions.length,
-      `from ${plural(lookArounds, "look-around")} today`,
+      `from ${plural(lookArounds, "patrol")} today`,
     ],
     [
       "tasks",
@@ -228,7 +228,7 @@ export function BotsDashboard({
         <div className="mt-1 text-xs text-muted-foreground">
           {plural(bots.length, "bot")} in {plural(projectCount, "project")}
           {nextLookAround &&
-            ` · next look-around ${describeNextRun(new Date(nextLookAround), new Date(now))}`}
+            ` · next patrol ${describeNextRun(new Date(nextLookAround), new Date(now))}`}
           {` · ${formatCost(sum(week))} this week`}
         </div>
 

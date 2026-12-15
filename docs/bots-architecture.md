@@ -115,6 +115,8 @@ stage restarts with them as a note.
 
 ### Look-around and suggestions
 
+The app calls it a patrol; the code and the agent keep "look-around".
+
 A hidden automation per bot, `look-around-<bot>`, kind `look_around`, off by default, on a cron
 the user picks, with an optional focus. It runs in the strongest read-only mode the agent offers.
 `look_around::decide` allows reads and an allowlist of read-only `git`, `gh` and `glab` commands,

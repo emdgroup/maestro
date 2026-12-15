@@ -184,7 +184,7 @@ export function BotsPanel({
                           <span className={CHIP}>{plural(own.length, "job")}</span>
                           <span className={`${CHIP} inline-flex items-center gap-1`}>
                             <Eye className="size-3" />
-                            {look ? `Looks around ${sentence(look.cron)}` : "Look-around off"}
+                            {look ? `Patrols ${sentence(look.cron)}` : "Patrol off"}
                           </span>
                           <span className={`${CHIP} inline-flex items-center gap-1`}>
                             <Brain className="size-3" />
