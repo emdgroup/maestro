@@ -731,7 +731,7 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
     localStorage under `maestro.agents.botDockHeight`; it folds like any group header. A run's
     session gets a back button to its bot.
   - **One Home chat, never ended from the UI.** A bot's session has no close button (nor the
-    close shortcut), and there is no New conversation: it ended the chat, which then left the
+    close shortcut) and cannot be renamed, and there is no New conversation: it ended the chat, which then left the
     bot's feed for History. The agent compacts the chat when its context fills, as Orca's does.
   - A bot's session wears the bot's avatar in its header, with the agent in the tooltip, in place
     of the `as Scout` chip. Patrol now and Profile sit in the session's Bot tab.

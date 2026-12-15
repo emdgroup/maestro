@@ -959,7 +959,9 @@ export function AgentMonitor({
           )}
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 min-w-0">
-              {session.execution_mode === "acp" && session.acp_session_id ? (
+              {/* A bot's session keeps the name it was given: its Bot tab finds the memory lines
+                  the session wrote by that name. */}
+              {session.execution_mode === "acp" && session.acp_session_id && !asBot ? (
                 <Tooltip disabled={renamingSessionId === session.session_id} trackCursorAxis="x">
                   <TooltipTrigger
                     render={
