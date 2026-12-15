@@ -321,7 +321,9 @@ export function AgentActivityPanel({
     return placeTimeline(
       messageTimes(userMessages, starts, liveState.isTurnActive),
       timeline,
-      starts[0] ?? startedAtMs,
+      // The chat began at whichever is older: the first recorded turn, or the session's start. A run
+      // between opening the chat and the first message belongs to it too.
+      Math.min(...[starts[0], startedAtMs].filter((at): at is number => Number.isFinite(at))),
     );
   }, [timeline, turns, userMessages, liveState.isTurnActive, startedAtMs]);
   // A session waiting on the user is not an empty one, whatever the stream holds. An automation's
