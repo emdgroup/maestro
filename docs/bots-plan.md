@@ -746,8 +746,8 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
     of the `as Scout` chip. Patrol now and Profile sit in the session's Bot tab.
   - Reload selects the session again under its new id. It used to run that through `mutate`'s own
     callback, which never fires once the old session's header, holding the button, unmounts.
-  - The Bot tab's runs are the bot page's `BotRuns` with `stacked`, which draws the tiles; the bot
-    page keeps its rows. Views own the
+  - The Bot tab's runs are the bot page's `BotRuns`, one list drawn the same on both: the bot
+    page's Home dropped its kind chips and per-row delete for it on 2026-12-16. Views own the
     run UI, so `AgentsView` hands it to `AgentMonitor` as `botRuns`, which reaches `BotPanel`
     through the session panel's context. `ProjectSession.created_at`, added to date the cards in
     the chat, stays: a session reloaded from its row keeps the start it really had.

@@ -478,7 +478,7 @@ export const AgentsView: React.FC<AgentsViewProps> = ({ projectId, repoPath, con
           connection={connection}
           botRuns={
             projectId != null
-              ? (bot) => <BotRuns bot={bot} projectId={projectId} connection={connection} stacked />
+              ? (bot) => <BotRuns bot={bot} projectId={projectId} connection={connection} />
               : undefined
           }
           emptyState={
