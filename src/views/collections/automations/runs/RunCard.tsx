@@ -40,7 +40,7 @@ const TRIGGER_ICON: Record<RunTrigger, typeof Play> = {
 };
 
 /** Open the agent's usage-limit gate now, so this run and every other waiting on it start. */
-function TryNow({ agentId }: { agentId: string | null | undefined }) {
+export function TryNow({ agentId }: { agentId: string | null | undefined }) {
   const projectId = useSelectedProject()?.id;
   const open = useOpenAgentGateMutation();
   if (projectId == null || !agentId) return null;

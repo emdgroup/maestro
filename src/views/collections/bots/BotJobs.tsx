@@ -1,5 +1,19 @@
 import { useState } from "react";
-import { Cog, Ellipsis, Pencil, Play, Plus, Trash2, Webhook } from "lucide-react";
+import {
+  BellRing,
+  Brain,
+  Clock,
+  Cog,
+  CornerDownRight,
+  Ellipsis,
+  Eye,
+  MessageCircleQuestion,
+  Pencil,
+  Play,
+  Plus,
+  Trash2,
+  Webhook,
+} from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/ui/button";
@@ -22,14 +36,20 @@ import { useAgentDiscoveryQuery } from "@/services/execution.service";
 import { useWorktreesQuery } from "@/services/worktree.service";
 import { useNow } from "@/hooks/useNow";
 import { botRunName } from "@/hooks/useLookAroundNow";
-import { describeNextRun, localTimezone } from "@/lib/format-utils";
+import { describeNextRun, formatTimeOfDay, localTimezone } from "@/lib/format-utils";
 import { AutomationEditorDialog } from "../automations/AutomationEditorDialog";
 import { WebhookCreatedDialog } from "../automations/WebhookSection";
 import { describeSchedule } from "../automations/schedule";
-import { RunCard } from "../automations/runs/RunCard";
+import { RunCard, TryNow } from "../automations/runs/RunCard";
 import { RunDialog } from "../automations/runs/RunDialog";
 import { useOpenRun, useRunEntries } from "../automations/runs/useRunEntries";
-import type { RunEntry } from "../automations/runs/runs";
+import {
+  byDay,
+  runDuration,
+  waitDuration,
+  type RunEntry,
+  type RunState,
+} from "../automations/runs/runs";
 import type { Automation, Bot, ConnectionKey } from "@/types/bindings";
 
 const BOX = "rounded-[10px] border border-foreground/7 bg-background/40";
@@ -91,7 +111,9 @@ function useRunCards(projectId: number, connection: ConnectionKey) {
       onDelete={onDelete}
     />
   );
-  return { entries, card, dialog, now };
+  const join = (entry: RunEntry) => void open(entry);
+  const show = (entry: RunEntry) => setShownId(entry.run.id);
+  return { entries, card, dialog, now, join, show };
 }
 
 /** The bot's runs, newest first, and the dialog a finished one opens in. */
@@ -100,9 +122,76 @@ function useBotRuns(bot: Bot, projectId: number, connection: ConnectionKey) {
   return { ...cards, entries: cards.entries.filter((entry) => entry.run.bot_id === bot.id) };
 }
 
+const KIND_ICON = { Patrol: Eye, "Tidy-up": Brain, Wake: BellRing, Job: Clock };
+
+const TEXT: Record<RunState, string> = {
+  running: "text-accent",
+  gated: "text-accent",
+  awaiting: "text-amber-600",
+  succeeded: "text-emerald-600",
+  failed: "text-destructive",
+};
+
+/** The first line of what the agent wrote last, without its markdown lead-in. */
+function firstLine(text: string | null | undefined): string {
+  return (text ?? "")
+    .trim()
+    .split("\n")[0]
+    .replace(/^[#>*\-\s]+/, "")
+    .replace(/:$/, "");
+}
+
+/** What came of a run, in one line under its name. */
+function outcomeOf(entry: RunEntry, now: number): string {
+  const { run, state } = entry;
+  const said = firstLine(run.result);
+  if (state === "awaiting")
+    return said ? `Needs you: ${said}` : `Needs you for ${waitDuration(entry, now)}`;
+  if (state === "running") return entry.live ? `Running · ${runDuration(run, now)}` : "Starting";
+  if (state === "gated")
+    return run.gated_until
+      ? `Waits until ${formatTimeOfDay(run.gated_until)}`
+      : "Waits for its agent";
+  if (state === "failed") return run.error ? `Failed: ${run.error}` : "Failed";
+  return [said, runDuration(run, now)].filter(Boolean).join(" · ");
+}
+
+/** A run's kind icon, coloured by its state, then its name over what came of it. */
+function RunTileBody({ bot, entry, now }: { bot: Bot; entry: RunEntry; now: number }) {
+  const Icon = KIND_ICON[runKind(bot, entry.run.automation_id) as keyof typeof KIND_ICON];
+  const { state } = entry;
+  return (
+    <>
+      <span
+        className={cn(
+          "grid size-7 shrink-0 place-items-center rounded-md bg-current/10",
+          TEXT[state],
+        )}
+      >
+        <Icon className={cn("size-3.5", state === "running" && "animate-pulse")} />
+      </span>
+      <span className="min-w-0 flex-1 text-left">
+        <span className="block truncate text-xs font-medium">
+          {botRunName(bot, entry.run)}
+          {entry.run.ordinal != null && ` #${entry.run.ordinal}`}
+        </span>
+        <span
+          className={cn(
+            "block truncate text-[11px]",
+            state === "succeeded" ? "text-muted-foreground" : TEXT[state],
+          )}
+        >
+          {outcomeOf(entry, now)}
+        </span>
+      </span>
+    </>
+  );
+}
+
 /**
- * Every run of the bot, its jobs and its upkeep, newest first: on its page's Home, and in its Home
- * chat's Bot tab, where the narrow panel stacks each run's name over its row.
+ * Every run of the bot, its jobs and its upkeep, newest first: on its page's Home as rows, and in
+ * its Home chat's Bot tab as tiles, where what is going or waits on you is pinned on top and the
+ * rest is filed under its day.
  */
 export function BotRuns({
   bot,
@@ -115,41 +204,107 @@ export function BotRuns({
   connection: ConnectionKey;
   stacked?: boolean;
 }) {
-  const { entries, card, dialog } = useBotRuns(bot, projectId, connection);
+  const { entries, card, dialog, now, join, show } = useBotRuns(bot, projectId, connection);
   const [all, setAll] = useState(false);
   if (entries.length === 0) return null;
-  const shown = all ? entries : entries.slice(0, 10);
+  const pinned = stacked
+    ? entries.filter((e) => e.state !== "succeeded" && e.state !== "failed")
+    : [];
+  const rest = stacked ? entries.filter((e) => !pinned.includes(e)) : entries;
+  const shown = all ? rest : rest.slice(0, 10);
+  const more = rest.length > shown.length && (
+    <button
+      type="button"
+      onClick={() => setAll(true)}
+      className="text-[11px] text-muted-foreground hover:text-foreground"
+    >
+      Show {rest.length - shown.length} older
+    </button>
+  );
+  const heading = (
+    <div className={SECTION}>
+      Runs <span className="font-normal">{entries.length}</span>
+    </div>
+  );
+
+  if (stacked) {
+    return (
+      <div className="space-y-2 pt-3">
+        {heading}
+        {pinned.length > 0 && (
+          <div
+            className={cn(
+              "space-y-2 rounded-[10px] border p-2",
+              pinned.some((e) => e.state === "awaiting")
+                ? "border-amber-500/40 bg-amber-500/5"
+                : "border-accent/30 bg-accent/5",
+            )}
+          >
+            {pinned.map((entry) => (
+              <div key={entry.run.id} className="flex items-center gap-2">
+                <RunTileBody bot={bot} entry={entry} now={now} />
+                {entry.state === "gated" ? (
+                  <TryNow agentId={entry.run.agent_id} />
+                ) : (
+                  entry.live && (
+                    <Button
+                      size="xs"
+                      variant={entry.state === "awaiting" ? "default" : "outline"}
+                      className="h-6 shrink-0 gap-1 text-[11px]"
+                      onClick={() => join(entry)}
+                    >
+                      {entry.state === "awaiting" ? (
+                        <MessageCircleQuestion className="size-3" />
+                      ) : (
+                        <CornerDownRight className="size-3" />
+                      )}
+                      {entry.state === "awaiting" ? "Answer" : "Join"}
+                    </Button>
+                  )
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        {byDay(shown, new Date(now)).map(([day, runs]) => (
+          <div key={day} className="space-y-1.5">
+            <div className="pt-1 text-[11px] font-medium text-muted-foreground">{day}</div>
+            {runs.map((entry) => (
+              <button
+                key={entry.run.id}
+                type="button"
+                onClick={() => show(entry)}
+                className={`${BOX} flex w-full items-center gap-2 px-2 py-1.5 hover:bg-foreground/5`}
+              >
+                <RunTileBody bot={bot} entry={entry} now={now} />
+                <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                  {formatTimeOfDay(entry.run.started_at)}
+                </span>
+              </button>
+            ))}
+          </div>
+        ))}
+        {more}
+        {dialog}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-2 pt-3">
-      <div className={SECTION}>
-        Runs <span className="font-normal">{entries.length}</span>
-      </div>
+      {heading}
       <div className={`${BOX} divide-y divide-foreground/7 overflow-hidden`}>
         {shown.map((entry) => (
-          <div key={entry.run.id} className={stacked ? "pt-1.5" : "flex items-center gap-2 pl-3"}>
-            <div className={stacked ? "flex items-center gap-2 px-2" : "contents"}>
-              <span className="w-20 shrink-0 rounded bg-foreground/7 px-1.5 py-0.5 text-center text-[10px] text-muted-foreground">
-                {runKind(bot, entry.run.automation_id)}
-              </span>
-              <span
-                className={cn("truncate text-xs", stacked ? "min-w-0 flex-1" : "w-48 shrink-0")}
-              >
-                {botRunName(bot, entry.run)}
-              </span>
-            </div>
+          <div key={entry.run.id} className="flex items-center gap-2 pl-3">
+            <span className="w-20 shrink-0 rounded bg-foreground/7 px-1.5 py-0.5 text-center text-[10px] text-muted-foreground">
+              {runKind(bot, entry.run.automation_id)}
+            </span>
+            <span className="w-48 shrink-0 truncate text-xs">{botRunName(bot, entry.run)}</span>
             <div className="min-w-0 flex-1">{card(entry)}</div>
           </div>
         ))}
       </div>
-      {entries.length > shown.length && (
-        <button
-          type="button"
-          onClick={() => setAll(true)}
-          className="text-[11px] text-muted-foreground hover:text-foreground"
-        >
-          Show {entries.length - shown.length} older
-        </button>
-      )}
+      {more}
       {dialog}
     </div>
   );
