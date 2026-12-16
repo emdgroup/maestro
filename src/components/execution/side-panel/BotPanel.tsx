@@ -33,6 +33,7 @@ export function BotPanel({
   projectPath,
   connection,
   active,
+  runList,
 }: {
   bot: Bot;
   session: ActiveSessionInfo;
@@ -41,6 +42,8 @@ export function BotPanel({
   connection: ConnectionKey;
   /** Polls the memory files only while the tab is on screen. */
   active: boolean;
+  /** The bot's runs, newest first, in its Home chat's tab. */
+  runList?: React.ReactNode;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -146,6 +149,8 @@ export function BotPanel({
           value={<span className={openAsks > 0 ? "text-warning" : undefined}>{openAsks}</span>}
         />
       </div>
+
+      {runList}
 
       {added.length > 0 && (
         <div className="space-y-1.5">

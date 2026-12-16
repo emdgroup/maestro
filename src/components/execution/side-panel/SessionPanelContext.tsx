@@ -30,7 +30,7 @@ export interface SessionPanelValue {
   workingFiles: ArtifactFile[];
   taskId: number | null;
   /** The bot the session runs as, with the session's row, for the Bot tab. */
-  botSession?: { bot: Bot; session: ActiveSessionInfo } | null;
+  botSession?: { bot: Bot; session: ActiveSessionInfo; runs?: React.ReactNode } | null;
   workspacePath: string;
   connection: ConnectionKey;
   planEntries?: PlanEntry[] | null;

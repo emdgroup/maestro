@@ -29,7 +29,6 @@ import { Tooltip, TooltipTrigger, TooltipContent } from "@/ui/tooltip";
 import { SidebarContent, SidebarMenu, SidebarMenuItem, useSidebar } from "@/ui/sidebar";
 import { TerminalComponent } from "@/components/execution/terminal/Terminal";
 import { AgentActivityPanel } from "@/components/execution/agent-activity-panel/AgentActivityPanel";
-import type { TimelineEntry } from "@/components/execution/agent-activity-panel/timeline";
 import { FileSessionPanel } from "./FileSessionPanel";
 import { SessionUsageMeters } from "./SessionUsageMeters";
 import type { AutomationRun, Bot, ConnectionKey } from "@/types/bindings";
@@ -707,8 +706,8 @@ interface AgentMonitorProps {
   connection: ConnectionKey;
   /** Shown in place of a conversation when no session is selected. */
   emptyState?: ReactNode;
-  /** A bot's runs, shown between the messages of its Home chat. */
-  botTimeline?: (bot: Bot) => TimelineEntry[];
+  /** A bot's runs, shown in its Home chat's Bot tab. The run UI belongs to the views. */
+  botRuns?: (bot: Bot) => ReactNode;
 }
 
 export function AgentMonitor({
@@ -725,7 +724,7 @@ export function AgentMonitor({
   onSpawnShell,
   connection,
   emptyState,
-  botTimeline,
+  botRuns,
 }: AgentMonitorProps) {
   const { state } = useSidebar();
   const [railExpanded, setRailExpanded] = useState(false);
@@ -1212,9 +1211,9 @@ export function AgentMonitor({
                 isSelected={s.session_id === selectedSessionId}
                 isNewSession={s.session_id === newSessionId}
                 headerSlot={s.session_id === selectedSessionId ? renderSessionHeader(s) : null}
-                timeline={(() => {
+                botRuns={(() => {
                   const bot = homeChats.get(s.session_id);
-                  return bot && botTimeline?.(bot);
+                  return bot && botRuns?.(bot);
                 })()}
                 onSpawnShell={
                   onSpawnShell

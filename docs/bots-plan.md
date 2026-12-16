@@ -717,8 +717,10 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
     sets the dock's height; it starts at 4 rows and keeps the height it is given.
   - **Clicking a bot opens its Home chat**: one session per bot that stays open, as Orca's Home
     Chat and Grok Bot's chat are, and that the agent compacts when the context fills.
-  - **Its runs show as cards in that chat**, patrols and jobs alike, each opening its own
-    transcript, which leads back to the chat. A run that waits on the user says so on its card.
+  - **Its runs are listed in the chat's Bot tab**, patrols and jobs alike, newest first, each
+    opening its own transcript, which leads back to the chat. A run that waits on the user says so
+    on its row. They were cards between the chat's messages until 2026-12-16, which read as noise
+    in the conversation.
   - **The button is "Talk to <bot>"**, on the bot page. A bot's row needs none, since clicking it
     talks, and carries no hover icons: Patrol now is in the session's Bot tab. The selected row
     gets the session list's sliding glass pill.
@@ -738,11 +740,10 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
     of the `as Scout` chip. Patrol now and Profile sit in the session's Bot tab.
   - Reload selects the session again under its new id. It used to run that through `mutate`'s own
     callback, which never fires once the old session's header, holding the button, unmounts.
-  - Run cards come from `useBotTimeline` in `BotJobs.tsx` (views own the run UI, so `AgentsView`
-    hands them to `AgentMonitor` as `botTimeline`). `placeTimeline` puts each before the first user
-    message sent after it. A transcript replayed by `session/load` carries no times, so messages are
-    dated by the turns the daemon recorded (`useSessionUsageQuery`). Runs older than the chat are
-    left out unless still running or waiting on the user.
+  - The Bot tab's runs are the bot page's `BotRuns`, stacked for the narrow panel. Views own the
+    run UI, so `AgentsView` hands it to `AgentMonitor` as `botRuns`, which reaches `BotPanel`
+    through the session panel's context. `ProjectSession.created_at`, added to date the cards in
+    the chat, stays: a session reloaded from its row keeps the start it really had.
 
 ## Phase 7: docs
 

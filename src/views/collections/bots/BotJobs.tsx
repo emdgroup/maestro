@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Cog, Ellipsis, Pencil, Play, Plus, Trash2, Webhook } from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { Button } from "@/ui/button";
 import { Switch } from "@/ui/switch";
 import {
@@ -30,7 +31,6 @@ import { RunDialog } from "../automations/runs/RunDialog";
 import { useOpenRun, useRunEntries } from "../automations/runs/useRunEntries";
 import type { RunEntry } from "../automations/runs/runs";
 import type { Automation, Bot, ConnectionKey } from "@/types/bindings";
-import type { TimelineEntry } from "@/components/execution/agent-activity-panel/timeline";
 
 const BOX = "rounded-[10px] border border-foreground/7 bg-background/40";
 const SECTION = "text-[11px] font-medium uppercase tracking-wide text-muted-foreground";
@@ -101,44 +101,19 @@ function useBotRuns(bot: Bot, projectId: number, connection: ConnectionKey) {
 }
 
 /**
- * Each bot's runs as cards for its Home chat, placed there by when they started. A run still going
- * shows whenever it started, so one waiting on the user is never left out.
+ * Every run of the bot, its jobs and its upkeep, newest first: on its page's Home, and in its Home
+ * chat's Bot tab, where the narrow panel stacks each run's name over its row.
  */
-export function useBotTimeline(projectId: number, connection: ConnectionKey) {
-  const { entries, card, dialog } = useRunCards(projectId, connection);
-  const timelineFor = (bot: Bot): TimelineEntry[] =>
-    entries
-      .filter((entry) => entry.run.bot_id === bot.id)
-      .map((entry) => ({
-        key: `run-${entry.run.id}`,
-        at: Date.parse(entry.run.started_at),
-        pinned: entry.state === "running" || entry.state === "awaiting" || entry.state === "gated",
-        node: (
-          <div
-            className={`${BOX} flex max-w-2xl items-center gap-2 pl-3 ${
-              entry.state === "awaiting" ? "border-warning/50" : ""
-            }`}
-          >
-            <span className="w-20 shrink-0 rounded bg-foreground/7 px-1.5 py-0.5 text-center text-[10px] text-muted-foreground">
-              {runKind(bot, entry.run.automation_id)}
-            </span>
-            <span className="w-40 shrink-0 truncate text-xs">{botRunName(bot, entry.run)}</span>
-            <div className="min-w-0 flex-1">{card(entry)}</div>
-          </div>
-        ),
-      }));
-  return { timelineFor, dialog };
-}
-
-/** Home's run history: every run of the bot, its jobs and its upkeep, newest first. */
 export function BotRuns({
   bot,
   projectId,
   connection,
+  stacked = false,
 }: {
   bot: Bot;
   projectId: number;
   connection: ConnectionKey;
+  stacked?: boolean;
 }) {
   const { entries, card, dialog } = useBotRuns(bot, projectId, connection);
   const [all, setAll] = useState(false);
@@ -151,11 +126,17 @@ export function BotRuns({
       </div>
       <div className={`${BOX} divide-y divide-foreground/7 overflow-hidden`}>
         {shown.map((entry) => (
-          <div key={entry.run.id} className="flex items-center gap-2 pl-3">
-            <span className="w-20 shrink-0 rounded bg-foreground/7 px-1.5 py-0.5 text-center text-[10px] text-muted-foreground">
-              {runKind(bot, entry.run.automation_id)}
-            </span>
-            <span className="w-48 shrink-0 truncate text-xs">{botRunName(bot, entry.run)}</span>
+          <div key={entry.run.id} className={stacked ? "pt-1.5" : "flex items-center gap-2 pl-3"}>
+            <div className={stacked ? "flex items-center gap-2 px-2" : "contents"}>
+              <span className="w-20 shrink-0 rounded bg-foreground/7 px-1.5 py-0.5 text-center text-[10px] text-muted-foreground">
+                {runKind(bot, entry.run.automation_id)}
+              </span>
+              <span
+                className={cn("truncate text-xs", stacked ? "min-w-0 flex-1" : "w-48 shrink-0")}
+              >
+                {botRunName(bot, entry.run)}
+              </span>
+            </div>
             <div className="min-w-0 flex-1">{card(entry)}</div>
           </div>
         ))}

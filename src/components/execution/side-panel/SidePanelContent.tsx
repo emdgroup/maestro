@@ -316,6 +316,7 @@ export function SidePanelContent({
               <BotPanel
                 bot={botSession.bot}
                 session={botSession.session}
+                runList={botSession.runs}
                 projectId={selectedProject.id}
                 projectPath={selectedProject.path}
                 connection={connection}
