@@ -53,7 +53,8 @@ import { STAGE_NAMES } from "@/lib/default-profiles";
 import { useAgentProfilesQuery } from "@/services/project.service";
 import { useAutomationRunsQuery, useLookAroundQuery } from "@/services/automation.service";
 import { useAsksQuery, useBotsQuery } from "@/services/bot.service";
-import { BotAvatar } from "@/components/common/BotAvatar";
+import { BotAvatar, LiveBotAvatar } from "@/components/common/BotAvatar";
+import { moodOfActivity } from "@/hooks/useBotMood";
 import { ACTIVITY_DOT } from "@/components/execution/shared/activityStatus";
 import { ElapsedTime } from "@/components/execution/shared/ElapsedTime";
 import { describeNextRun } from "@/lib/format-utils";
@@ -189,6 +190,8 @@ interface SessionRowProps {
    * that only repeats it gives way to the run number.
    */
   groupTitle?: string;
+  /** The bot that started this session's task, whose face it wears instead of its agent's. */
+  bot?: Bot;
 }
 
 const SessionRow = memo(function SessionRow({
@@ -200,6 +203,7 @@ const SessionRow = memo(function SessionRow({
   profileNames,
   runOrdinal,
   groupTitle,
+  bot,
 }: SessionRowProps) {
   const activityInfo = useSessionActivity(session.session_id);
   const ringClass = session.execution_mode === "acp" ? getAvatarRingClass(activityInfo) : null;
@@ -242,7 +246,13 @@ const SessionRow = memo(function SessionRow({
               <div className="pr-avatar-wrap relative w-8 h-8 shrink-0">
                 {ringClass && <div className={ringClass} />}
                 <div className="pr-avatar-icon w-8 h-8 rounded-md overflow-hidden relative bg-card">
-                  {session.execution_mode === "acp" && session.agent_id ? (
+                  {bot ? (
+                    <BotAvatar
+                      bot={bot}
+                      mood={moodOfActivity(activityInfo)}
+                      className="size-8 rounded-md"
+                    />
+                  ) : session.execution_mode === "acp" && session.agent_id ? (
                     <AgentIcon
                       agent={{ id: session.agent_id, icon: agentIcons?.[session.agent_id] }}
                       className="size-8 rounded-md bg-muted/40"
@@ -463,7 +473,7 @@ function BotRow({
           }}
         >
           {ringClass && <div className={ringClass} />}
-          <BotAvatar color={bot.color} className="relative size-8 rounded-md" />
+          <LiveBotAvatar bot={bot} projectId={projectId} className="relative size-8 rounded-md" />
         </button>
       </div>
       <div className="session-text-col flex min-w-0 flex-1 items-center gap-1 pr-2">
@@ -906,7 +916,7 @@ export function AgentMonitor({
             // A bot's session wears the bot's face; the agent it runs on is in the tooltip.
             <Tooltip>
               <TooltipTrigger render={<span className="shrink-0 inline-flex" />}>
-                <BotAvatar color={asBot.color} className="size-10 rounded-[11px]" />
+                <BotAvatar bot={asBot} className="size-10 rounded-[11px]" />
               </TooltipTrigger>
               <TooltipContent>
                 {asBot.name} on{" "}
@@ -1147,6 +1157,7 @@ export function AgentMonitor({
                             profileNames={profileNames}
                             runOrdinal={runOf(session)?.ordinal ?? undefined}
                             groupTitle={groupTitle}
+                            bot={botOf(session)}
                           />
                         );
                         if (group.sessions.length === 1) return row(first);

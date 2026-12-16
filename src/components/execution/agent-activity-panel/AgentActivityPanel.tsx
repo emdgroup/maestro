@@ -588,6 +588,7 @@ export function AgentActivityPanel({
                 workspacePath={workspacePath}
                 onAuthLogin={auth.openSignIn}
                 onCreateTaskFromText={selectedProject ? handleCreateTaskFromText : undefined}
+                bot={bot}
               />
             )}
             <AgentBottomBar

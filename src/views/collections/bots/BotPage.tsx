@@ -22,7 +22,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/ui/alert-dialog";
-import { BotAvatar } from "@/components/common/BotAvatar";
+import { LiveBotAvatar } from "@/components/common/BotAvatar";
 import { AskCard } from "@/components/common/AskCard";
 import {
   useAsksQuery,
@@ -395,7 +395,7 @@ export function BotPage({
         </Button>
       </div>
       <div className="flex items-center gap-3 px-4 pb-2 pt-3">
-        <BotAvatar color={bot.color} size="lg" />
+        <LiveBotAvatar bot={bot} projectId={projectId} size="lg" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <h1 className="truncate text-base font-semibold">{bot.name}</h1>

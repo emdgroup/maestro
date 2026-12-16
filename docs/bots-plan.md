@@ -751,6 +751,17 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
     run UI, so `AgentsView` hands it to `AgentMonitor` as `botRuns`, which reaches `BotPanel`
     through the session panel's context. `ProjectSession.created_at`, added to date the cards in
     the chat, stays: a session reloaded from its row keeps the start it really had.
+  - **Every bot has its own face.** `components/common/botFace.ts` draws it as SVG from a seed:
+    body, head piece, eyes, mouth, cheeks and marks, so about 1.9 million faces. The seed is the
+    bot's `mascot` field, random when the bot is made and redrawn by New face in its editor; no
+    two bots of a project share a body, head piece and eyes. Bots from before fall back on their
+    id. The colour behind the face is still the bot's colour.
+  - **The face plays the bot's mood**: asleep, working, thinking, waiting on you, done and failed,
+    animated in CSS (`bot-avatar.css`) and stopped under reduced motion. `useBotMood` reads it
+    from the bot's sessions, its open asks, then its last run: a failed run leaves it sad until
+    it runs again, a good one pleased for ten minutes. It moves in the dock, the bots list, the
+    bot page and a task session a bot started; it stands still beside a bot's replies in the
+    conversation, where it replaces the agent mark, and in the session header.
 
 ## Phase 7: docs
 

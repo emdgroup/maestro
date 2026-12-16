@@ -72,7 +72,7 @@ function BotsLine({
     >
       <span className="flex -space-x-1.5">
         {bots.list.slice(0, 3).map((bot) => (
-          <BotAvatar key={bot.id} color={bot.color} size="xs" className="ring-2 ring-card" />
+          <BotAvatar key={bot.id} bot={bot} size="xs" className="ring-2 ring-card" />
         ))}
       </span>
       <span>

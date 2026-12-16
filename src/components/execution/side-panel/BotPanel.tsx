@@ -102,7 +102,7 @@ export function BotPanel({
   return (
     <div className="absolute inset-0 space-y-4 overflow-y-auto p-3.5">
       <div className="flex items-center gap-2.5">
-        <BotAvatar color={bot.color} size="md" />
+        <BotAvatar bot={bot} size="md" />
         <div className="min-w-0">
           <div className="text-sm font-semibold">{bot.name}</div>
           <div className="truncate text-xs text-muted-foreground">{bot.purpose}</div>

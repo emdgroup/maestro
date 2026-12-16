@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BookOpen, ChevronDown, Plus } from "lucide-react";
+import { BookOpen, ChevronDown, Dices, Plus } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -16,6 +16,8 @@ import { Switch } from "@/ui/switch";
 import { cn } from "@/lib/utils";
 import { AgentConfigFields } from "@/components/common/agent-config/AgentConfigFields";
 import { BOT_COLORS, BotAvatar, type BotColor } from "@/components/common/BotAvatar";
+import { botSeed, newBotSeed } from "@/components/common/botFace";
+import { useBotsQuery } from "@/services/bot.service";
 import { useProjectSettings } from "@/services/project.service";
 import { localTimezone } from "@/lib/format-utils";
 import { BOT_TEMPLATES, type BotTemplate } from "./templates/bot-templates";
@@ -83,14 +85,15 @@ function ComesWith({
   );
 }
 
-export function blankBot(agentId: string): Bot {
+/** A bot to fill in, with a face none of `others` wears. */
+export function blankBot(agentId: string, others: Bot[] = []): Bot {
   return {
     id: `bot-${Date.now().toString(36)}`,
     // Filled in by the server, which resolves the path and makes the slug on the first save.
     project_path: "",
     name: "",
     purpose: "",
-    mascot: "face",
+    mascot: newBotSeed(others.map(botSeed)),
     color: "violet",
     agent_id: agentId,
     model: null,
@@ -134,6 +137,11 @@ export function BotFields({
   onChange: (patch: Partial<Bot>) => void;
 }) {
   const [runsOnOpen, setRunsOnOpen] = useState(startOpen || bot.agent_id === "");
+  const { data: bots } = useBotsQuery(projectId);
+  const newFace = () =>
+    onChange({
+      mascot: newBotSeed((bots ?? []).filter((b) => b.id !== bot.id).map(botSeed)),
+    });
   return (
     <div className="min-w-0 space-y-4">
       <div className="grid grid-cols-[1fr_auto] gap-4">
@@ -162,9 +170,20 @@ export function BotFields({
                   bot.color === color ? "ring-2 ring-accent" : "opacity-70 hover:opacity-100",
                 )}
               >
-                <BotAvatar color={color} size="sm" />
+                <BotAvatar bot={{ ...bot, color }} size="sm" />
               </button>
             ))}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 gap-1 px-2 text-xs"
+              title="Draw another face"
+              onClick={newFace}
+            >
+              <Dices className="size-3.5" />
+              New face
+            </Button>
           </div>
         </div>
       </div>
@@ -236,7 +255,8 @@ export function BotEditorDialog({
 }) {
   const { data: projectSettings } = useProjectSettings(projectId);
   const defaultAgent = projectSettings?.default_agent ?? "";
-  const [draft, setDraft] = useState<Bot>(() => blankBot(defaultAgent));
+  const { data: bots } = useBotsQuery(projectId);
+  const [draft, setDraft] = useState<Bot>(() => blankBot(defaultAgent, bots));
   const [template, setTemplate] = useState<BotTemplate | null>(null);
   const [automationsOn, setAutomationsOn] = useState<boolean[]>([]);
   const [lookAround, setLookAround] = useState(false);
@@ -260,7 +280,7 @@ export function BotEditorDialog({
   if (wasOpen !== open) {
     setWasOpen(open);
     if (open) {
-      setDraft(blankBot(defaultAgent));
+      setDraft(blankBot(defaultAgent, bots));
       setTemplate(null);
       setAutomationsOn([]);
       setLookAround(false);
@@ -301,7 +321,7 @@ export function BotEditorDialog({
                 )}
               >
                 <span className="flex items-center gap-1.5 text-xs font-medium">
-                  <BotAvatar color={card.color} size="xs" />
+                  <BotAvatar bot={{ mascot: card.key, color: card.color }} size="xs" />
                   {card.name}
                 </span>
                 <span className="text-[11px] leading-snug text-muted-foreground">

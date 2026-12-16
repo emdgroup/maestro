@@ -1,4 +1,8 @@
+import { useMemo } from "react";
 import { cn } from "@/lib/utils";
+import { botFaceSvg, botSeed, type BotMood } from "./botFace";
+import { useBotMood } from "@/hooks/useBotMood";
+import "./bot-avatar.css";
 
 /** The colours a bot's picture can have, in the order the create dialog offers them. */
 export const BOT_COLORS = {
@@ -19,34 +23,47 @@ const SIZES = {
   lg: "size-12 rounded-[13px]",
 } as const;
 
-/** A bot's picture: its mascot on its colour. One mascot so far, so `mascot` picks nothing yet. */
+/**
+ * A bot's picture: its own face, drawn from its seed, on its colour. With a mood the face shows
+ * and plays it; without one it is still, which is how a conversation shows it.
+ */
 export function BotAvatar({
-  color,
+  bot,
+  mood,
   size = "md",
   className,
 }: {
-  color: string;
+  bot: { id?: string; mascot: string; color: string };
+  mood?: BotMood;
   size?: keyof typeof SIZES;
   className?: string;
 }) {
-  const gradient = BOT_COLORS[color as BotColor] ?? BOT_COLORS.violet;
+  const gradient = BOT_COLORS[bot.color as BotColor] ?? BOT_COLORS.violet;
+  const seed = botSeed(bot);
+  // Built from fixed pieces the seed only chooses between: no user text reaches the markup.
+  const svg = useMemo(() => ({ __html: botFaceSvg(seed, mood ?? null) }), [seed, mood]);
   return (
     <span
       aria-hidden
+      data-mood={mood}
       className={cn(
         "grid shrink-0 place-items-center bg-linear-140",
         gradient,
         SIZES[size],
         className,
       )}
-    >
-      <svg viewBox="0 0 24 24" className="size-[60%]">
-        <rect x="3" y="6" width="18" height="13" rx="5" fill="rgba(255,255,255,.92)" />
-        <circle cx="9" cy="12.5" r="1.6" fill="#241c38" />
-        <circle cx="15" cy="12.5" r="1.6" fill="#241c38" />
-        <path d="M12 6V3.5" stroke="rgba(255,255,255,.92)" strokeWidth="2" />
-        <circle cx="12" cy="3" r="1.4" fill="rgba(255,255,255,.92)" />
-      </svg>
-    </span>
+      dangerouslySetInnerHTML={svg}
+    />
   );
+}
+
+/** A bot's picture playing what the bot is doing now: its sessions, questions and last run. */
+export function LiveBotAvatar({
+  projectId,
+  ...props
+}: Omit<Parameters<typeof BotAvatar>[0], "mood" | "bot"> & {
+  projectId: number | null | undefined;
+  bot: { id: string; mascot: string; color: string };
+}) {
+  return <BotAvatar {...props} mood={useBotMood(projectId, props.bot.id)} />;
 }

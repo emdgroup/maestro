@@ -19,6 +19,7 @@ import {
   ImageProxyContext,
 } from "@/components/common/markdown/MarkdownBlock";
 import { CreateTaskFromTextContext } from "../activity/task-draft";
+import type { Bot } from "@/types/bindings";
 
 /* Keys the scroller itself treats as scroll input. */
 const SCROLL_KEYS = new Set(["ArrowDown", "ArrowUp", "End", "Home", "PageDown", "PageUp", " "]);
@@ -71,6 +72,7 @@ const AgentSectionRow = memo(function AgentSectionRow({
   thinkingHidden,
   toolCallsHidden,
   onAuthLogin,
+  bot,
 }: {
   section: Extract<AgentSectionItem, { type: "agentSection" }>;
   sectionKey: string;
@@ -79,6 +81,7 @@ const AgentSectionRow = memo(function AgentSectionRow({
   thinkingHidden: boolean;
   toolCallsHidden: boolean;
   onAuthLogin?: () => void;
+  bot?: Bot;
 }) {
   const visibleItems = section.items.filter((gi) => {
     if (gi.type === "toolGroup") {
@@ -92,7 +95,7 @@ const AgentSectionRow = memo(function AgentSectionRow({
 
   return (
     <MessageScrollerItem messageId={sectionKey} className="px-3">
-      <AgentResponseSection>
+      <AgentResponseSection bot={bot}>
         {visibleItems.map((gi, i) => (
           <MemoAgentStreamItem
             key={getItemKey(gi)}
@@ -126,6 +129,8 @@ interface AgentStreamContentProps {
   workspacePath?: string;
   /** Drafts a task from a message or a selection inside one. Omitted: the action is hidden. */
   onCreateTaskFromText?: (text: string) => void;
+  /** The bot whose session this is: its face stands beside the replies instead of the agent's. */
+  bot?: Bot;
 }
 
 export function AgentStreamContent({
@@ -139,6 +144,7 @@ export function AgentStreamContent({
   projectId,
   workspacePath,
   onCreateTaskFromText,
+  bot,
 }: AgentStreamContentProps) {
   const { data: appSettings } = useSettings();
   const isCompact = appSettings?.agent_stream_width === "compact";
@@ -257,6 +263,7 @@ export function AgentStreamContent({
                         thinkingHidden={thinkingHidden}
                         toolCallsHidden={toolCallsHidden}
                         onAuthLogin={onAuthLogin}
+                        bot={bot}
                       />
                     );
                   })}

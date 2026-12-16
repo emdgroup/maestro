@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { RevealRow } from "@/components/common/Reveal";
-import { BotAvatar } from "@/components/common/BotAvatar";
+import { LiveBotAvatar } from "@/components/common/BotAvatar";
 import { Button } from "@/ui/button";
 import { useAsksQuery, useBotsQuery, useCreateBotMutation } from "@/services/bot.service";
 import {
@@ -158,7 +158,7 @@ export function BotsPanel({
                       onKeyDown={(event) => event.key === "Enter" && setOpenId(bot.id)}
                       className="flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-foreground/7"
                     >
-                      <BotAvatar color={bot.color} />
+                      <LiveBotAvatar bot={bot} projectId={projectId} />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                           <span className="truncate text-sm font-medium">{bot.name}</span>
