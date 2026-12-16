@@ -107,7 +107,7 @@ function HomeTab({
   // not on the page: the Jobs tab listens for itself.
   useAutomationRunEvents(projectId);
   return (
-    <div className="flex min-h-0 flex-1 gap-4 overflow-y-auto p-4">
+    <div className="flex min-h-0 flex-1 items-start gap-4 overflow-y-auto p-4">
       <div className="min-w-0 flex-1 space-y-2">
         {asks.length > 0 && (
           <div className="mb-5 space-y-2">
