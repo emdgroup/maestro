@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   BellRing,
   Brain,
+  ChevronRight,
   Clock,
   Cog,
   CornerDownRight,
@@ -18,6 +19,16 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/ui/button";
 import { Switch } from "@/ui/switch";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/ui/alert-dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -44,7 +55,7 @@ import { RunCard, TryNow } from "../automations/runs/RunCard";
 import { RunDialog } from "../automations/runs/RunDialog";
 import { useOpenRun, useRunEntries } from "../automations/runs/useRunEntries";
 import {
-  byDay,
+  dayOf,
   runDuration,
   waitDuration,
   type RunEntry,
@@ -113,7 +124,7 @@ function useRunCards(projectId: number, connection: ConnectionKey) {
   );
   const join = (entry: RunEntry) => void open(entry);
   const show = (entry: RunEntry) => setShownId(entry.run.id);
-  return { entries, card, dialog, now, join, show };
+  return { entries, card, dialog, now, join, show, remove: onDelete };
 }
 
 /** The bot's runs, newest first, and the dialog a finished one opens in. */
@@ -139,6 +150,12 @@ function firstLine(text: string | null | undefined): string {
     .split("\n")[0]
     .replace(/^[#>*\-\s]+/, "")
     .replace(/:$/, "");
+}
+
+/** When an earlier run started: its day and time, as `14 Dec 19:28`. */
+function shortDateTime(iso: string): string {
+  const at = new Date(iso);
+  return `${at.toLocaleDateString([], { day: "numeric", month: "short" })} ${formatTimeOfDay(iso)}`;
 }
 
 /** What came of a run, in one line under its name. */
@@ -190,8 +207,8 @@ function RunTileBody({ bot, entry, now }: { bot: Bot; entry: RunEntry; now: numb
 
 /**
  * Every run of the bot, its jobs and its upkeep, newest first: on its page's Home as rows, and in
- * its Home chat's Bot tab as tiles, where what is going or waits on you is pinned on top and the
- * rest is filed under its day.
+ * its Home chat's Bot tab, where what is going or waits on you is pinned on top, then today's runs,
+ * then every earlier run folded under one heading that can clear them all.
  */
 export function BotRuns({
   bot,
@@ -204,8 +221,10 @@ export function BotRuns({
   connection: ConnectionKey;
   stacked?: boolean;
 }) {
-  const { entries, card, dialog, now, join, show } = useBotRuns(bot, projectId, connection);
+  const { entries, card, dialog, now, join, show, remove } = useBotRuns(bot, projectId, connection);
   const [all, setAll] = useState(false);
+  const [earlierOpen, setEarlierOpen] = useState(false);
+  const [clearing, setClearing] = useState(false);
   if (entries.length === 0) return null;
   const pinned = stacked
     ? entries.filter((e) => e.state !== "succeeded" && e.state !== "failed")
@@ -228,6 +247,26 @@ export function BotRuns({
   );
 
   if (stacked) {
+    const today = rest.filter((e) => dayOf(e.run, new Date(now)) === "Today");
+    const earlier = rest.filter((e) => !today.includes(e));
+    const earlierShown = all ? earlier : earlier.slice(0, 10);
+    const rows = (list: RunEntry[], when: (iso: string) => string) => (
+      <div className={`${BOX} divide-y divide-foreground/7 overflow-hidden`}>
+        {list.map((entry) => (
+          <button
+            key={entry.run.id}
+            type="button"
+            onClick={() => show(entry)}
+            className="flex w-full items-center gap-2 px-2 py-1.5 hover:bg-foreground/5"
+          >
+            <RunTileBody bot={bot} entry={entry} now={now} />
+            <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+              {when(entry.run.started_at)}
+            </span>
+          </button>
+        ))}
+      </div>
+    );
     return (
       <div className="space-y-2 pt-3">
         {heading}
@@ -266,25 +305,62 @@ export function BotRuns({
             ))}
           </div>
         )}
-        {byDay(shown, new Date(now)).map(([day, runs]) => (
-          <div key={day} className="space-y-1.5">
-            <div className="pt-1 text-[11px] font-medium text-muted-foreground">{day}</div>
-            {runs.map((entry) => (
-              <button
-                key={entry.run.id}
-                type="button"
-                onClick={() => show(entry)}
-                className={`${BOX} flex w-full items-center gap-2 px-2 py-1.5 hover:bg-foreground/5`}
-              >
-                <RunTileBody bot={bot} entry={entry} now={now} />
-                <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
-                  {formatTimeOfDay(entry.run.started_at)}
-                </span>
-              </button>
-            ))}
+        {today.length > 0 && (
+          <div className="space-y-1.5">
+            <div className="pt-1 text-[11px] font-medium text-muted-foreground">Today</div>
+            {rows(today, formatTimeOfDay)}
           </div>
-        ))}
-        {more}
+        )}
+        {earlier.length > 0 && (
+          <div className="space-y-1.5">
+            <div className="flex items-center pt-1">
+              <button
+                type="button"
+                onClick={() => setEarlierOpen(!earlierOpen)}
+                className="flex flex-1 items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+              >
+                <ChevronRight
+                  className={cn("size-3 transition-transform", earlierOpen && "rotate-90")}
+                />
+                Earlier <span className="font-normal">{earlier.length}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setClearing(true)}
+                className="text-[11px] text-muted-foreground hover:text-destructive"
+              >
+                Clear all
+              </button>
+            </div>
+            {earlierOpen && rows(earlierShown, shortDateTime)}
+            {earlierOpen && earlier.length > earlierShown.length && (
+              <button
+                type="button"
+                onClick={() => setAll(true)}
+                className="text-[11px] text-muted-foreground hover:text-foreground"
+              >
+                Show {earlier.length - earlierShown.length} older
+              </button>
+            )}
+          </div>
+        )}
+        <AlertDialog open={clearing} onOpenChange={setClearing}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Clear {earlier.length} earlier runs?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Every run of {bot.name} before today goes, with any worktree and branch it kept.
+                This cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" onClick={() => earlier.forEach(remove)}>
+                Clear all
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
         {dialog}
       </div>
     );

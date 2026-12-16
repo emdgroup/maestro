@@ -722,8 +722,11 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
     messages until 2026-12-16, which read as noise in the conversation.
   - **A run is a tile**: its kind's icon, coloured by its state, then its name over what came of it
     (the first line of its result, or why it failed) and its time on the right. What is running or
-    waits on the user is pinned on top in one card, with Answer or Join; the rest is filed under
-    Today, Yesterday and the date. Chosen from four proposals and two combinations.
+    waits on the user is pinned on top in one card, with Answer or Join. Today's runs follow as
+    rows joined in one box, as on the bot page's Home. Every earlier run sits under one Earlier
+    heading, folded by default, with Clear all to delete them; a heading per day stopped scaling
+    once a bot that patrols hourly had weeks of history. Chosen from four proposals and two
+    combinations.
   - **The button is "Talk to <bot>"**, on the bot page. A bot's row needs none, since clicking it
     talks, and carries no hover icons: Patrol now is in the session's Bot tab. The selected row
     gets the session list's sliding glass pill.

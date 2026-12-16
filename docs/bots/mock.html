@@ -1439,9 +1439,31 @@
         cursor: default;
       }
       .rday {
+        display: flex;
+        align-items: center;
+        gap: 4px;
         font-size: 11px;
         color: var(--mut);
-        margin: 10px 0 2px;
+        margin: 10px 0 6px;
+      }
+      .rday .clr {
+        margin-left: auto;
+        cursor: pointer;
+      }
+      .rrows {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--card);
+        overflow: hidden;
+      }
+      .rrows .rtile {
+        margin: 0;
+        border: 0;
+        border-radius: 0;
+        background: none;
+      }
+      .rrows .rtile + .rtile {
+        border-top: 1px solid var(--line);
       }
       .lh {
         display: flex;
@@ -3361,8 +3383,8 @@
                     </div>
                   </div>
                   <div class="chg" style="margin-top: 14px">
-                    <span class="dtag">FEEDBACK: RUN TILES, PINNED AND BY DAY</span>
-                    <h4>Runs <span class="faint">4</span></h4>
+                    <span class="dtag">FEEDBACK: RUN ROWS, TODAY AND EARLIER</span>
+                    <h4>Runs <span class="faint">27</span></h4>
                     <div class="rpin">
                       <div class="rtile">
                         <span class="k" style="color: var(--amber)"
@@ -3388,26 +3410,33 @@
                       </div>
                     </div>
                     <div class="rday">Today</div>
-                    <div class="rtile" data-go="sess">
-                      <span class="k" style="color: var(--green)"
-                        ><svg class="i s"><use href="#i-eye" /></svg
-                      ></span>
-                      <span class="t"
-                        ><b>Scout patrols #12</b
-                        ><small>Three suggestions are on your Home · 40s</small></span
-                      >
-                      <span class="ago mono">09:02</span>
+                    <div class="rrows">
+                      <div class="rtile" data-go="sess">
+                        <span class="k" style="color: var(--green)"
+                          ><svg class="i s"><use href="#i-eye" /></svg
+                        ></span>
+                        <span class="t"
+                          ><b>Scout patrols #12</b
+                          ><small>Three suggestions are on your Home · 40s</small></span
+                        >
+                        <span class="ago mono">09:02</span>
+                      </div>
+                      <div class="rtile" data-go="sess">
+                        <span class="k" style="color: var(--red)"
+                          ><svg class="i s"><use href="#i-brain" /></svg
+                        ></span>
+                        <span class="t"
+                          ><b>Memory tidy #4</b
+                          ><small style="color: var(--red)"
+                            >Failed: agent not signed in</small
+                          ></span
+                        >
+                        <span class="ago mono">03:00</span>
+                      </div>
                     </div>
-                    <div class="rday">Yesterday</div>
-                    <div class="rtile" data-go="sess">
-                      <span class="k" style="color: var(--red)"
-                        ><svg class="i s"><use href="#i-brain" /></svg
-                      ></span>
-                      <span class="t"
-                        ><b>Memory tidy #4</b
-                        ><small style="color: var(--red)">Failed: agent not signed in</small></span
-                      >
-                      <span class="ago mono">03:00</span>
+                    <div class="rday">
+                      <svg class="i s"><use href="#i-right" /></svg>Earlier
+                      <span class="faint">23</span><span class="clr">Clear all</span>
                     </div>
                   </div>
                   <h4 style="margin-top: 4px">
