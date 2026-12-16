@@ -517,14 +517,21 @@ function BotDock({
   const talkTo = useTalkTo(projectId, projectPath, connection);
   const selectedIndex = bots.findIndex((bot) => bot.id === selectedBotId);
   const dockRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const [height, setHeight] = useState(
     () => Number(localStorage.getItem(DOCK_HEIGHT_KEY)) || DOCK_ROW * 4,
   );
   const startDrag = (e: React.PointerEvent) => {
     e.preventDefault();
     const startY = e.clientY;
-    const startHeight = height;
-    const room = (dockRef.current?.parentElement?.clientHeight ?? 600) - DOCK_HEADER - 96;
+    // From the height the list shows, not the stored cap: a cap above its content moves nothing
+    // until it is dragged below it. Nor does the list grow past its content.
+    const list = listRef.current;
+    const startHeight = list?.clientHeight ?? height;
+    const room = Math.min(
+      (dockRef.current?.parentElement?.clientHeight ?? 600) - DOCK_HEADER - 96,
+      list?.scrollHeight ?? Infinity,
+    );
     let next = startHeight;
     const move = (ev: PointerEvent) => {
       next = Math.round(Math.min(Math.max(startHeight - (ev.clientY - startY), DOCK_ROW), room));
@@ -569,7 +576,7 @@ function BotDock({
         </ListHeader>
       </ul>
       {open && (
-        <ul className="relative overflow-y-auto pb-1" style={{ maxHeight: height }}>
+        <ul ref={listRef} className="relative overflow-y-auto pb-1" style={{ maxHeight: height }}>
           {/* The same glass pill the session list slides under its selected row. */}
           {selectedIndex >= 0 && (
             <motion.li
