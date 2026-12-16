@@ -605,7 +605,7 @@ function BotDock({
   );
 }
 
-/** A run's way back to the bot's Home chat, ahead of its name. */
+/** A run's way back to the bot's Home chat, ahead of its name. The label is fixed: a bot's name can be long, and its avatar is right beside it. */
 function BotBackButton({
   bot,
   projectId,
@@ -624,10 +624,11 @@ function BotBackButton({
       size="sm"
       className="h-8 shrink-0 gap-1 px-2 text-xs text-muted-foreground"
       disabled={talkTo.starting}
+      title={`Back to ${bot.name}'s Home chat`}
       onClick={() => talkTo.talk(bot)}
     >
       <ChevronLeft className="size-3.5" />
-      {bot.name}
+      Home chat
     </Button>
   );
 }
