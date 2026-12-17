@@ -4,7 +4,7 @@ import { createErrorToastHandler } from "@/lib/error-utils";
 import { automationQueryKeys } from "@/services/automation.service";
 import { connectionKeyStr } from "@/lib/connection-utils";
 import { projectQueryKeys } from "@/services/project.service";
-import { botHome } from "@/lib/bot-memory";
+import { botHome, withSkillName } from "@/lib/bot-memory";
 import { useInvalidateFileBrowser } from "@/services/connection.service";
 import { newLookAround } from "@/hooks/useLookAroundNow";
 import type { Automation, Bot, ConnectionKey } from "@/types/bindings";
@@ -74,6 +74,34 @@ export function useCreateBotSkillMutation() {
     }) => writeBotSkill(connection, home, name, contents),
     onSuccess: (_data, { connection }) => void invalidate(connection),
     onError: createErrorToastHandler("Failed to create the skill"),
+  });
+}
+
+/**
+ * Rename one of a bot's skills: its folder, and the `name:` in its `SKILL.md` so what agents read
+ * matches the folder.
+ */
+export function useRenameBotSkillMutation() {
+  const invalidate = useInvalidateFileBrowser();
+  return useMutation({
+    mutationFn: async ({
+      connection,
+      home,
+      from,
+      to,
+    }: {
+      connection: ConnectionKey;
+      home: string;
+      from: string;
+      to: string;
+    }) => {
+      await api.renameFile(connection, `${home}/skills/${from}`, `${home}/skills/${to}`);
+      const path = `${home}/skills/${to}/SKILL.md`;
+      const contents = await api.readFile(connection, path).catch(() => null);
+      if (contents !== null) await api.writeFile(connection, path, withSkillName(contents, to));
+    },
+    onSuccess: (_data, { connection }) => void invalidate(connection),
+    onError: createErrorToastHandler("Failed to rename the skill"),
   });
 }
 

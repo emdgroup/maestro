@@ -786,7 +786,9 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
     ending in a dashed New skill chip. It asks for a name under the Agent Skills rule (the one
     Collections uses), refuses one the bot already has, writes `skills/<name>/SKILL.md` from a
     starter (frontmatter `name` and `description`, a heading, a line to replace) and opens it in
-    the editor. The preamble lists it from the next session. The bot still cannot write its own
+    the editor. Right-clicking a skill's chip renames it (the folder and the frontmatter's `name:`, in
+    place of the chip) or deletes its folder after a confirm. The preamble lists the skills from the
+    next session. The bot still cannot write its own
     skills: only the user writes the soul and skills, so nothing it reads can rewrite them.
 
 ## Phase 7: docs

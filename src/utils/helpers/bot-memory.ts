@@ -37,3 +37,16 @@ export function withoutLine(contents: string, raw: string): string {
   if (index >= 0) lines.splice(index, 1);
   return lines.join("\n");
 }
+
+/**
+ * A skill's text with the `name:` of its frontmatter set to `name`, so the name agents read follows
+ * the folder after a rename. Text without frontmatter, or without a `name:` in it, is returned as
+ * it was.
+ */
+export function withSkillName(contents: string, name: string): string {
+  return contents.replace(
+    /^(---\r?\n)([\s\S]*?)(\r?\n---)/,
+    (_all, open: string, front: string, close: string) =>
+      open + front.replace(/^name:.*$/m, `name: ${name}`) + close,
+  );
+}

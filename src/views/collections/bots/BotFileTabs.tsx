@@ -8,6 +8,7 @@ import {
   MessageSquare,
   Pencil,
   Plus,
+  Trash2,
   X,
 } from "lucide-react";
 import { Button } from "@/ui/button";
@@ -17,6 +18,7 @@ import { cn } from "@/lib/utils";
 import {
   connectionQueryKeys,
   useConnectionFileQuery,
+  useDeletePath,
   useListDirContents,
   useWriteFile,
 } from "@/services/connection.service";
@@ -24,7 +26,24 @@ import { createErrorToastHandler } from "@/lib/error-utils";
 import { plural } from "@/lib/format-utils";
 import { botHome, memoryLines, withoutLine } from "@/lib/bot-memory";
 import { MarkdownBlock } from "@/components/common/markdown/MarkdownBlock";
-import { useCreateBotSkillMutation } from "@/services/bot.service";
+import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/ui/alert-dialog";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from "@/ui/context-menu";
+import { useCreateBotSkillMutation, useRenameBotSkillMutation } from "@/services/bot.service";
 import { skillNameProblems, toSkillName } from "../skills/skills";
 import { LastTidyUp } from "./MemoryUpkeep";
 import type { Bot, ConnectionKey } from "@/types/bindings";
@@ -339,113 +358,181 @@ export function BotSoulTab({
   const skills = (skillEntries ?? []).filter((entry) => entry.is_dir).map((entry) => entry.name);
   const [editing, setEditing] = useState(false);
   const { contents, save, saving } = useBotFile(connection, `${home}/${file}`, false);
-  const files = ["SOUL.md", ...skills.map((name) => `skills/${name}/SKILL.md`)];
   const createSkill = useCreateBotSkillMutation();
-  // The name being typed for a new skill; null while the New skill chip is shown instead.
-  const [naming, setNaming] = useState<string | null>(null);
-  const name = toSkillName(naming ?? "").replace(/-+$/, "");
-  const problem = !naming?.trim()
-    ? null
-    : skills.includes(name)
-      ? `${bot.name} already has a skill called ${name}`
-      : (skillNameProblems(naming)[0] ?? null);
-  const create = () => {
-    if (!name || problem) return;
-    createSkill.mutate(
-      { connection, home, name, contents: skillStarter(bot, name) },
+  const renameSkill = useRenameBotSkillMutation();
+  const deletePath = useDeletePath();
+  // A skill name being typed: for a new skill (from null) or to rename `from`. Null otherwise.
+  const [naming, setNaming] = useState<{ from: string | null; text: string } | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const name = toSkillName(naming?.text ?? "").replace(/-+$/, "");
+  const problem =
+    !naming?.text.trim() || name === naming.from
+      ? null
+      : skills.includes(name)
+        ? `${bot.name} already has a skill called ${name}`
+        : (skillNameProblems(naming.text)[0] ?? null);
+  const skillPath = (skill: string) => `skills/${skill}/SKILL.md`;
+  const submit = () => {
+    if (!naming || !name || problem || name === naming.from) return;
+    const { from } = naming;
+    const done = () => {
+      setNaming(null);
+      if (from === null || file === skillPath(from)) setFile(skillPath(name));
+      if (from === null) setEditing(true);
+    };
+    if (from === null) {
+      createSkill.mutate(
+        { connection, home, name, contents: skillStarter(bot, name) },
+        { onSuccess: done },
+      );
+    } else {
+      renameSkill.mutate({ connection, home, from, to: name }, { onSuccess: done });
+    }
+  };
+  const remove = (skill: string) =>
+    deletePath.mutate(
+      { connection, path: `${home}/skills/${skill}`, recursive: true },
       {
         onSuccess: () => {
-          setNaming(null);
-          setFile(`skills/${name}/SKILL.md`);
-          setEditing(true);
+          if (file === skillPath(skill)) setFile("SOUL.md");
+          toast.success(`Deleted ${skill}`);
         },
       },
     );
-  };
+
+  const nameForm = naming && (
+    <form
+      key="name-form"
+      className="flex items-center gap-1.5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
+      <Input
+        autoFocus
+        aria-label="Skill name"
+        placeholder="Skill name"
+        value={naming.text}
+        onChange={(e) => setNaming({ ...naming, text: e.target.value })}
+        onKeyDown={(e) => e.key === "Escape" && setNaming(null)}
+        className="h-7 w-44 font-mono text-[11px]"
+      />
+      <Button
+        type="submit"
+        size="xs"
+        className="text-xs"
+        disabled={
+          !name ||
+          problem !== null ||
+          name === naming.from ||
+          createSkill.isPending ||
+          renameSkill.isPending
+        }
+      >
+        {naming.from === null ? "Create" : "Rename"}
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="xs"
+        className="text-xs"
+        onClick={() => setNaming(null)}
+      >
+        Cancel
+      </Button>
+      {problem && <span className="text-[11px] text-destructive">{problem}</span>}
+    </form>
+  );
+
+  const chip = (path: string) => (
+    <button
+      key={path}
+      type="button"
+      role="tab"
+      aria-selected={file === path}
+      onClick={() => {
+        setFile(path);
+        setEditing(false);
+      }}
+      className={cn(
+        "flex items-center gap-1 rounded-md px-2 py-1 font-mono text-[11px]",
+        file === path
+          ? "bg-foreground/10 text-foreground"
+          : "text-muted-foreground hover:bg-foreground/5",
+      )}
+    >
+      {path === "SOUL.md" ? <FileText className="size-3" /> : <BookOpen className="size-3" />}
+      {path === "SOUL.md" ? path : path.split("/")[1]}
+    </button>
+  );
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
       <div className="flex flex-wrap items-center gap-1.5">
         <div className="contents" role="tablist" aria-label="Soul and skills">
-          {files.map((path) => (
-            <button
-              key={path}
-              type="button"
-              role="tab"
-              aria-selected={file === path}
-              onClick={() => {
-                setFile(path);
-                setEditing(false);
-              }}
-              className={cn(
-                "flex items-center gap-1 rounded-md px-2 py-1 font-mono text-[11px]",
-                file === path
-                  ? "bg-foreground/10 text-foreground"
-                  : "text-muted-foreground hover:bg-foreground/5",
-              )}
-            >
-              {path === "SOUL.md" ? (
-                <FileText className="size-3" />
-              ) : (
-                <BookOpen className="size-3" />
-              )}
-              {path === "SOUL.md" ? path : path.split("/")[1]}
-            </button>
-          ))}
+          {chip("SOUL.md")}
+          {skills.map((skill) =>
+            naming?.from === skill ? (
+              nameForm
+            ) : (
+              // Right-click a skill to rename or delete it.
+              <ContextMenu key={skill}>
+                <ContextMenuTrigger render={chip(skillPath(skill))} />
+                <ContextMenuContent>
+                  <ContextMenuItem onClick={() => setNaming({ from: skill, text: skill })}>
+                    <Pencil />
+                    Rename
+                  </ContextMenuItem>
+                  <ContextMenuItem variant="destructive" onClick={() => setDeleting(skill)}>
+                    <Trash2 />
+                    Delete
+                  </ContextMenuItem>
+                </ContextMenuContent>
+              </ContextMenu>
+            ),
+          )}
         </div>
-        {naming === null ? (
+        {naming?.from === null ? (
+          nameForm
+        ) : (
           <button
             type="button"
-            onClick={() => setNaming("")}
+            onClick={() => setNaming({ from: null, text: "" })}
             className="flex items-center gap-1 rounded-md border border-dashed border-foreground/15 px-2 py-1 text-[11px] text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
           >
             <Plus className="size-3" />
             New skill
           </button>
-        ) : (
-          <form
-            className="flex items-center gap-1.5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              create();
-            }}
-          >
-            <Input
-              autoFocus
-              aria-label="Skill name"
-              placeholder="Skill name"
-              value={naming}
-              onChange={(e) => setNaming(e.target.value)}
-              onKeyDown={(e) => e.key === "Escape" && setNaming(null)}
-              className="h-7 w-44 font-mono text-[11px]"
-            />
-            <Button
-              type="submit"
-              size="xs"
-              className="text-xs"
-              disabled={!name || problem !== null || createSkill.isPending}
-            >
-              Create
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              className="text-xs"
-              onClick={() => setNaming(null)}
-            >
-              Cancel
-            </Button>
-            {problem && <span className="text-[11px] text-destructive">{problem}</span>}
-          </form>
         )}
       </div>
+      <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {deleting}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Its folder goes too:{" "}
+              <span className="font-mono">
+                .maestro/bots/{bot.slug}/skills/{deleting}/
+              </span>
+              . {bot.name} stops seeing it from its next session. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => deleting && remove(deleting)}>
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <p className="text-[11px] text-muted-foreground">
         <span className="font-mono">
           .maestro/bots/{bot.slug}/{file}
         </span>{" "}
         {file === "SOUL.md"
           ? `opens every session of ${bot.name}: who it is, what it does and how. A change reaches the next session.`
-          : `is a playbook ${bot.name} reads when the work matches its description. A change reaches the next session.`}
+          : `is a playbook ${bot.name} reads when the work matches its description. A change reaches the next session. Right-click its chip to rename or delete it.`}
       </p>
       {contents === null ? (
         <p className="text-xs text-muted-foreground">Reading…</p>

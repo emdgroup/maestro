@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { memoryLines, withoutLine } from "./bot-memory";
+import { memoryLines, withSkillName, withoutLine } from "./bot-memory";
 
 describe("memoryLines", () => {
   it("reads the remember shape and keeps a hand-written line whole", () => {
@@ -19,5 +19,19 @@ describe("memoryLines", () => {
 
   it("removes exactly one line", () => {
     expect(withoutLine("- a\n- b\n- a\n", "- a")).toBe("- b\n- a\n");
+  });
+});
+
+describe("withSkillName", () => {
+  it("renames the frontmatter's name and nothing else", () => {
+    const text = "---\nname: old\ndescription: name: old stays\n---\n\nname: old in the body\n";
+    expect(withSkillName(text, "new")).toBe(
+      "---\nname: new\ndescription: name: old stays\n---\n\nname: old in the body\n",
+    );
+  });
+
+  it("leaves text without frontmatter or a name alone", () => {
+    expect(withSkillName("name: old\n", "new")).toBe("name: old\n");
+    expect(withSkillName("---\ndescription: x\n---\n", "new")).toBe("---\ndescription: x\n---\n");
   });
 });
