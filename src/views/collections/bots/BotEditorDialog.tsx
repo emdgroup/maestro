@@ -191,15 +191,15 @@ export function BotFields({
       </div>
 
       <label className="block space-y-1">
-        <span className="field-label">Who it is and what it does</span>
+        <span className="field-label">Purpose</span>
         <Textarea
           value={bot.purpose}
           onChange={(e) => onChange({ purpose: e.target.value })}
-          placeholder="Watches CI on main. Each morning, tells me what broke and whether it is flaky or real. Hands fixes to tasks and never merges anything."
           className="min-h-20 text-xs"
         />
         <span className="block text-[11px] text-muted-foreground/70">
-          Starts its SOUL.md, which you can rewrite on its page.
+          What it is for, and what it may and may not do. Starts its SOUL.md, which you can rewrite
+          on its page.
         </span>
       </label>
 
