@@ -3191,7 +3191,7 @@ dependencies = [
 
 [[package]]
 name = "maestro"
-version = "1.0.1"
+version = "1.1.0"
 dependencies = [
  "aes-gcm",
  "base64 0.23.1",
@@ -3238,7 +3238,7 @@ dependencies = [
 
 [[package]]
 name = "maestro-protocol"
-version = "1.0.1"
+version = "1.1.0"
 dependencies = [
  "base64 0.23.1",
  "image",
@@ -3250,7 +3250,7 @@ dependencies = [
 
 [[package]]
 name = "maestro-server"
-version = "1.0.1"
+version = "1.1.0"
 dependencies = [
  "agent-client-protocol",
  "base64 0.23.1",
