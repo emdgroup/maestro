@@ -57,7 +57,7 @@
   }
 }
 
-/* Working: bobbing, eyes going over the work, a cog turning. */
+/* Working: bobbing, eyes going over the work, the head piece busy. */
 [data-mood="working"] .bf-body {
   animation: bf-bob 0.5s ease-in-out infinite alternate;
 }
@@ -87,19 +87,18 @@
     opacity: 0.45;
   }
 }
-.bf-gear {
+.bf-prop {
   transform-origin: 50% 50%;
-  animation: bf-spin 2.4s linear infinite;
-}
-@keyframes bf-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 [data-mood="working"] .bf-prop,
 [data-mood="done"] .bf-prop {
-  transform-origin: 50% 50%;
   animation: bf-prop 0.3s linear infinite;
+}
+[data-mood="thinking"] .bf-prop {
+  animation: bf-prop 1.2s linear infinite;
+}
+[data-mood="waiting"] .bf-prop {
+  animation: bf-prop 0.6s linear infinite;
 }
 @keyframes bf-prop {
   50% {
@@ -139,7 +138,7 @@
   }
 }
 
-/* Waiting on the user: hopping, with a "!" that wobbles. */
+/* Waiting on the user: hopping, the head piece perking up. */
 [data-mood="waiting"] .bf-body {
   animation: bf-hop 1.8s ease-in-out infinite;
 }
@@ -157,26 +156,6 @@
   }
   88% {
     transform: translateY(0) scale(1.03, 0.97);
-  }
-}
-.bf-bang {
-  transform-origin: 50% 100%;
-  animation: bf-bang 1.8s ease-in-out infinite;
-}
-@keyframes bf-bang {
-  0%,
-  60%,
-  100% {
-    transform: rotate(0);
-  }
-  70% {
-    transform: rotate(-12deg);
-  }
-  80% {
-    transform: rotate(10deg);
-  }
-  90% {
-    transform: rotate(-4deg);
   }
 }
 
@@ -213,7 +192,8 @@
 }
 
 /* Failed: greyed, slumped, a tear running. */
-[data-mood="failed"] {
+/* The face greys, the tile keeps its colour. */
+[data-mood="failed"] .bf {
   filter: saturate(0.45);
 }
 [data-mood="failed"] .bf-body {
@@ -242,6 +222,79 @@
   100% {
     opacity: 0;
     transform: translateY(4px);
+  }
+}
+
+/* The head piece: busy at work, leaning while thinking, perking up when it needs the user.
+   Ears and horns also twitch on their own. */
+.bf-top,
+.bf-ear {
+  transform-origin: 50% 100%;
+}
+[data-mood="working"] .bf-top {
+  animation: bf-top-work 0.5s ease-in-out infinite alternate;
+}
+@keyframes bf-top-work {
+  from {
+    transform: rotate(-5deg);
+  }
+  to {
+    transform: rotate(5deg);
+  }
+}
+[data-mood="working"] .bf-ear {
+  animation: bf-ear-twitch 1.4s ease-in-out infinite;
+}
+@keyframes bf-ear-twitch {
+  0%,
+  70%,
+  100% {
+    transform: rotate(0);
+  }
+  80% {
+    transform: rotate(-12deg);
+  }
+  90% {
+    transform: rotate(6deg);
+  }
+}
+[data-mood="thinking"] .bf-top {
+  animation: bf-top-think 3s ease-in-out infinite;
+}
+@keyframes bf-top-think {
+  0%,
+  100% {
+    transform: rotate(-9deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+[data-mood="waiting"] .bf-top {
+  animation: bf-top-wait 1.8s ease-in-out infinite;
+}
+@keyframes bf-top-wait {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+  }
+  74% {
+    transform: translateY(-1.6px) scaleY(1.12);
+  }
+  86% {
+    transform: translateY(0.3px) scaleY(0.95);
+  }
+}
+[data-mood="waiting"] .bf-glow {
+  animation: bf-glow 0.4s ease-in-out infinite alternate;
+}
+.bf-blush {
+  animation: bf-blush 0.6s ease-out;
+}
+@keyframes bf-blush {
+  from {
+    opacity: 0;
   }
 }
 

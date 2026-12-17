@@ -4199,353 +4199,398 @@
       });
     </script>
     <!-- FEEDBACK: GENERATED FACES. Each bot's face is drawn by src/components/common/botFace.ts
-         (bundled below) from its seed; rings in the dock play the waiting and working moods. -->
+         (bundled below) from its seed and painted in its colour; the tile behind it is the mood, faint.
+         Rings in the dock play the waiting and working moods. -->
     <script>
-      (() => {
-        var m = Object.defineProperty;
-        var x = (r) => r;
-        function S(r, t) {
-          this[r] = x.bind(null, t);
-        }
-        var I = (r, t) => {
-          for (var e in t)
-            m(r, e, { get: t[e], enumerable: !0, configurable: !0, set: S.bind(t, e) });
-        };
-        var w = {};
-        I(w, {
-          BOT_MOODS: () => K,
-          botFace: () => k,
-          botFaceSvg: () => A,
-          botSeed: () => T,
-          faceKey: () => b,
-          newBotSeed: () => F,
-        });
-        var K = ["idle", "working", "thinking", "waiting", "done", "failed"];
-        var N = ["#fffaf2", "#effff7", "#f5efff", "#fff0ea", "#edf5ff", "#fffbe3"],
-          B = ["#ff6f9f", "#ffb43d", "#4fc3f7", "#9b7bff", "#3fd69a", "#ff7a59"],
-          M = {
-            round: { shape: '<circle cx="16" cy="18.5" r="10.5"/>', top: 8, eye: 17.5, half: 10.5 },
-            box: {
-              shape: '<rect x="5" y="9" width="22" height="19.5" rx="7"/>',
-              top: 9,
-              eye: 17.8,
-              half: 11,
-            },
-            bean: {
-              shape: '<ellipse cx="16" cy="19.5" rx="11.5" ry="9"/>',
-              top: 10.5,
-              eye: 18.5,
-              half: 11.5,
-            },
-            tall: {
-              shape: '<rect x="7.5" y="7" width="17" height="22" rx="8.5"/>',
-              top: 7,
-              eye: 16.5,
-              half: 8.5,
-            },
-            ghost: {
-              shape:
-                '<path d="M6 18a10 10 0 0 1 20 0v9.5q-1.67 1.8-3.33 0t-3.33 0t-3.34 0t-3.33 0t-3.34 0t-3.33 0z"/>',
-              top: 8,
-              eye: 17.5,
-              half: 10,
-            },
-            pear: {
-              shape: '<path d="M16 8C22 8 25.5 13 26.5 19S23 29 16 29S4.5 25 5.5 19S10 8 16 8Z"/>',
-              top: 8,
-              eye: 18,
-              half: 10.5,
-            },
+      var K = Object.defineProperty;
+      var N = (n) => n;
+      function C(n, t) {
+        this[n] = N.bind(null, t);
+      }
+      var q = (n, t) => {
+        for (var e in t)
+          K(n, e, { get: t[e], enumerable: !0, configurable: !0, set: C.bind(t, e) });
+      };
+      var S = {};
+      q(S, {
+        BOT_MOODS: () => v,
+        botFace: () => M,
+        botFaceSvg: () => D,
+        botSeed: () => P,
+        faceKey: () => x,
+        newBotSeed: () => E,
+      });
+      var v = ["idle", "working", "thinking", "waiting", "done", "failed"];
+      var z = ["#ff6f9f", "#ffb43d", "#4fc3f7", "#9b7bff", "#3fd69a", "#ff7a59"],
+        I = {
+          round: {
+            shape: '<circle cx="16" cy="18.5" r="10.5"/>',
+            top: 8,
+            eye: 17.5,
+            half: 10.5,
+            ear: [6.8, 10.5],
           },
-          v = [
-            "none",
-            "antenna",
-            "heart",
-            "twin",
-            "cat",
-            "bunny",
-            "sprout",
-            "bow",
-            "curl",
-            "propeller",
-          ],
-          q = ["dot", "big", "oval", "button", "visor", "cyclops"],
-          z = ["smile", "cat", "o", "grin", "fang", "tiny"],
-          O = ["none", "freckles", "bolts", "gem"];
-        function L(r) {
-          let t = 2166136261;
-          for (let e = 0; e < r.length; e++) t = Math.imul(t ^ r.charCodeAt(e), 16777619);
-          return () => {
-            t = (t + 1831565813) | 0;
-            let e = Math.imul(t ^ (t >>> 15), 1 | t);
-            return (
-              (e = (e + Math.imul(e ^ (e >>> 7), 61 | e)) ^ e),
-              ((e ^ (e >>> 14)) >>> 0) / 4294967296
+          box: {
+            shape: '<rect x="5" y="9" width="22" height="19.5" rx="7"/>',
+            top: 9,
+            eye: 17.8,
+            half: 11,
+            ear: [8.6, 11.2],
+          },
+          bean: {
+            shape: '<ellipse cx="16" cy="19.5" rx="11.5" ry="9"/>',
+            top: 10.5,
+            eye: 18.5,
+            half: 11.5,
+            ear: [7.4, 12.6],
+          },
+          ghost: {
+            shape:
+              '<path d="M6 18a10 10 0 0 1 20 0v9.5q-1.67 1.8-3.33 0t-3.33 0t-3.34 0t-3.33 0t-3.34 0t-3.33 0z"/>',
+            top: 8,
+            eye: 17.5,
+            half: 10,
+            ear: [6.4, 10.4],
+          },
+          pear: {
+            shape: '<path d="M16 8C22 8 25.5 13 26.5 19S23 29 16 29S4.5 25 5.5 19S10 8 16 8Z"/>',
+            top: 8,
+            eye: 18,
+            half: 10.5,
+            ear: [5.6, 9.9],
+          },
+          mochi: {
+            shape:
+              '<path d="M7 28.5h18a2.5 2.5 0 0 0 2.5-2.5C27.5 15.5 22.5 9 16 9S4.5 15.5 4.5 26a2.5 2.5 0 0 0 2.5 2.5z"/>',
+            top: 9,
+            eye: 19,
+            half: 10.5,
+            ear: [6.4, 11.6],
+          },
+          cloud: {
+            shape:
+              '<circle cx="10.5" cy="19" r="6"/><circle cx="21.5" cy="19" r="6"/><circle cx="16" cy="15" r="7"/><rect x="4.5" y="18" width="23" height="10.5" rx="5.2"/>',
+            top: 8,
+            eye: 18.5,
+            half: 11,
+            ear: [5.4, 10.6],
+          },
+          slime: {
+            shape:
+              '<path d="M16 8C22.5 8 25.5 13.5 25.5 19C25.5 22 27.5 23 27.5 25.5C27.5 28 25 28.8 22 28.8H10C7 28.8 4.5 28 4.5 25.5C4.5 23 6.5 22 6.5 19C6.5 13.5 9.5 8 16 8Z"/>',
+            top: 8,
+            eye: 18,
+            half: 9.4,
+            ear: [5.6, 10],
+          },
+          onigiri: {
+            shape:
+              '<path d="M16 7.5c2 0 3.2 1.2 4.4 3.2l6.2 11c1.9 3.4-.3 6.8-4 6.8H9.4c-3.7 0-5.9-3.4-4-6.8l6.2-11c1.2-2 2.4-3.2 4.4-3.2z"/>',
+            top: 7.5,
+            eye: 20.5,
+            half: 9.6,
+            ear: [4.4, 11.8],
+          },
+        },
+        O = [
+          "antenna",
+          "twin",
+          "cat",
+          "bunny",
+          "bear",
+          "sprout",
+          "curl",
+          "propeller",
+          "tophat",
+          "beanie",
+        ],
+        F = new Set(["propeller", "tophat", "beanie"]),
+        L = ["dot", "big", "oval", "button", "visor", "cyclops"],
+        j = ["smile", "cat", "o", "grin", "tiny"],
+        H = ["none", "freckles", "bolts", "gem", "whiskers"];
+      function T(n) {
+        let t = 2166136261;
+        for (let e = 0; e < n.length; e++) t = Math.imul(t ^ n.charCodeAt(e), 16777619);
+        return () => {
+          t = (t + 1831565813) | 0;
+          let e = Math.imul(t ^ (t >>> 15), 1 | t);
+          return (
+            (e = (e + Math.imul(e ^ (e >>> 7), 61 | e)) ^ e), ((e ^ (e >>> 14)) >>> 0) / 4294967296
+          );
+        };
+      }
+      function M(n) {
+        let t = T(n),
+          e = (r) => r[Math.floor(t() * r.length)];
+        return {
+          body: e(Object.keys(I)),
+          accent: e(z),
+          top: e(O),
+          eyes: e(L),
+          gap: e([4.6, 5.4, 6.2]),
+          mouth: e(j),
+          mark: e(H),
+          blink: Math.round(t() * 46) / 10,
+        };
+      }
+      function x(n) {
+        let t = M(n);
+        return `${t.body}.${t.top}.${t.eyes}`;
+      }
+      function E(n) {
+        let t = new Set(n.map(x)),
+          e = "";
+        for (let r = 0; r < 64; r++)
+          if (((e = Math.random().toString(36).slice(2, 10)), !t.has(x(e)))) break;
+        return e;
+      }
+      function P(n) {
+        return n.mascot && n.mascot !== "face" ? n.mascot : (n.id ?? "");
+      }
+      var l = (n) => Math.round(n * 100) / 100;
+      function Z(n, t, e) {
+        let r = t.top,
+          c = n.accent,
+          [p, f] = t.ear,
+          g = (o) => o(-1) + o(1),
+          h = (o, s, b, w) =>
+            g(
+              (i) =>
+                `<g class="bf-ear"><g transform="translate(${l(16 + i * o)} ${l(s)}) rotate(${i * b}) scale(${i} 1)">${w}</g></g>`,
+            ),
+          k = `fill="${e.body}" stroke="${e.edge}" stroke-width=".9"`,
+          d = (o) =>
+            `<path d="M16 ${r + 0.5}V${o}" stroke="#2a2238" stroke-width="1.2" stroke-linecap="round"/>`,
+          a = "",
+          u = "";
+        switch (n.top) {
+          case "antenna":
+            a =
+              d(r - 3.4) + `<circle class="bf-glow" cx="16" cy="${r - 4.6}" r="1.7" fill="${c}"/>`;
+            break;
+          case "twin":
+            a = `<path d="M13.6 ${r + 1}L11.6 ${r - 2.6}M18.4 ${r + 1}L20.4 ${r - 2.6}" stroke="#2a2238" stroke-width="1.1" stroke-linecap="round"/><circle class="bf-glow" cx="11.3" cy="${r - 3.4}" r="1.3" fill="${c}"/><circle class="bf-glow" cx="20.7" cy="${r - 3.4}" r="1.3" fill="${c}"/>`;
+            break;
+          case "cat":
+            a = h(
+              p,
+              f,
+              20,
+              `<path d="M-3.4 2.5C-3.4-1-2-3.9-.5-4.1C.6-4.2 1.4-3.4 2-2.4C2.8-1 3.3.7 3.4 2.5Z" ${k}/><path d="M-1.8 1.6C-1.7-.6-1-2.3-.2-2.5C.5-2.6 1.4-1 1.8 1.6Z" fill="${c}" opacity=".55"/>`,
             );
-          };
+            break;
+          case "bunny":
+            a = h(
+              p * 0.55,
+              f,
+              12,
+              `<ellipse cy="-4" rx="2.2" ry="5.2" ${k}/><ellipse cy="-3.6" rx="1" ry="3.4" fill="${c}" opacity=".5"/>`,
+            );
+            break;
+          case "bear":
+            a = h(
+              p,
+              f,
+              20,
+              `<circle cy="-1.4" r="3" ${k}/><circle cy="-1.4" r="1.6" fill="${c}" opacity=".5"/>`,
+            );
+            break;
+          case "sprout":
+            a = `<path d="M16 ${r + 0.5}V${r - 2.4}" stroke="#3daa6a" stroke-width="1.1" stroke-linecap="round"/><path d="M16 ${r - 2.4}q-3.2-.4-3.6-3.2q3-.2 3.6 3.2Z" fill="#4cc47e"/><path d="M16 ${r - 2}q2.8-.2 3.4-2.8q-2.8-.4-3.4 2.8Z" fill="#6bd895"/>`;
+            break;
+          case "curl":
+            u = `<path d="M16 ${r + 0.6}c-.2-2 .6-3.6 2.4-3.6c1 0 1.4 1.2.4 1.6" stroke="#2a2238" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
+            break;
+          case "propeller":
+            u = `<path d="M10.5 ${r + 2}a5.5 4.4 0 0 1 11 0z" fill="${c}"/><path d="M16 ${r - 2.2}v-2.2" stroke="#2a2238" stroke-width="1.1"/><g class="bf-prop"><ellipse cx="16" cy="${r - 4.6}" rx="5.8" ry="1.2" fill="#2a2238"/></g><circle cx="16" cy="${r - 4.6}" r=".9" fill="${c}"/>`;
+            break;
+          case "tophat":
+            u = `<g transform="rotate(-8 16 ${r + 1.4})"><rect x="11.8" y="${r - 5.6}" width="8.4" height="7" rx="1.2" fill="#2a2238"/><rect x="11.8" y="${r - 0.4}" width="8.4" height="1.4" fill="${c}"/><ellipse cx="16" cy="${r + 1.4}" rx="6.2" ry="1.3" fill="#2a2238"/></g>`;
+            break;
+          case "beanie":
+            u = `<path d="M9.4 ${r + 2.4}a6.6 6.2 0 0 1 13.2 0z" fill="${c}"/><rect x="8.8" y="${r + 1.2}" width="14.4" height="2.4" rx="1.2" fill="${c}"/><rect x="8.8" y="${r + 1.2}" width="14.4" height="2.4" rx="1.2" fill="#fff" opacity=".35"/><circle cx="16" cy="${r - 4.2}" r="1.9" fill="#fff"/>`;
+            break;
         }
-        function k(r) {
-          let t = L(r),
-            e = (c) => c[Math.floor(t() * c.length)];
-          return {
-            body: e(Object.keys(M)),
-            tint: e(N),
-            accent: e(B),
-            top: e(v),
-            eyes: e(q),
-            gap: e([4.6, 5.4, 6.2]),
-            mouth: e(z),
-            cheeks: t() < 0.6,
-            mark: e(O),
-            blink: Math.round(t() * 46) / 10,
-          };
+        let y = (o) => (o ? `<g class="bf-top">${o}</g>` : "");
+        return [y(a), y(u)];
+      }
+      function m(n, t, e) {
+        switch (n.eyes) {
+          case "big":
+            return `<circle cx="${t}" cy="${e}" r="2.6" fill="#2a2238"/><circle cx="${l(t + 0.9)}" cy="${e - 1}" r="1" fill="#fff"/><circle cx="${l(t - 0.8)}" cy="${e + 0.9}" r=".45" fill="#fff"/>`;
+          case "oval":
+            return `<ellipse cx="${t}" cy="${e}" rx="1.6" ry="2.3" fill="#2a2238"/><ellipse cx="${l(t + 0.5)}" cy="${e - 0.9}" rx=".55" ry=".7" fill="#fff"/>`;
+          case "button":
+            return `<circle cx="${t}" cy="${e}" r="1.35" fill="#2a2238"/>`;
+          case "visor":
+            return `<circle cx="${t}" cy="${e}" r="1.5" fill="#8ff3ff"/>`;
+          case "cyclops":
+            return `<circle cx="${t}" cy="${e}" r="3.3" fill="#2a2238"/><circle cx="${l(t + 1.1)}" cy="${e - 1.2}" r="1.2" fill="#fff"/><circle cx="${l(t - 1)}" cy="${e + 1.1}" r=".5" fill="#fff"/>`;
+          default:
+            return `<circle cx="${t}" cy="${e}" r="1.9" fill="#2a2238"/><circle cx="${l(t + 0.6)}" cy="${e - 0.7}" r=".65" fill="#fff"/>`;
         }
-        function b(r) {
-          let t = k(r);
-          return `${t.body}.${t.top}.${t.eyes}`;
+      }
+      function A(n, t, e, r) {
+        let c = t.eye,
+          f = `stroke="${n.eyes === "visor" ? "#8ff3ff" : "#2a2238"}" stroke-width="1.15" fill="none" stroke-linecap="round" stroke-linejoin="round"`,
+          g = n.eyes === "cyclops",
+          h = g ? 2.6 : 1.7,
+          k = g || n.eyes === "visor",
+          d =
+            n.eyes === "visor"
+              ? `<rect x="${l(16 - n.gap - 3.2)}" y="${c - 2.7}" width="${l(2 * n.gap + 6.4)}" height="5.4" rx="2.7" fill="#2a2238"/>`
+              : "",
+          a = (o) => e.map(o).join(""),
+          u = (o, s = "") =>
+            `<g class="bf-look"${s}><g class="bf-blink" style="animation-delay:-${n.blink}s">${o}</g></g>`,
+          y = (o, s) =>
+            k
+              ? ""
+              : a(
+                  (b) =>
+                    `<path d="M${l(b - 1.7)} ${l(c - o + (b < 16 ? -s : s))}L${l(b + 1.7)} ${l(c - o + (b < 16 ? s : -s))}" stroke="#2a2238" stroke-width="1" stroke-linecap="round"/>`,
+                );
+        switch (r) {
+          case "idle":
+            return d + a((o) => `<path d="M${l(o - h)} ${c}q${h} 1.5 ${l(2 * h)} 0" ${f}/>`);
+          case "done":
+            return d + a((o) => `<path d="M${l(o - h)} ${c + 0.7}q${h}-2.4 ${l(2 * h)} 0" ${f}/>`);
+          case "failed":
+            return (
+              d +
+              (g
+                ? `<path d="M${e[0] - 2} ${c - 2}l4 4m0-4l-4 4" ${f} stroke-width="1.4"/>`
+                : a((o) => {
+                    let s = o <= 16 ? 1 : -1;
+                    return `<path d="M${l(o - s * 1.3)} ${c - 1.5}l${s * 2.3} 1.5l${-s * 2.3} 1.5" ${f}/>`;
+                  })) +
+              `<path class="bf-tear" d="M${l(e[0] - (g ? 2.4 : 1))} ${c + 2}q-1 1.6 0 2.3q1-.7 0-2.3z" fill="#7cc8ff"/>`
+            );
+          case "waiting":
+            return (
+              d +
+              u(
+                a(
+                  (o) =>
+                    `<g transform="translate(${o} ${c}) scale(1.18) translate(${-o} ${-c})">${m(n, o, c)}</g>`,
+                ),
+              ) +
+              (k ? "" : a((o) => `<path d="M${l(o - 1.6)} ${c - 3.7}q1.6-1.2 3.2 0" ${f}/>`))
+            );
+          case "working":
+            return d + u(a((o) => m(n, o, c + 0.4))) + y(3.3, 0.5);
+          case "thinking":
+            return (
+              d +
+              u(
+                a((o) => m(n, o, c)),
+                ' transform="translate(.6 -.7)"',
+              )
+            );
+          default:
+            return d + a((o) => m(n, o, c));
         }
-        function F(r) {
-          let t = new Set(r.map(b)),
-            e = "";
-          for (let c = 0; c < 64; c++)
-            if (((e = Math.random().toString(36).slice(2, 10)), !t.has(b(e)))) break;
-          return e;
+      }
+      function U(n, t, e) {
+        if (e === "thinking")
+          return `<path d="M15.4 ${t + 0.4}q1.2.5 2.6-.4" stroke="#2a2238" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
+        if (e === "waiting")
+          return `<ellipse cx="16" cy="${t + 0.3}" rx=".9" ry="1.2" fill="#2a2238"/>`;
+        if (e === "failed")
+          return `<path d="M14.4 ${t + 1.1}q1.6-1.4 3.2 0" stroke="#2a2238" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
+        if (e === "done" || n.mouth === "grin")
+          return `<path d="M14 ${t - 0.4}h4q-.2 2.6-2 2.6t-2-2.6z" fill="#2a2238"/><ellipse cx="16" cy="${t + 1.4}" rx=".95" ry=".55" fill="#ff8fb1"/>`;
+        switch (n.mouth) {
+          case "cat":
+            return `<path d="M14 ${t}q1 1.1 2 0q1 1.1 2 0" stroke="#2a2238" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
+          case "o":
+            return `<ellipse cx="16" cy="${t + 0.2}" rx=".8" ry=".95" fill="#2a2238"/>`;
+          case "tiny":
+            return `<path d="M15.2 ${t + 0.3}h1.6" stroke="#2a2238" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
+          default:
+            return `<path d="M14.3 ${t}q1.7 1.5 3.4 0" stroke="#2a2238" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
         }
-        function T(r) {
-          return r.mascot && r.mascot !== "face" ? r.mascot : (r.id ?? "");
+      }
+      function G(n) {
+        let t = (e, r, c, p) =>
+          `<path class="bf-tw ${p}" d="M${e} ${r - c}Q${e} ${r} ${e + c} ${r}Q${e} ${r} ${e} ${r + c}Q${e} ${r} ${e - c} ${r}Q${e} ${r} ${e} ${r - c}Z" fill="currentColor"/>`;
+        switch (n) {
+          case "idle":
+            return '<text class="bf-z" x="22.6" y="10" font-size="7" font-weight="800" fill="currentColor">z</text><text class="bf-z bf-z2" x="26.6" y="6" font-size="5.5" font-weight="800" fill="currentColor">z</text>';
+          case "thinking":
+            return '<circle class="bf-d bf-d1" cx="22.8" cy="8.2" r=".8" fill="currentColor"/><circle class="bf-d bf-d2" cx="25.4" cy="5.8" r="1.1" fill="currentColor"/><circle class="bf-d bf-d3" cx="28.6" cy="3.2" r="1.6" fill="currentColor"/>';
+          case "done":
+            return t(26.5, 6, 2.6, "") + t(5.5, 7, 1.8, "bf-tw2");
+          default:
+            return "";
         }
-        var l = (r) => Math.round(r * 100) / 100;
-        function E(r, t) {
-          let { top: e, half: c } = t,
-            n = r.accent,
-            h = (s) =>
-              `<path d="M16 ${e + 0.5}V${s}" stroke="#2a2238" stroke-width="1.2" stroke-linecap="round"/>`;
-          switch (r.top) {
-            case "antenna":
-              return [
-                h(e - 3.4) +
-                  `<circle class="bf-glow" cx="16" cy="${e - 4.6}" r="1.7" fill="${n}"/>`,
-                "",
-              ];
-            case "heart": {
-              let s = e - 5;
-              return [
-                h(e - 3.4) +
-                  `<path class="bf-glow" d="M16 ${s + 1.9}C13 ${s} 13.6 ${s - 2.5} 16 ${s - 1}C18.4 ${s - 2.5} 19 ${s} 16 ${s + 1.9}Z" fill="${n}"/>`,
-                "",
-              ];
-            }
-            case "twin":
-              return [
-                `<path d="M13.6 ${e + 1}L11.6 ${e - 2.6}M18.4 ${e + 1}L20.4 ${e - 2.6}" stroke="#2a2238" stroke-width="1.1" stroke-linecap="round"/><circle class="bf-glow" cx="11.3" cy="${e - 3.4}" r="1.3" fill="${n}"/><circle class="bf-glow" cx="20.7" cy="${e - 3.4}" r="1.3" fill="${n}"/>`,
-                "",
-              ];
-            case "cat": {
-              let s = (i) =>
-                `<path d="M${l(16 + i * c * 0.9)} ${e + 5}L${l(16 + i * c * 0.72)} ${e - 3}L${l(16 + i * c * 0.15)} ${e + 1.5}Z" fill="${r.tint}"/><path d="M${l(16 + i * c * 0.74)} ${e + 3}L${l(16 + i * c * 0.68)} ${e - 1}L${l(16 + i * c * 0.38)} ${e + 1.8}Z" fill="${n}" opacity=".55"/>`;
-              return [s(-1) + s(1), ""];
-            }
-            case "bunny": {
-              let s = (i) => {
-                let p = 16 + i * 3.6,
-                  f = `transform="rotate(${i * 10} ${p} ${e - 2})"`;
-                return `<ellipse cx="${p}" cy="${e - 2}" rx="2.3" ry="5" fill="${r.tint}" ${f}/><ellipse cx="${p}" cy="${e - 1.6}" rx="1" ry="3.3" fill="${n}" opacity=".5" ${f}/>`;
-              };
-              return [s(-1) + s(1), ""];
-            }
-            case "sprout":
-              return [
-                `<path d="M16 ${e + 0.5}V${e - 2.4}" stroke="#3daa6a" stroke-width="1.1" stroke-linecap="round"/><path d="M16 ${e - 2.4}q-3.2-.4-3.6-3.2q3-.2 3.6 3.2Z" fill="#4cc47e"/><path d="M16 ${e - 2}q2.8-.2 3.4-2.8q-2.8-.4-3.4 2.8Z" fill="#6bd895"/>`,
-                "",
-              ];
-            case "bow": {
-              let s = l(16 + c * 0.5),
-                i = e + 2.4;
-              return [
-                "",
-                `<path d="M${s} ${i}l-3-1.8v3.6zM${s} ${i}l3-1.8v3.6z" fill="${n}"/><circle cx="${s}" cy="${i}" r="1" fill="${n}"/>`,
-              ];
-            }
-            case "curl":
-              return [
-                "",
-                `<path d="M16 ${e + 0.6}c-.2-2 .6-3.6 2.4-3.6c1 0 1.4 1.2.4 1.6" stroke="#2a2238" stroke-width="1.1" fill="none" stroke-linecap="round"/>`,
-              ];
-            case "propeller":
-              return [
-                "",
-                `<path d="M12 ${e + 1.8}a4 3.4 0 0 1 8 0z" fill="${n}"/><path d="M16 ${e - 1.4}v-1.4" stroke="#2a2238" stroke-width="1"/><g class="bf-prop"><ellipse cx="16" cy="${e - 3}" rx="3.4" ry=".8" fill="#2a2238"/></g>`,
-              ];
-            default:
-              return ["", ""];
-          }
-        }
-        function g(r, t, e) {
-          switch (r.eyes) {
-            case "big":
-              return `<circle cx="${t}" cy="${e}" r="2.6" fill="#2a2238"/><circle cx="${l(t + 0.9)}" cy="${e - 1}" r="1" fill="#fff"/><circle cx="${l(t - 0.8)}" cy="${e + 0.9}" r=".45" fill="#fff"/>`;
-            case "oval":
-              return `<ellipse cx="${t}" cy="${e}" rx="1.6" ry="2.3" fill="#2a2238"/><ellipse cx="${l(t + 0.5)}" cy="${e - 0.9}" rx=".55" ry=".7" fill="#fff"/>`;
-            case "button":
-              return `<circle cx="${t}" cy="${e}" r="1.35" fill="#2a2238"/>`;
-            case "visor":
-              return `<circle cx="${t}" cy="${e}" r="1.5" fill="#8ff3ff"/>`;
-            case "cyclops":
-              return `<circle cx="${t}" cy="${e}" r="3.3" fill="#2a2238"/><circle cx="${l(t + 1.1)}" cy="${e - 1.2}" r="1.2" fill="#fff"/><circle cx="${l(t - 1)}" cy="${e + 1.1}" r=".5" fill="#fff"/>`;
-            default:
-              return `<circle cx="${t}" cy="${e}" r="1.9" fill="#2a2238"/><circle cx="${l(t + 0.6)}" cy="${e - 0.7}" r=".65" fill="#fff"/>`;
-          }
-        }
-        function j(r, t, e, c) {
-          let n = t.eye,
-            s = `stroke="${r.eyes === "visor" ? "#8ff3ff" : "#2a2238"}" stroke-width="1.15" fill="none" stroke-linecap="round" stroke-linejoin="round"`,
-            i = r.eyes === "cyclops" ? 2.6 : 1.7,
-            p =
-              r.eyes === "visor"
-                ? `<rect x="${l(16 - r.gap - 3.2)}" y="${n - 2.7}" width="${l(2 * r.gap + 6.4)}" height="5.4" rx="2.7" fill="#2a2238"/>`
-                : "",
-            f = (o) => e.map(o).join(""),
-            d = (o, a = "") =>
-              `<g class="bf-look"${a}><g class="bf-blink" style="animation-delay:-${r.blink}s">${o}</g></g>`,
-            y = (o, a) =>
-              r.eyes === "visor"
-                ? ""
-                : f(
-                    (u) =>
-                      `<path d="M${l(u - 1.7)} ${l(n - o + (u < 16 || e.length === 1 ? -a : a))}L${l(u + 1.7)} ${l(n - o + (u < 16 || e.length === 1 ? a : -a))}" stroke="#2a2238" stroke-width="1" stroke-linecap="round"/>`,
-                  );
-          switch (c) {
-            case "idle":
-              return p + f((o) => `<path d="M${l(o - i)} ${n}q${i} 1.5 ${l(2 * i)} 0" ${s}/>`);
-            case "done":
-              return (
-                p + f((o) => `<path d="M${l(o - i)} ${n + 0.7}q${i}-2.4 ${l(2 * i)} 0" ${s}/>`)
-              );
-            case "failed":
-              return (
-                p +
-                f((o) => {
-                  let a = o <= 16 ? 1 : -1;
-                  return `<path d="M${l(o - a * 1.3)} ${n - 1.5}l${a * 2.3} 1.5l${-a * 2.3} 1.5" ${s}/>`;
-                }) +
-                `<path class="bf-tear" d="M${l(e[0] - 1)} ${n + 2}q-1 1.6 0 2.3q1-.7 0-2.3z" fill="#7cc8ff"/>`
-              );
-            case "waiting":
-              return (
-                p +
-                d(
-                  f(
-                    (o) =>
-                      `<g transform="translate(${o} ${n}) scale(1.18) translate(${-o} ${-n})">${g(r, o, n)}</g>`,
-                  ),
-                ) +
-                (r.eyes === "visor"
-                  ? ""
-                  : f((o) => `<path d="M${l(o - 1.6)} ${n - 3.7}q1.6-1.2 3.2 0" ${s}/>`))
-              );
-            case "working":
-              return p + d(f((o) => g(r, o, n + 0.4))) + y(3.3, 0.5);
-            case "thinking":
-              return (
-                p +
-                d(
-                  f((o) => g(r, o, n)),
-                  ' transform="translate(.6 -.7)"',
+      }
+      var Q = new Set(["waiting", "done", "failed"]);
+      function D(n, t, e) {
+        let r = M(n),
+          c = I[r.body],
+          p = r.eyes === "cyclops",
+          f = p ? 0 : Math.min(r.gap, c.half - 3.2),
+          g = p ? [16] : [l(16 - f), l(16 + f)],
+          h = c.eye + (p ? 5 : 4.2),
+          [k, d] = Z(r, c, e),
+          a = Math.min(p ? 5.6 : f + 2.8, c.half - 1.8),
+          u = Q.has(t)
+            ? [-1, 1]
+                .map(
+                  (i) =>
+                    `<ellipse class="bf-blush" cx="${l(16 + i * a)}" cy="${c.eye + 2.5}" rx="1.6" ry="1" fill="#ff8fb1" opacity=".6"/>`,
                 )
-              );
-            default:
-              return p + f((o) => g(r, o, n));
-          }
-        }
-        function Z(r, t, e) {
-          if (e === "thinking")
-            return `<path d="M15.4 ${t + 0.4}q1.2.5 2.6-.4" stroke="#2a2238" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
-          if (e === "waiting")
-            return `<ellipse cx="16" cy="${t + 0.3}" rx=".9" ry="1.2" fill="#2a2238"/>`;
-          if (e === "failed")
-            return `<path d="M14.4 ${t + 1.1}q1.6-1.4 3.2 0" stroke="#2a2238" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
-          if (e === "done" || r.mouth === "grin")
-            return `<path d="M14 ${t - 0.4}h4q-.2 2.6-2 2.6t-2-2.6z" fill="#2a2238"/><ellipse cx="16" cy="${t + 1.4}" rx=".95" ry=".55" fill="#ff8fb1"/>`;
-          switch (r.mouth) {
-            case "cat":
-              return `<path d="M14 ${t}q1 1.1 2 0q1 1.1 2 0" stroke="#2a2238" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
-            case "o":
-              return `<ellipse cx="16" cy="${t + 0.2}" rx=".8" ry=".95" fill="#2a2238"/>`;
-            case "fang":
-              return `<path d="M14.3 ${t}q1.7 1.5 3.4 0" stroke="#2a2238" stroke-width="1.1" fill="none" stroke-linecap="round"/><path d="M14.9 ${t + 0.55}l.5 1 .5-.75z" fill="#fff" stroke="#2a2238" stroke-width=".35"/>`;
-            case "tiny":
-              return `<path d="M15.2 ${t + 0.3}h1.6" stroke="#2a2238" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
-            default:
-              return `<path d="M14.3 ${t}q1.7 1.5 3.4 0" stroke="#2a2238" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
-          }
-        }
-        function C(r) {
-          let t = (e, c, n, h) =>
-            `<path class="bf-tw ${h}" d="M${e} ${c - n}Q${e} ${c} ${e + n} ${c}Q${e} ${c} ${e} ${c + n}Q${e} ${c} ${e - n} ${c}Q${e} ${c} ${e} ${c - n}Z" fill="#fff"/>`;
-          switch (r) {
-            case "idle":
-              return '<text class="bf-z" x="22.6" y="10" font-size="7" font-weight="800" fill="#fff">z</text><text class="bf-z bf-z2" x="26.6" y="6" font-size="5.5" font-weight="800" fill="#fff">z</text>';
-            case "working":
-              return '<g class="bf-gear"><circle cx="26.6" cy="5.4" r="2.9" fill="none" stroke="#fff" stroke-width="1.8" stroke-dasharray="1.52 1.52"/><circle cx="26.6" cy="5.4" r="2.1" fill="#fff"/><circle cx="26.6" cy="5.4" r=".9" fill="#6b5aa6"/></g>';
-            case "thinking":
-              return '<circle class="bf-d bf-d1" cx="22.8" cy="8.2" r=".8" fill="#fff"/><circle class="bf-d bf-d2" cx="25.4" cy="5.8" r="1.1" fill="#fff"/><circle class="bf-d bf-d3" cx="28.6" cy="3.2" r="1.6" fill="#fff"/>';
-            case "waiting":
-              return '<g class="bf-bang"><circle cx="27" cy="5" r="3.6" fill="#ffb43d" stroke="#fff" stroke-width=".8"/><path d="M27 3.1v2.5" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/><circle cx="27" cy="7.2" r=".75" fill="#fff"/></g>';
-            case "done":
-              return t(26.5, 6, 2.6, "") + t(5.5, 7, 1.8, "bf-tw2");
-            default:
-              return "";
-          }
-        }
-        function A(r, t) {
-          let e = k(r),
-            c = M[e.body],
-            n = e.eyes === "cyclops" ? 0 : Math.min(e.gap, c.half - 3.2),
-            h = e.eyes === "cyclops" ? [16] : [l(16 - n), l(16 + n)],
-            s = c.eye + (e.eyes === "cyclops" ? 5 : 4.2),
-            [i, p] = E(e, c),
-            f = Math.min(n + 2.8, c.half - 1.8),
-            d =
-              e.cheeks && e.eyes !== "cyclops"
-                ? [-1, 1]
-                    .map(
-                      (a) =>
-                        `<ellipse cx="${l(16 + a * f)}" cy="${c.eye + 2.5}" rx="1.6" ry="1" fill="#ff8fb1" opacity=".55"/>`,
-                    )
-                    .join("")
-                : "",
-            y = "",
-            o = "";
-          if (e.mark === "freckles")
+                .join("")
+            : "",
+          y = "",
+          o = "",
+          s = c.eye + 2.5;
+        switch (r.mark) {
+          case "freckles":
             y = [-1, 1]
-              .map((a) =>
+              .map((i) =>
                 [0, 1, 2]
                   .map(
-                    (u) =>
-                      `<circle cx="${l(16 + a * (f - 0.8 + u * 0.8))}" cy="${l(c.eye + 2.3 + (u % 2) * 0.7)}" r=".35" fill="#2a2238" opacity=".45"/>`,
+                    (B) =>
+                      `<circle cx="${l(16 + i * (a - 0.8 + B * 0.8))}" cy="${l(c.eye + 2.3 + (B % 2) * 0.7)}" r=".35" fill="#2a2238" opacity=".45"/>`,
                   )
                   .join(""),
               )
               .join("");
-          if (e.mark === "bolts")
+            break;
+          case "bolts":
             o = [-1, 1]
               .map(
-                (a) =>
-                  `<circle cx="${l(16 + a * c.half)}" cy="${c.eye + 1}" r="1.5" fill="${e.accent}"/>`,
+                (i) =>
+                  `<circle cx="${l(16 + i * c.half)}" cy="${c.eye + 1}" r="1.5" fill="${r.accent}"/>`,
               )
               .join("");
-          if (e.mark === "gem" && e.top !== "propeller")
-            y = `<path d="M16 ${c.top + 2}l1.3 1.4-1.3 1.4-1.3-1.4z" fill="${e.accent}"/>`;
-          return `<svg viewBox="0 0 32 32" class="bf" xmlns="http://www.w3.org/2000/svg"><g class="bf-body">${i}${o}<g fill="${e.tint}">${c.shape}</g><ellipse cx="${l(16 - c.half * 0.45)}" cy="${c.top + 3.4}" rx="2.4" ry="1.3" fill="#fff" opacity=".7" transform="rotate(-25 ${l(16 - c.half * 0.45)} ${c.top + 3.4})"/>${p}${d}${y}${j(e, c, h, t)}${Z(e, s, t)}</g>${C(t)}</svg>`;
+            break;
+          case "gem":
+            if (!F.has(r.top))
+              y = `<path d="M16 ${c.top + 2}l1.3 1.4-1.3 1.4-1.3-1.4z" fill="${r.accent}"/>`;
+            break;
+          case "whiskers":
+            y = [-1, 1]
+              .map(
+                (i) =>
+                  `<path d="M${l(16 + i * (a + 0.6))} ${s - 0.5}l${i * 3} -.7M${l(16 + i * (a + 0.6))} ${s + 0.5}l${i * 3} .7" stroke="#2a2238" stroke-width=".5" stroke-linecap="round" opacity=".55"/>`,
+              )
+              .join("");
+            break;
         }
-        window.BF = w;
-      })();
+        let b = l(16 - c.ear[0] * 0.85),
+          w = l(c.ear[1] + 1.6);
+        return `<svg viewBox="0 0 32 32" class="bf" xmlns="http://www.w3.org/2000/svg"><g class="bf-body">${k}${o}<g fill="none" stroke="${e.edge}" stroke-width="1.6" stroke-linejoin="round">${c.shape}</g><g fill="${e.body}">${c.shape}</g><ellipse cx="${b}" cy="${w}" rx="2.4" ry="1.3" fill="#fff" opacity=".7" transform="rotate(-25 ${b} ${w})"/>${d}${y}${u}${A(r, c, g, t)}${U(r, h, t)}</g>${G(t)}</svg>`;
+      }
+      window.BF = S;
       (function () {
-        if (window.__bfMock) return;
-        window.__bfMock = 1;
+        if (window.__bfMock2) return;
+        window.__bfMock2 = 1;
         var st = document.createElement("style");
         st.textContent =
-          '.bf { width: 100%; height: 100%; overflow: visible; } .bf [class] { transform-box: fill-box; } .bf-body { transform-origin: 50% 100%; } .bf-blink { transform-origin: 50% 50%; animation: bf-blink 4.6s infinite; } @keyframes bf-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } } [data-mood="idle"] .bf-body { animation: bf-breathe 3.6s ease-in-out infinite; } @keyframes bf-breathe { 50% { transform: scale(1.025, 0.965); } } .bf-z { opacity: 0; animation: bf-z 3s ease-out infinite; } .bf-z2 { animation-delay: 1.5s; } @keyframes bf-z { 0% { opacity: 0; transform: translate(0, 0) scale(0.7); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(2px, -3px) scale(1); } } [data-mood="working"] .bf-body { animation: bf-bob 0.5s ease-in-out infinite alternate; } @keyframes bf-bob { to { transform: translateY(-0.8px); } } [data-mood="working"] .bf-look { animation: bf-scan 1.6s ease-in-out infinite; } @keyframes bf-scan { 0%, 100% { transform: translateX(-0.7px); } 50% { transform: translateX(0.7px); } } [data-mood="working"] .bf-glow, [data-mood="thinking"] .bf-glow { animation: bf-glow 0.8s ease-in-out infinite alternate; } @keyframes bf-glow { to { opacity: 0.45; } } .bf-gear { transform-origin: 50% 50%; animation: bf-spin 2.4s linear infinite; } @keyframes bf-spin { to { transform: rotate(360deg); } } [data-mood="working"] .bf-prop, [data-mood="done"] .bf-prop { transform-origin: 50% 50%; animation: bf-prop 0.3s linear infinite; } @keyframes bf-prop { 50% { transform: scaleX(0.15); } } [data-mood="thinking"] .bf-body { animation: bf-tilt 3s ease-in-out infinite; } @keyframes bf-tilt { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(3deg); } } .bf-d { animation: bf-dot 1.5s infinite; } .bf-d2 { animation-delay: 0.2s; } .bf-d3 { animation-delay: 0.4s; } @keyframes bf-dot { 0%, 100% { opacity: 0.25; } 40% { opacity: 1; } } [data-mood="waiting"] .bf-body { animation: bf-hop 1.8s ease-in-out infinite; } @keyframes bf-hop { 0%, 60%, 100% { transform: translateY(0) scale(1); } 68% { transform: translateY(0) scale(1.06, 0.92); } 78% { transform: translateY(-2.2px) scale(0.96, 1.05); } 88% { transform: translateY(0) scale(1.03, 0.97); } } .bf-bang { transform-origin: 50% 100%; animation: bf-bang 1.8s ease-in-out infinite; } @keyframes bf-bang { 0%, 60%, 100% { transform: rotate(0); } 70% { transform: rotate(-12deg); } 80% { transform: rotate(10deg); } 90% { transform: rotate(-4deg); } } [data-mood="done"] .bf-body { animation: bf-sway 2.4s ease-in-out infinite; } @keyframes bf-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } } .bf-tw { transform-origin: 50% 50%; animation: bf-tw 1.6s ease-in-out infinite; } .bf-tw2 { animation-delay: 0.8s; } @keyframes bf-tw { 0%, 100% { transform: scale(0.3); opacity: 0.3; } 50% { transform: scale(1); opacity: 1; } } [data-mood="failed"] { filter: saturate(0.45); } [data-mood="failed"] .bf-body { animation: bf-slump 2.6s ease-in-out infinite; } @keyframes bf-slump { 0%, 100% { transform: translateY(0.6px) rotate(-5deg); } 50% { transform: translateY(0.9px) rotate(-6.5deg); } } .bf-tear { animation: bf-tear 2s ease-in infinite; } @keyframes bf-tear { 0% { opacity: 0; transform: translateY(-1px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(4px); } } @media (prefers-reduced-motion: reduce) { .bf, .bf * { animation: none !important; } } .av svg.bf{width:100%;height:100%}';
+          '.bf { width: 100%; height: 100%; overflow: visible; } .bf [class] { transform-box: fill-box; } .bf-body { transform-origin: 50% 100%; } .bf-blink { transform-origin: 50% 50%; animation: bf-blink 4.6s infinite; } @keyframes bf-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } } [data-mood="idle"] .bf-body { animation: bf-breathe 3.6s ease-in-out infinite; } @keyframes bf-breathe { 50% { transform: scale(1.025, 0.965); } } .bf-z { opacity: 0; animation: bf-z 3s ease-out infinite; } .bf-z2 { animation-delay: 1.5s; } @keyframes bf-z { 0% { opacity: 0; transform: translate(0, 0) scale(0.7); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(2px, -3px) scale(1); } } [data-mood="working"] .bf-body { animation: bf-bob 0.5s ease-in-out infinite alternate; } @keyframes bf-bob { to { transform: translateY(-0.8px); } } [data-mood="working"] .bf-look { animation: bf-scan 1.6s ease-in-out infinite; } @keyframes bf-scan { 0%, 100% { transform: translateX(-0.7px); } 50% { transform: translateX(0.7px); } } [data-mood="working"] .bf-glow, [data-mood="thinking"] .bf-glow { animation: bf-glow 0.8s ease-in-out infinite alternate; } @keyframes bf-glow { to { opacity: 0.45; } } .bf-prop { transform-origin: 50% 50%; } [data-mood="working"] .bf-prop, [data-mood="done"] .bf-prop { animation: bf-prop 0.3s linear infinite; } [data-mood="thinking"] .bf-prop { animation: bf-prop 1.2s linear infinite; } [data-mood="waiting"] .bf-prop { animation: bf-prop 0.6s linear infinite; } @keyframes bf-prop { 50% { transform: scaleX(0.15); } } [data-mood="thinking"] .bf-body { animation: bf-tilt 3s ease-in-out infinite; } @keyframes bf-tilt { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(3deg); } } .bf-d { animation: bf-dot 1.5s infinite; } .bf-d2 { animation-delay: 0.2s; } .bf-d3 { animation-delay: 0.4s; } @keyframes bf-dot { 0%, 100% { opacity: 0.25; } 40% { opacity: 1; } } [data-mood="waiting"] .bf-body { animation: bf-hop 1.8s ease-in-out infinite; } @keyframes bf-hop { 0%, 60%, 100% { transform: translateY(0) scale(1); } 68% { transform: translateY(0) scale(1.06, 0.92); } 78% { transform: translateY(-2.2px) scale(0.96, 1.05); } 88% { transform: translateY(0) scale(1.03, 0.97); } } [data-mood="done"] .bf-body { animation: bf-sway 2.4s ease-in-out infinite; } @keyframes bf-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } } .bf-tw { transform-origin: 50% 50%; animation: bf-tw 1.6s ease-in-out infinite; } .bf-tw2 { animation-delay: 0.8s; } @keyframes bf-tw { 0%, 100% { transform: scale(0.3); opacity: 0.3; } 50% { transform: scale(1); opacity: 1; } } [data-mood="failed"] .bf { filter: saturate(0.45); } [data-mood="failed"] .bf-body { animation: bf-slump 2.6s ease-in-out infinite; } @keyframes bf-slump { 0%, 100% { transform: translateY(0.6px) rotate(-5deg); } 50% { transform: translateY(0.9px) rotate(-6.5deg); } } .bf-tear { animation: bf-tear 2s ease-in infinite; } @keyframes bf-tear { 0% { opacity: 0; transform: translateY(-1px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(4px); } } .bf-top, .bf-ear { transform-origin: 50% 100%; } [data-mood="working"] .bf-top { animation: bf-top-work 0.5s ease-in-out infinite alternate; } @keyframes bf-top-work { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } } [data-mood="working"] .bf-ear { animation: bf-ear-twitch 1.4s ease-in-out infinite; } @keyframes bf-ear-twitch { 0%, 70%, 100% { transform: rotate(0); } 80% { transform: rotate(-12deg); } 90% { transform: rotate(6deg); } } [data-mood="thinking"] .bf-top { animation: bf-top-think 3s ease-in-out infinite; } @keyframes bf-top-think { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(4deg); } } [data-mood="waiting"] .bf-top { animation: bf-top-wait 1.8s ease-in-out infinite; } @keyframes bf-top-wait { 0%, 60%, 100% { transform: translateY(0); } 74% { transform: translateY(-1.6px) scaleY(1.12); } 86% { transform: translateY(0.3px) scaleY(0.95); } } [data-mood="waiting"] .bf-glow { animation: bf-glow 0.4s ease-in-out infinite alternate; } .bf-blush { animation: bf-blush 0.6s ease-out; } @keyframes bf-blush { from { opacity: 0; } } @media (prefers-reduced-motion: reduce) { .bf, .bf * { animation: none !important; } } .av svg.bf{width:100%;height:100%} .av.bfa[data-tile="still"]{background:color-mix(in oklch,oklch(40% 0.01 250) 100%,transparent);color:oklch(75% 0.01 250)} .av.bfa[data-tile="idle"]{background:color-mix(in oklch,oklch(40% 0.01 250) 60%,transparent);color:oklch(75% 0.01 250)} .av.bfa[data-tile="working"]{background:color-mix(in oklch,oklch(70% 0.15 250) 15%,transparent);color:oklch(70% 0.15 250)} .av.bfa[data-tile="thinking"]{background:color-mix(in oklch,oklch(70% 0.18 300) 15%,transparent);color:oklch(70% 0.18 300)} .av.bfa[data-tile="waiting"]{background:color-mix(in oklch,oklch(75% 0.15 70) 20%,transparent);color:oklch(75% 0.15 70)} .av.bfa[data-tile="done"]{background:color-mix(in oklch,oklch(65% 0.15 145) 15%,transparent);color:oklch(65% 0.15 145)} .av.bfa[data-tile="failed"]{background:color-mix(in oklch,oklch(70% 0.2 25) 15%,transparent);color:oklch(70% 0.2 25)}';
         document.head.appendChild(st);
         var SEEDS = {
           c1: "scout",
@@ -4555,9 +4600,28 @@
           c5: "standup",
           c6: "triage",
         };
+        var PAINT = {
+          c1: { body: "#c3b1ff", edge: "#8b6cf0" },
+          c2: { body: "#ffbca6", edge: "#e07a5a" },
+          c3: { body: "#9fe6c8", edge: "#3fae86" },
+          c4: { body: "#b3d1ff", edge: "#5b8fe0" },
+          c5: { body: "#ffdf8a", edge: "#d9a520" },
+          c6: { body: "#ffb5dc", edge: "#d45d9f" },
+        };
+        var draw = BF.botFaceSvg;
+        BF.botFaceSvg = function (s, m, p) {
+          return draw(s, m, p || PAINT.c1);
+        };
         function apply() {
           document.querySelectorAll(".av").forEach(function (av) {
-            if (!av.querySelector('use[href="#face"]') || av.closest(".si")) return;
+            if (
+              av.closest(".si") ||
+              !(
+                av.querySelector('use[href="#face"]') ||
+                (av.querySelector("svg.bf") && !av.classList.contains("bfa"))
+              )
+            )
+              return;
             var c = (av.className.match(/\bc\d\b/) || ["c1"])[0];
             var ring = av.closest(".ring");
             var mood = ring
@@ -4568,7 +4632,9 @@
                 ? "idle"
                 : null;
             if (mood) av.setAttribute("data-mood", mood);
-            av.innerHTML = BF.botFaceSvg(SEEDS[c], mood);
+            av.classList.add("bfa");
+            av.setAttribute("data-tile", mood || "still");
+            av.innerHTML = BF.botFaceSvg(SEEDS[c], mood, PAINT[c]);
           });
         }
         apply();
