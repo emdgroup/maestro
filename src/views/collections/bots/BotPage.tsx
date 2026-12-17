@@ -101,7 +101,7 @@ function BotWelcome({
       <div className="mt-4 mb-3.5 flex flex-wrap justify-center gap-2">
         <Button size="sm" className="text-xs" disabled={talking} onClick={onTalk}>
           <MessageSquare className="size-3.5" />
-          Talk to {bot.name}
+          Talk to it
         </Button>
         <Button variant="outline" size="sm" className="text-xs" onClick={onNewAutomation}>
           <Plus className="size-3.5" />
@@ -423,7 +423,7 @@ export function BotPage({
           onClick={() => talkTo.talk(bot)}
         >
           <MessageSquare className="size-3.5" />
-          Talk to {bot.name}
+          Talk to it
         </Button>
       </div>
       <div className="flex items-center gap-3 px-4 pb-2 pt-3">

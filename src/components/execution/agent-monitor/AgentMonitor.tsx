@@ -51,16 +51,14 @@ import {
 } from "@/components/execution/activity/sessionRuntime";
 import { STAGE_NAMES } from "@/lib/default-profiles";
 import { useAgentProfilesQuery } from "@/services/project.service";
-import { useAutomationRunsQuery, useLookAroundQuery } from "@/services/automation.service";
+import { useAutomationRunsQuery } from "@/services/automation.service";
 import { useAsksQuery, useBotsQuery } from "@/services/bot.service";
 import { BotAvatar, LiveBotAvatar } from "@/components/common/BotAvatar";
 import { moodOfActivity } from "@/hooks/useBotMood";
 import { ACTIVITY_DOT } from "@/components/execution/shared/activityStatus";
 import { ElapsedTime } from "@/components/execution/shared/ElapsedTime";
-import { describeNextRun } from "@/lib/format-utils";
 import { useNavigate } from "@/store/navigationStore";
 import { homeChatOf, useTalkTo } from "@/hooks/useTalkTo";
-import { useNow } from "@/hooks/useNow";
 import { AgentIcon } from "@/components/common/AgentIcon";
 import { activityRank, groupSessions } from "./sessionGroups";
 
@@ -437,8 +435,6 @@ function BotRow({
 }) {
   const navigate = useNavigate();
   const ringClass = getAvatarRingClass(useSessionActivity(sessions[0]?.session_id));
-  const lookAround = useLookAroundQuery(projectId, bot.id).data ?? null;
-  const now = useNow(60_000);
   const waiting = sessions.filter((s) => rankOf(s) === 0).length + asks;
   const busy = sessions.find((s) => rankOf(s) === 1);
   const status =
@@ -446,10 +442,7 @@ function BotRow({
       ? waiting === 1
         ? "1 needs you"
         : `${waiting} need you`
-      : (botDoing(bot, busy, busy && runOf(busy)) ??
-        (lookAround?.enabled && lookAround.next_due_at
-          ? `Idle · next patrol ${describeNextRun(new Date(lookAround.next_due_at), new Date(now))}`
-          : "Idle"));
+      : (botDoing(bot, busy, busy && runOf(busy)) ?? "Idle");
   return (
     <li
       data-bot-row={bot.id}
