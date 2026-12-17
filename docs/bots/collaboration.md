@@ -228,6 +228,10 @@ Protocol: `HandOff`, `ListHandOffs` and `CancelHandOff` requests, `HandOffsChang
 - **Assigning a task to a bot means the bot owns it**: it sets `tasks.bot_id` and the bot's agent
   and model. Revised after the phase A review: assigning hands nothing off. The bot waits for the
   task to be executed and hears of it when it reaches Review or Done, as with any task it owns.
+  The card shows the owning bot's face in the corner where the agent's icon was.
+- **`@` in a task's thread only once the task has run** (decided at the phase A review). Before
+  that the thread holds nothing to ask about, and a new task goes to a bot with Assign. "Has run"
+  means the thread holds an entry not written by the user.
 - **No team notes.** Sync, when it comes (C), is the colleagues section in the preamble only.
 - **Guardrails as proposed**: depth 3, 3 open hand-offs per bot, 6 per pair of bots per hour, and
   Takes work from other bots on by default.
@@ -253,8 +257,8 @@ Daemon:
 App:
 
 - Commands `hand_off`, `list_hand_offs`, `set_task_bot`, the `hand-offs-changed` event.
-- The task thread's note box offers the project's bots on `@`; posting hands the note off to each bot
-  still named in it. A bot at work on the task shows under the thread until it replies. A bot's entry
+- The task thread's note box offers the project's bots on `@`, once the task has run; posting hands
+  the note off to each bot still named in it. A bot at work on the task shows under the thread until it replies. A bot's entry
   shows its face and name.
 - The task's detail gets an Assign to bot picker.
 - A run started by a hand-off is labelled Hand-off on the bot's page.

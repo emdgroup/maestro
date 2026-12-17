@@ -100,7 +100,11 @@ function Entry({ comment, bots }: { comment: TaskComment; bots: readonly BotReco
  */
 export function OutcomeThread({ projectId, taskId }: { projectId: number; taskId: number }) {
   const { data: comments = [], isLoading } = useTaskCommentsQuery(projectId, taskId);
-  const { data: bots = [] } = useBotsQuery(projectId);
+  const { data: projectBots = [] } = useBotsQuery(projectId);
+  // `@` hands work to a bot only once the task has run: before that, the task is given to a bot
+  // with Assign, and the thread holds nothing to ask about.
+  const ran = comments.some((comment) => comment.author !== "user");
+  const bots = ran ? projectBots : [];
   const { data: handOffs = [] } = useHandOffsQuery(projectId);
   const addNote = useAddTaskNoteMutation();
   const handOff = useHandOffMutation();
@@ -109,7 +113,7 @@ export function OutcomeThread({ projectId, taskId }: { projectId: number; taskId
   const [highlight, setHighlight] = useState(0);
   const [closed, setClosed] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
-  const working = bots.filter((bot) =>
+  const working = projectBots.filter((bot) =>
     handOffs.some((h) => h.bot_id === bot.id && h.task_id === taskId && h.status === "working"),
   );
 
@@ -158,7 +162,7 @@ export function OutcomeThread({ projectId, taskId }: { projectId: number; taskId
       ) : (
         <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pr-1">
           {comments.map((comment) => (
-            <Entry key={comment.id} comment={comment} bots={bots} />
+            <Entry key={comment.id} comment={comment} bots={projectBots} />
           ))}
         </div>
       )}
