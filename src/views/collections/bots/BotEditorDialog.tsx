@@ -144,20 +144,18 @@ export function BotFields({
   return (
     <div className="min-w-0 space-y-4">
       <div className="flex items-center gap-4">
-        <div className="flex flex-col items-center gap-1">
+        <button
+          type="button"
+          aria-label="Draw another face"
+          title="Draw another face"
+          onClick={newFace}
+          className="group relative shrink-0 rounded-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
           <BotAvatar bot={bot} size="lg" />
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-7 gap-1 px-2 text-xs"
-            title="Draw another face"
-            onClick={newFace}
-          >
-            <Dices className="size-3.5" />
-            Shuffle
-          </Button>
-        </div>
+          <span className="absolute inset-0 grid place-items-center rounded-[13px] bg-background/60 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+            <Dices className="size-5" />
+          </span>
+        </button>
         <label className="block min-w-0 flex-1 space-y-1">
           <span className="field-label">Name</span>
           <Input

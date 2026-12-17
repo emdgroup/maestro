@@ -1220,6 +1220,27 @@
       .opt2 .faint {
         font-size: 11.5px;
       }
+      .shuf {
+        position: relative;
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+        border-radius: 13px;
+      }
+      .shuf span {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        border-radius: 13px;
+        background: color-mix(in oklch, var(--bg, #1b1a22) 60%, transparent);
+        opacity: 0;
+        transition: opacity 0.15s;
+      }
+      .shuf:hover span {
+        opacity: 1;
+      }
       .colors {
         display: flex;
         gap: 6px;
@@ -2750,13 +2771,13 @@
                     </div>
                     <div>
                       <div class="fl">Picture</div>
-                      <div class="colors" style="align-items: center">
+                      <button class="shuf" title="Draw another face">
                         <div class="av c1" style="width: 48px; height: 48px; border-radius: 13px">
                           <svg><use href="#face" /></svg>
                         </div>
-                        <button class="btn ghost sm" title="Draw another face">
-                          <svg
-                            class="i s"
+                        <span
+                          ><svg
+                            class="i"
                             viewBox="0 0 24 24"
                             fill="none"
                             stroke="currentColor"
@@ -2766,9 +2787,8 @@
                             <circle cx="8.5" cy="8.5" r="1" fill="currentColor" />
                             <circle cx="15.5" cy="15.5" r="1" fill="currentColor" />
                             <circle cx="12" cy="12" r="1" fill="currentColor" /></svg
-                          >Shuffle
-                        </button>
-                      </div>
+                        ></span>
+                      </button>
                     </div>
                   </div>
                   <div class="fl">Who it is and what it does</div>
@@ -4022,13 +4042,13 @@
             </div>
             <div>
               <div class="fl">Picture</div>
-              <div class="colors" style="align-items: center">
+              <button class="shuf" title="Draw another face">
                 <div class="av c1" style="width: 48px; height: 48px; border-radius: 13px">
                   <svg><use href="#face" /></svg>
                 </div>
-                <button class="btn ghost sm" title="Draw another face">
-                  <svg
-                    class="i s"
+                <span
+                  ><svg
+                    class="i"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
@@ -4038,9 +4058,8 @@
                     <circle cx="8.5" cy="8.5" r="1" fill="currentColor" />
                     <circle cx="15.5" cy="15.5" r="1" fill="currentColor" />
                     <circle cx="12" cy="12" r="1" fill="currentColor" /></svg
-                  >Shuffle
-                </button>
-              </div>
+                ></span>
+              </button>
             </div>
           </div>
           <div class="fl">Who it is and what it does</div>
