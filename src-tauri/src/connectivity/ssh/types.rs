@@ -1,4 +1,4 @@
-use rusqlite::types::{FromSql, FromSqlResult, ToSqlOutput, ValueRef};
+use rusqlite::types::{Assign, FromSql, FromSqlResult, ValueRef};
 use rusqlite::Result as SqliteResult;
 use rusqlite::ToSql;
 use serde::{Deserialize, Serialize};
@@ -52,10 +52,10 @@ pub struct ReconnectingPayload {
 }
 
 impl ToSql for SshAuthMethod {
-    fn to_sql(&self) -> SqliteResult<ToSqlOutput<'_>> {
+    fn to_sql(&self, a: Assign<'_>) -> SqliteResult<()> {
         let json = serde_json::to_string(self)
             .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?;
-        Ok(ToSqlOutput::from(json))
+        json.into_sql(a)
     }
 }
 
