@@ -448,8 +448,11 @@ owns; taking it back puts the project's agent and model back. **A bot's pipeline
 stage**: no planner first, no refinement, no self review. Its coder session carries the bot
 (`meta.bot_id`, so the bot's tools answer it) and the bot's soul and memory where a profile's role
 prompt would be, through `automation_runner::SHARED` since no caller of the task runner holds the
-automation store. `task_prompt::reload_instructions` gives both back on every reload. The task
-still stops at Approval for the user.
+automation store. `task_prompt::reload_instructions` gives both back on every reload. The end
+of its turn counts as complete without the marker, so a turn that changed nothing closes the task
+as Done (no changes); one that changed something stops at Approval for the user. **Any task with
+an open question waits**: a turn that would complete while `asks::open_for_task` holds ends as
+stalled instead (blocked on the user), and the answer goes back to the session that asked.
 
 **Templates are the exception, and app-side on purpose.** `src-tauri/src/templates.rs` keeps them in
 the app's own `templates` table, because a template belongs to the user rather than to a machine and

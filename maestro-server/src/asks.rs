@@ -206,6 +206,17 @@ pub fn settle(
     get(conn, project_path, id)?.ok_or_else(|| "This question no longer exists".to_string())
 }
 
+/// Whether the task has a question the user has not settled yet.
+pub fn open_for_task(conn: &Connection, project_path: &str, task_id: i32) -> bool {
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM asks
+          WHERE project_path = ?1 AND task_id = ?2 AND answered_at IS NULL)",
+        params![project_path, task_id],
+        |row| row.get(0),
+    )
+    .unwrap_or(false)
+}
+
 /// Open asks per project that are not a task's: a task's ask already counts as its ball.
 pub fn open_counts(conn: &Connection) -> Result<Vec<(String, u32, String)>, String> {
     let fail = |e: rusqlite::Error| format!("cannot count the questions: {e}");
@@ -415,5 +426,33 @@ mod tests {
         assert!(open_counts(&conn).unwrap().is_empty());
         assert!(list(&conn, "/p", true).unwrap().is_empty());
         assert_eq!(list(&conn, "/p", false).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_task_waits_on_its_open_question_only() {
+        let conn = conn();
+        let (_, questions) =
+            parse(&json!({ "questions": [{ "prompt": "Which branch?" }] })).unwrap();
+        let id = insert(
+            &conn,
+            NewAsk {
+                project_path: "/p",
+                session_id: "s1",
+                run_id: None,
+                task_id: Some(7),
+                bot_id: Some("b1"),
+                context: None,
+                questions,
+            },
+        )
+        .unwrap();
+        assert!(open_for_task(&conn, "/p", 7));
+        assert!(!open_for_task(&conn, "/p", 8));
+        assert!(!open_for_task(&conn, "/q", 7));
+        settle(&conn, "/p", id, None).unwrap();
+        assert!(
+            !open_for_task(&conn, "/p", 7),
+            "a dismissed question is settled"
+        );
     }
 }
