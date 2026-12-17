@@ -138,9 +138,14 @@ Questions asked and answered on 2026-12-12; everything below is locked.
   show for an attached connection.
 - **The bot's settings are defaults.** Its agent, model, effort and permission mode fill in a new
   automation and drive "New session as"; each automation keeps its own after that.
-- **The slug is fixed at creation**, like an automation's worktree slug. A rename changes the name
-  only, so the folder never moves under a running session. A slug already taken in the project gets
-  `-2`, `-3`.
+- **The slug is fixed at creation**, like an automation's worktree slug, so the folder never moves
+  under a running session. A slug already taken in the project gets `-2`, `-3`.
+- **Name, face and personality are the bot's identity**, set only in the New bot dialog. The
+  Settings tab cannot rename a bot or redraw its face, so a session's opening line, its title and
+  the `# Name` heading of SOUL.md never disagree with the bot. Settings holds the description (the
+  line lists show; it leaves SOUL.md alone, which the Soul tab edits) and the Runs on defaults, and
+  saves them as they change, 600 ms after the last edit and on leaving the tab, with no Save or
+  Revert button.
 - `automations.bot_id` (nullable, `ON DELETE SET NULL`). **Deleting a bot** says whether its
   automations go too or stay as plain automations, and **deletes its folder**.
 - **Bot home**: `.maestro/bots/<slug>/SOUL.md`, `MEMORY.md`, later `memory/<topic>.md` and

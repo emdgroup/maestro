@@ -118,8 +118,9 @@ export function describeRunsOn(bot: Bot, agents: Array<{ id: string; name: strin
 }
 
 /**
- * A bot's own fields: name, picture, purpose, and the agent settings its sessions start with. Shared
- * by the create dialog and the bot page's Settings tab.
+ * A bot's own fields, shared by the create dialog and the bot page's Settings tab. Name, face and
+ * personality are its identity, so only creating sets them; afterwards the purpose is only the
+ * line lists show, since SOUL.md (its Soul tab) is what it was seeded into.
  */
 export function BotFields({
   bot,
@@ -140,11 +141,12 @@ export function BotFields({
   /** Whether Runs on starts open. It always does for a bot with no agent yet. */
   runsOnOpen?: boolean;
   onChange: (patch: Partial<Bot>) => void;
-  /** Only while creating: afterwards the personality is part of SOUL.md. */
+  /** Given only while creating, which also shows the name and face. */
   personality?: string;
   onPersonality?: (personality: string) => void;
 }) {
   const [runsOnOpen, setRunsOnOpen] = useState(startOpen || bot.agent_id === "");
+  const creating = personality !== undefined && onPersonality !== undefined;
   const { data: bots } = useBotsQuery(projectId);
   // A throwaway face shown while the dice roll; null once they settle.
   const [rolling, setRolling] = useState<string | null>(null);
@@ -167,42 +169,50 @@ export function BotFields({
   };
   return (
     <div className="min-w-0 space-y-4">
-      <div className="flex items-center gap-2">
-        <BotAvatar bot={rolling ? { mascot: rolling } : bot} size="lg" />
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button variant="ghost" size="icon-sm" aria-label="Change avatar" onClick={newFace} />
-            }
-          >
-            <Dices />
-          </TooltipTrigger>
-          <TooltipContent>Change avatar</TooltipContent>
-        </Tooltip>
-        <label className="block min-w-0 flex-1 space-y-1">
-          <span className="field-label">Name</span>
-          <Input
-            value={bot.name}
-            onChange={(e) => onChange({ name: e.target.value })}
-            className="h-8 text-xs"
-          />
-        </label>
-      </div>
+      {creating && (
+        <div className="flex items-center gap-2">
+          <BotAvatar bot={rolling ? { mascot: rolling } : bot} size="lg" />
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Change avatar"
+                  onClick={newFace}
+                />
+              }
+            >
+              <Dices />
+            </TooltipTrigger>
+            <TooltipContent>Change avatar</TooltipContent>
+          </Tooltip>
+          <label className="block min-w-0 flex-1 space-y-1">
+            <span className="field-label">Name</span>
+            <Input
+              value={bot.name}
+              onChange={(e) => onChange({ name: e.target.value })}
+              className="h-8 text-xs"
+            />
+          </label>
+        </div>
+      )}
 
       <label className="block space-y-1">
-        <span className="field-label">Purpose</span>
+        <span className="field-label">{creating ? "Purpose" : "Description"}</span>
         <Textarea
           value={bot.purpose}
           onChange={(e) => onChange({ purpose: e.target.value })}
           className="min-h-20 text-xs"
         />
         <span className="block text-[11px] text-muted-foreground/70">
-          What it is for, and what it may and may not do. Starts its SOUL.md, which you can rewrite
-          on its page.
+          {creating
+            ? "What it is for, and what it may and may not do. Starts its SOUL.md, which you can rewrite on its page."
+            : "The line bot lists show. Changing it leaves SOUL.md alone: who the bot is lives there, on the Soul tab."}
         </span>
       </label>
 
-      {personality !== undefined && onPersonality && (
+      {creating && (
         <div className="space-y-1">
           <div className="flex items-center justify-between">
             <span className="field-label">Personality</span>

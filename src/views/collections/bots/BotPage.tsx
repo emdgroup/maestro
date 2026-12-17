@@ -1,12 +1,5 @@
 import { useState } from "react";
-import {
-  ArrowLeft,
-  Cog,
-  MessageSquare,
-  Plus,
-  Trash2,
-  TriangleAlert,
-} from "lucide-react";
+import { ArrowLeft, Cog, MessageSquare, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
@@ -42,6 +35,7 @@ import { BotJobsTab, BotRuns } from "./BotJobs";
 import { describeSchedule } from "../automations/schedule";
 import { describeNextRun } from "@/lib/format-utils";
 import { BotFields, describeRunsOn } from "./BotEditorDialog";
+import { useBotAutosave } from "./useBotAutosave";
 import { BotFolderBox, BotMemoryTab, BotSoulTab, RailBox } from "./BotFileTabs";
 import { MemoryUpkeepRail } from "./MemoryUpkeep";
 import { useTalkTo } from "@/hooks/useTalkTo";
@@ -169,7 +163,7 @@ function HomeTab({
   );
 }
 
-/** The bot's own fields, saved together, and deleting it. */
+/** The bot's own fields, saved as they change, and deleting it. */
 function SettingsTab({
   bot,
   projectId,
@@ -187,13 +181,13 @@ function SettingsTab({
   automationCount: number;
   onDeleted: () => void;
 }) {
-  const save = useSaveBotMutation();
+  const { mutate: save } = useSaveBotMutation();
   const remove = useDeleteBotMutation();
   const [draft, setDraft] = useState(bot);
   const [confirming, setConfirming] = useState(false);
   const [deleteAutomations, setDeleteAutomations] = useState(false);
-  const changed = JSON.stringify(draft) !== JSON.stringify(bot);
-  const canSave = changed && draft.name.trim() !== "" && draft.agent_id !== "";
+
+  useBotAutosave(draft, bot, (next) => save({ projectId, bot: next }));
 
   return (
     <div className="flex min-h-0 flex-1 gap-4 overflow-y-auto p-4">
@@ -207,30 +201,6 @@ function SettingsTab({
           connection={connection}
           onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
         />
-        <div className="flex justify-end gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            className="text-xs"
-            disabled={!changed}
-            onClick={() => setDraft(bot)}
-          >
-            Revert
-          </Button>
-          <Button
-            size="sm"
-            className="text-xs"
-            disabled={!canSave || save.isPending}
-            onClick={() =>
-              save.mutate({
-                projectId,
-                bot: { ...draft, name: draft.name.trim(), purpose: draft.purpose.trim() },
-              })
-            }
-          >
-            Save
-          </Button>
-        </div>
       </div>
 
       <div className="w-64 shrink-0 space-y-4">
@@ -438,9 +408,7 @@ export function BotPage({
       )}
       {tab === "soul" && <BotSoulTab bot={bot} projectPath={projectPath} connection={connection} />}
       {tab === "settings" && (
-        // Keyed by the stored bot, so a save elsewhere resets the draft rather than hiding under it.
         <SettingsTab
-          key={JSON.stringify(bot)}
           bot={bot}
           projectId={projectId}
           projectPath={projectPath}
