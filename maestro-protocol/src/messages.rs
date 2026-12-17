@@ -113,6 +113,12 @@ pub enum ServerRequest {
     StartSuggestion(SettleSuggestionRequest),
     /// Dismiss a suggestion, so its bot never suggests it again.
     DismissSuggestion(SettleSuggestionRequest),
+    /// Give a bot work: one run of it, whose reply goes to the task's thread when there is one.
+    HandOff(HandOffRequest),
+    /// A project's hand-offs still working and those finished in the last week, newest first.
+    ListHandOffs(ListHandOffsRequest),
+    /// Assign a task to a bot, which then runs it and is handed it off, or take it back.
+    SetTaskBot(SetTaskBotRequest),
     /// Every bot on this machine, what they wait on, suggest and started, and what they did today.
     BotsSummary(BotsSummaryRequest),
     /// A bot's last memory tidy-up that changed anything.
@@ -303,6 +309,9 @@ pub enum ServerResponse {
     ListSuggestionsOk(SuggestionList),
     StartSuggestionOk(Task),
     DismissSuggestionOk,
+    HandOffOk(Handoff),
+    ListHandOffsOk(HandoffList),
+    SetTaskBotOk(Task),
     BotsSummaryOk(BotsSummary),
     LastMemoryTidyOk(LastMemoryTidy),
     UndoMemoryTidyOk,
@@ -408,6 +417,8 @@ pub enum ServerResponse {
     AsksChanged(ProjectRef),
     /// A look-around suggested something, or a suggestion was started, dismissed or retired.
     SuggestionsChanged(ProjectRef),
+    /// A hand-off was made, or its bot replied or failed.
+    HandOffsChanged(ProjectRef),
     GetCapacityOk(CapacityStatus),
     SetCapacityOk,
     AutoModeOk(AutoModeSetting),
@@ -456,6 +467,7 @@ impl ServerResponse {
             | Self::PromptsChanged(_)
             | Self::AsksChanged(_)
             | Self::SuggestionsChanged(_)
+            | Self::HandOffsChanged(_)
             | Self::PipelineSettingsChanged(_)
             | Self::TaskSessionStarted(_)
             | Self::Ping { .. }
@@ -484,6 +496,9 @@ impl ServerResponse {
             | Self::ListSuggestionsOk(_)
             | Self::StartSuggestionOk(_)
             | Self::DismissSuggestionOk
+            | Self::HandOffOk(_)
+            | Self::ListHandOffsOk(_)
+            | Self::SetTaskBotOk(_)
             | Self::BotsSummaryOk(_)
             | Self::LastMemoryTidyOk(_)
             | Self::UndoMemoryTidyOk

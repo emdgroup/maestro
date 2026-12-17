@@ -41,7 +41,11 @@ export function newLookAround(bot: Bot, focus = bot.purpose): Automation {
  * What a run of the bot is called. A patrol is named afresh, because one saved before the rename
  * still says "looks around", and so do the runs it copied that into.
  */
-export function botRunName(bot: Bot, run: { automation_id: string; automation_name: string }) {
+export function botRunName(
+  bot: Bot,
+  run: { automation_id: string; automation_name: string; trigger?: string },
+) {
+  if (run.trigger === "handoff") return "Hand-off";
   return run.automation_id === `look-around-${bot.id}`
     ? `${bot.name} patrols`
     : run.automation_name;

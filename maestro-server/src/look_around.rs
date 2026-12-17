@@ -488,7 +488,7 @@ fn queue_task(
     let ServerResponse::CreateTaskOk(task) = answer_into(conn, request, pushes)? else {
         return Err(unexpected());
     };
-    crate::task_store::set_bot(conn, &task.project_path, task.id, &suggestion.bot_id)?;
+    crate::task_store::set_bot(conn, &task.project_path, task.id, Some(&suggestion.bot_id))?;
     let request = ServerRequest::UpdateTask(UpdateTaskRequest {
         project_path: task.project_path.clone(),
         task_id: task.id,

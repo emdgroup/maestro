@@ -101,6 +101,10 @@ export function useServerEventSync(projectId: number | undefined) {
       const id = payload.project_id ?? null;
       invalidate(id === null ? botQueryKeys.suggestionsAll() : botQueryKeys.suggestions(id));
     });
+    on("hand-offs-changed", (payload) => {
+      const id = payload.project_id ?? null;
+      invalidate(id === null ? botQueryKeys.handOffsAll() : botQueryKeys.handOffs(id));
+    });
 
     // Home's summaries, whichever server said so: a task, a run, a lock or an ask anywhere moves a
     // tile or the need-you count.

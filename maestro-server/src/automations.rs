@@ -148,6 +148,7 @@ const MIGRATIONS: &[&str] = &[
     V4_RUN_CHECKS,
     V5_RUN_BOTS,
     V6_PATROL_NAMES,
+    crate::handoffs::V7_HANDOFFS,
 ];
 
 /// A run can wait on its agent's usage-limit gate: `payload` is what it starts with when the gate
@@ -708,6 +709,7 @@ fn row_to_run(row: &rusqlite::Row<'_>) -> rusqlite::Result<AutomationRun> {
             Some("schedule") => RunTrigger::Schedule,
             Some("answer") => RunTrigger::Answer,
             Some("wake") => RunTrigger::Wake,
+            Some("handoff") => RunTrigger::Handoff,
             _ if row.get::<_, i64>("scheduled")? != 0 => RunTrigger::Schedule,
             _ => RunTrigger::Manual,
         },
@@ -845,6 +847,7 @@ fn open_run(
                 RunTrigger::Webhook => "webhook",
                 RunTrigger::Answer => "answer",
                 RunTrigger::Wake => "wake",
+                RunTrigger::Handoff => "handoff",
             },
             gated.map(|(_, agent_id, _)| agent_id),
             gated.and_then(|(payload, _, _)| payload),

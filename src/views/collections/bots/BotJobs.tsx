@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  AtSign,
   BellRing,
   Brain,
   ChevronRight,
@@ -61,7 +62,7 @@ import {
   type RunEntry,
   type RunState,
 } from "../automations/runs/runs";
-import type { Automation, Bot, ConnectionKey } from "@/types/bindings";
+import type { Automation, AutomationRun, Bot, ConnectionKey } from "@/types/bindings";
 
 const BOX = "rounded-[10px] border border-foreground/7 bg-background/40";
 const SECTION = "text-[11px] font-medium uppercase tracking-wide text-muted-foreground";
@@ -78,7 +79,8 @@ function seedFor(bot: Bot): Partial<Automation> {
 }
 
 /** What a run of the bot was: one of its jobs, or its own upkeep. */
-function runKind(bot: Bot, automationId: string): string {
+function runKind(bot: Bot, { automation_id: automationId, trigger }: AutomationRun): string {
+  if (trigger === "handoff") return "Hand-off";
   if (automationId === `look-around-${bot.id}`) return "Patrol";
   if (automationId === `memory-tidy-${bot.id}`) return "Tidy-up";
   if (automationId === `wake-${bot.id}`) return "Wake";
@@ -133,7 +135,13 @@ function useBotRuns(bot: Bot, projectId: number, connection: ConnectionKey) {
   return { ...cards, entries: cards.entries.filter((entry) => entry.run.bot_id === bot.id) };
 }
 
-const KIND_ICON = { Patrol: Eye, "Tidy-up": Brain, Wake: BellRing, Job: Clock };
+const KIND_ICON = {
+  Patrol: Eye,
+  "Tidy-up": Brain,
+  Wake: BellRing,
+  "Hand-off": AtSign,
+  Job: Clock,
+};
 
 const TEXT: Record<RunState, string> = {
   running: "text-accent",
@@ -175,7 +183,7 @@ function outcomeOf(entry: RunEntry, now: number): string {
 
 /** A run's kind icon, coloured by its state, then its name over what came of it. */
 function RunTileBody({ bot, entry, now }: { bot: Bot; entry: RunEntry; now: number }) {
-  const Icon = KIND_ICON[runKind(bot, entry.run.automation_id) as keyof typeof KIND_ICON];
+  const Icon = KIND_ICON[runKind(bot, entry.run) as keyof typeof KIND_ICON];
   const { state } = entry;
   return (
     <>

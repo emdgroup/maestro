@@ -340,8 +340,11 @@ pub async fn answer(
             broadcast(stdout, push).await;
         }
     } else if let Some((store, run)) = run_moved_to(AutomationRunStatus::Succeeded).await? {
-        if !ask.dismissed {
-            crate::automation_runner::start(
+        if ask.dismissed {
+            // A hand-off this run was doing ends here, with what the run said before it asked.
+            crate::handoffs::run_ended(&store, stdout, &run).await;
+        } else {
+            let answer_run = crate::automation_runner::start(
                 &store,
                 &run.automation_id,
                 RunTrigger::Answer,
@@ -349,6 +352,7 @@ pub async fn answer(
                 spawner,
             )
             .await?;
+            crate::handoffs::follow(&*store.lock().await, &run.id, &answer_run.id);
         }
     }
     Ok(ask)

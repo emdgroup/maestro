@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Bot, User } from "lucide-react";
 import { Button } from "@/ui/button";
 import { Textarea } from "@/ui/textarea";
 import { cn } from "@/lib/utils";
-import type { TaskComment } from "@/types/bindings";
+import type { Bot as BotRecord, TaskComment } from "@/types/bindings";
 import { useTaskCommentsQuery, useAddTaskNoteMutation } from "@/services/task.service";
+import { useBotsQuery, useHandOffMutation, useHandOffsQuery } from "@/services/bot.service";
+import { BotAvatar } from "@/components/common/BotAvatar";
 import { MarkdownBlock } from "@/components/common/markdown/MarkdownBlock";
 import { useSelectedProject } from "@/store/projectStore";
 
@@ -28,22 +30,45 @@ function entryLabel(comment: TaskComment): string {
   return comment.phase ? `${kind} · ${comment.phase}` : kind;
 }
 
-function Entry({ comment }: { comment: TaskComment }) {
+/** The bots named with `@` in a note: each is handed the note. */
+export function mentionedBots<B extends { name: string }>(body: string, bots: readonly B[]): B[] {
+  return bots.filter((bot) => {
+    const name = bot.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`@${name}(?![\\w-])`, "i").test(body);
+  });
+}
+
+function Entry({ comment, bots }: { comment: TaskComment; bots: readonly BotRecord[] }) {
   const fromAgent = comment.author === "agent";
+  // A bot's note, its reply to a hand-off or a comment from one of its sessions, shows as the bot.
+  const bot = comment.author.startsWith("bot:")
+    ? bots.find((b) => b.id === comment.author.slice(4))
+    : undefined;
   const projectId = useSelectedProject()?.id;
 
   return (
     <div className="flex gap-2 text-sm">
-      <div
-        className={cn(
-          "size-6 rounded-full shrink-0 flex items-center justify-center",
-          fromAgent ? "bg-accent/20 text-accent" : "bg-muted text-muted-foreground",
-        )}
-      >
-        {fromAgent ? <Bot className="size-3.5" /> : <User className="size-3.5" />}
-      </div>
+      {bot ? (
+        <BotAvatar bot={bot} size="xs" className="mt-0.5" />
+      ) : (
+        <div
+          className={cn(
+            "size-6 rounded-full shrink-0 flex items-center justify-center",
+            fromAgent || comment.author.startsWith("bot:")
+              ? "bg-accent/20 text-accent"
+              : "bg-muted text-muted-foreground",
+          )}
+        >
+          {fromAgent || comment.author.startsWith("bot:") ? (
+            <Bot className="size-3.5" />
+          ) : (
+            <User className="size-3.5" />
+          )}
+        </div>
+      )}
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2 text-[10px] uppercase tracking-wide text-muted-foreground">
+          {bot && <span className="font-bold normal-case tracking-normal">{bot.name}</span>}
           <span className="font-bold">{entryLabel(comment)}</span>
           <span>{new Date(comment.created_at).toLocaleString()}</span>
         </div>
@@ -75,13 +100,49 @@ function Entry({ comment }: { comment: TaskComment }) {
  */
 export function OutcomeThread({ projectId, taskId }: { projectId: number; taskId: number }) {
   const { data: comments = [], isLoading } = useTaskCommentsQuery(projectId, taskId);
+  const { data: bots = [] } = useBotsQuery(projectId);
+  const { data: handOffs = [] } = useHandOffsQuery(projectId);
   const addNote = useAddTaskNoteMutation();
+  const handOff = useHandOffMutation();
   const [draft, setDraft] = useState("");
+  const [caret, setCaret] = useState(0);
+  const [highlight, setHighlight] = useState(0);
+  const [closed, setClosed] = useState(false);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const working = bots.filter((bot) =>
+    handOffs.some((h) => h.bot_id === bot.id && h.task_id === taskId && h.status === "working"),
+  );
+
+  // `@` and a name being typed at the caret: the bots it could name.
+  const typed = /@([^@\n]*)$/.exec(draft.slice(0, caret));
+  const matches =
+    typed && !closed
+      ? bots.filter((bot) => bot.name.toLowerCase().startsWith(typed[1].toLowerCase()))
+      : [];
+  const pickBot = (bot: BotRecord) => {
+    if (!typed) return;
+    const start = caret - typed[0].length;
+    const next = `${draft.slice(0, start)}@${bot.name} ${draft.slice(caret)}`;
+    setDraft(next);
+    const at = start + bot.name.length + 2;
+    setCaret(at);
+    requestAnimationFrame(() => input.current?.setSelectionRange(at, at));
+  };
 
   const submit = () => {
     const body = draft.trim();
     if (!body) return;
-    addNote.mutate({ projectId, taskId, body }, { onSuccess: () => setDraft("") });
+    addNote.mutate(
+      { projectId, taskId, body },
+      {
+        onSuccess: () => {
+          setDraft("");
+          for (const bot of mentionedBots(body, bots)) {
+            handOff.mutate({ projectId, botId: bot.id, brief: body, taskId });
+          }
+        },
+      },
+    );
   };
 
   return (
@@ -97,22 +158,80 @@ export function OutcomeThread({ projectId, taskId }: { projectId: number; taskId
       ) : (
         <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pr-1">
           {comments.map((comment) => (
-            <Entry key={comment.id} comment={comment} />
+            <Entry key={comment.id} comment={comment} bots={bots} />
           ))}
         </div>
       )}
 
-      <div className="flex gap-2 items-end">
+      {working.map((bot) => (
+        <div key={bot.id} className="flex items-center gap-2 text-xs text-muted-foreground">
+          <BotAvatar bot={bot} mood="working" size="xs" />
+          {bot.name} is working on it…
+        </div>
+      ))}
+
+      <div className="relative flex gap-2 items-end">
+        {matches.length > 0 && (
+          <div
+            role="listbox"
+            className="absolute bottom-full left-0 z-10 mb-1 min-w-48 rounded-lg border bg-popover p-1 shadow-md"
+          >
+            {matches.map((bot, index) => (
+              <button
+                key={bot.id}
+                type="button"
+                role="option"
+                aria-selected={index === highlight % matches.length}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  pickBot(bot);
+                }}
+                className={cn(
+                  "flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs",
+                  index === highlight % matches.length && "bg-accent/15",
+                )}
+              >
+                <BotAvatar bot={bot} size="xs" />
+                <span className="font-medium">{bot.name}</span>
+                <span className="truncate text-muted-foreground">{bot.purpose}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <Textarea
+          ref={input}
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            setCaret(e.target.selectionStart);
+            setHighlight(0);
+            setClosed(false);
+          }}
+          onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
           onKeyDown={(e) => {
+            if (matches.length > 0) {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                setHighlight((h) => h + (e.key === "ArrowDown" ? 1 : matches.length - 1));
+                return;
+              }
+              if (e.key === "Enter" || e.key === "Tab") {
+                e.preventDefault();
+                pickBot(matches[highlight % matches.length]);
+                return;
+              }
+              if (e.key === "Escape") {
+                e.preventDefault();
+                setClosed(true);
+                return;
+              }
+            }
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
               submit();
             }
           }}
-          placeholder="Add a note…"
+          placeholder={bots.length > 0 ? "Add a note… @ hands it to a bot" : "Add a note…"}
           rows={2}
           className="text-sm"
         />

@@ -434,6 +434,17 @@ claims the row first, so a double click makes one task, then creates the task, s
 `tasks.bot_id` and queues it. Deleting a bot deletes its look-around even when its other
 automations stay.
 
+**A hand-off is a run of the bot's wake automation** (`maestro-server/src/handoffs.rs`,
+`docs/bots/collaboration.md`): `HandOff` records a `handoffs` row in `automations.db`, then starts
+that automation with the trigger `handoff` and the brief, who gave it and the task it is about as the
+payload. `bot_wake::as_run` gives each trigger its own rules. When the run ends,
+`handoffs::run_ended` settles the row, once, and writes the run's last message into the task's
+thread as a note authored `bot:<id>`; `comment_task` from a bot's session is authored the same way.
+A run the usage gate starts again, or a run answering a question the first one left, carries the
+hand-off with `handoffs::follow`; a run that only waits on the user's answer has not ended it.
+`SetTaskBot` assigns a task to a bot: it sets `tasks.bot_id`, the bot's agent and model, and hands
+the task off so the bot reads it first.
+
 **Templates are the exception, and app-side on purpose.** `src-tauri/src/templates.rs` keeps them in
 the app's own `templates` table, because a template belongs to the user rather than to a machine and
 has to be there on every connection. An automation template holds a prompt and a trigger, never an

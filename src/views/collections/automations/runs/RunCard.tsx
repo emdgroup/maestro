@@ -1,4 +1,5 @@
 import {
+  AtSign,
   BellRing,
   CalendarClock,
   CornerDownRight,
@@ -37,6 +38,7 @@ const TRIGGER_ICON: Record<RunTrigger, typeof Play> = {
   webhook: Webhook,
   answer: MessageCircleQuestion,
   wake: BellRing,
+  handoff: AtSign,
 };
 
 /** Open the agent's usage-limit gate now, so this run and every other waiting on it start. */

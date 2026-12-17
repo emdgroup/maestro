@@ -16,6 +16,8 @@ export const botQueryKeys = {
   asks: (projectId: number | null) => [...botQueryKeys.asksAll(), projectId] as const,
   suggestionsAll: () => [...botQueryKeys.base, "suggestions"] as const,
   suggestions: (projectId: number | null) => [...botQueryKeys.suggestionsAll(), projectId] as const,
+  handOffsAll: () => [...botQueryKeys.base, "handOffs"] as const,
+  handOffs: (projectId: number | null) => [...botQueryKeys.handOffsAll(), projectId] as const,
   tidyAll: () => [...botQueryKeys.base, "tidy"] as const,
   tidy: (projectId: number, botId: string) =>
     [...botQueryKeys.tidyAll(), projectId, botId] as const,
@@ -253,6 +255,52 @@ export function useDismissSuggestionMutation() {
       void queryClient.invalidateQueries({ queryKey: botQueryKeys.suggestions(projectId) });
     },
     onError: createErrorToastHandler("Failed to dismiss the suggestion"),
+  });
+}
+
+/**
+ * The project's hand-offs still working and those finished in the last week, newest first.
+ * Refetched on the server's `hand-offs-changed`.
+ */
+export function useHandOffsQuery(projectId: number | null) {
+  return useQuery({
+    queryKey: botQueryKeys.handOffs(projectId),
+    queryFn: () => api.listHandOffs(projectId!),
+    enabled: projectId != null,
+  });
+}
+
+/** Give a bot work. With a task, its reply lands in the task's thread. */
+export function useHandOffMutation() {
+  return useMutation({
+    mutationFn: ({
+      projectId,
+      botId,
+      brief,
+      taskId,
+    }: {
+      projectId: number;
+      botId: string;
+      brief: string;
+      taskId: number | null;
+    }) => api.handOff(projectId, botId, brief, taskId),
+    onError: createErrorToastHandler("Failed to hand the work off"),
+  });
+}
+
+/** Assign a task to a bot, which then owns it and is handed it, or take it back with `null`. */
+export function useSetTaskBotMutation() {
+  return useMutation({
+    mutationFn: ({
+      projectId,
+      taskId,
+      botId,
+    }: {
+      projectId: number;
+      taskId: number;
+      botId: string | null;
+    }) => api.setTaskBot(projectId, taskId, botId),
+    onError: createErrorToastHandler("Failed to assign the task"),
   });
 }
 

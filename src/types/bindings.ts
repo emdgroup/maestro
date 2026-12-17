@@ -500,6 +500,12 @@ export const commands = {
 	startSuggestion: (projectId: number, suggestionId: number, options?: InvokeOptions) => typedError<number, string>(__TAURI_INVOKE("start_suggestion", { projectId, suggestionId }, options)),
 	/** Dismiss one, so the bot's next look-around is told never to suggest it again. */
 	dismissSuggestion: (projectId: number, suggestionId: number, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("dismiss_suggestion", { projectId, suggestionId }, options)),
+	/** Give a bot work: one run of it. With a task, the bot's reply is written into the task's thread. */
+	handOff: (projectId: number, botId: string, brief: string, taskId: number | null, options?: InvokeOptions) => typedError<Handoff, string>(__TAURI_INVOKE("hand_off", { projectId, botId, brief, taskId }, options)),
+	/** The project's hand-offs still working and those finished in the last week, newest first. */
+	listHandOffs: (projectId: number, options?: InvokeOptions) => typedError<Handoff[], string>(__TAURI_INVOKE("list_hand_offs", { projectId }, options)),
+	/** Assign a task to a bot, which then owns it and is handed it, or take it back with `None`. */
+	setTaskBot: (projectId: number, taskId: number, botId: string | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("set_task_bot", { projectId, taskId, botId }, options)),
 	/**
 	 * Every bot on one connection, for the Bots dashboard. One round trip: the daemon answers from
 	 * every project it holds.
@@ -2213,6 +2219,36 @@ export type GitLabProjectOption = {
 	clone_url?: string | null,
 };
 
+/**  Work given to a bot by the user or by another bot. See `docs/bots/collaboration.md`. */
+export type Handoff = {
+	id: number,
+	project_path: string,
+	/**  The bot given the work. */
+	bot_id: string,
+	/**  The bot that handed it off; none when the user did. */
+	from_bot_id?: string | null,
+	/**  The task it is about, whose thread gets the reply. */
+	task_id?: number | null,
+	brief: string,
+	status: HandoffStatus,
+	/**  The bot's run doing the work. */
+	run_id?: string | null,
+	reply?: string | null,
+	/**  0 from the user, one more than the sender's from a bot. */
+	depth: number,
+	created_at: string,
+	finished_at?: string | null,
+};
+
+/**  Where a hand-off stands. */
+export type HandoffStatus = 
+/**  Its run is going, waits on its agent's usage limit, or waits on a question to the user. */
+"working" | 
+/**  The run ended and `reply` is what it said. */
+"replied" | 
+/**  The run could not start or did not finish, and `reply` says why. */
+"failed";
+
 export type HomeProject = {
 	/**  `None` for a project only the server knows, which opening registers here. */
 	project_id?: number | null,
@@ -2953,7 +2989,9 @@ export type RunTrigger = "schedule" | "manual" | "webhook" |
 /**  The user answered a question an earlier run left, after that run's session had closed. */
 "answer" | 
 /**  A task the bot started reached Review, Done or a halt. */
-"wake";
+"wake" | 
+/**  The user or another bot handed the bot work. */
+"handoff";
 
 /**  TS-exportable version of maestro_protocol::SessionListEntry (protocol crate doesn't derive Type) */
 export type SessionListEntryDto = {
@@ -3194,7 +3232,10 @@ export type Task = {
 	gate?: AgentGateState | null,
 	/**  The automation run that created this task, if one did. */
 	drafted_by?: TaskDraft | null,
-	/**  The bot this task belongs to, when it was started from the bot's suggestion. */
+	/**
+	 *  The bot that owns this task: it came from the bot's suggestion or session, or the user
+	 *  assigned it to the bot.
+	 */
 	bot_id?: string | null,
 };
 

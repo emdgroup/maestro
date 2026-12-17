@@ -243,7 +243,7 @@ pub(super) async fn task_tool(
                 return Err(UNEXPECTED.to_string());
             };
             if let Some(bot) = &bot {
-                crate::task_store::set_bot(&conn, &task.project_path, task.id, &bot.id)?;
+                crate::task_store::set_bot(&conn, &task.project_path, task.id, Some(&bot.id))?;
             }
             if let Some(checks) = fields.checks.filter(|_| looping) {
                 let request =
@@ -453,7 +453,10 @@ pub(super) async fn task_tool(
                 task_id,
                 comment: NewTaskComment {
                     kind: "note".to_string(),
-                    author: "agent".to_string(),
+                    // A bot's note shows as the bot's.
+                    author: bot
+                        .as_ref()
+                        .map_or("agent".to_string(), |bot| format!("bot:{}", bot.id)),
                     body: Some(body),
                     external_ref: None,
                     phase: None,

@@ -120,6 +120,68 @@ pub async fn list_suggestions(
     .await
 }
 
+/// Give a bot work: one run of it. With a task, the bot's reply is written into the task's thread.
+#[tauri::command]
+pub async fn hand_off(
+    app_state: State<'_, Arc<AppState>>,
+    project_id: i32,
+    bot_id: String,
+    brief: String,
+    task_id: Option<i32>,
+) -> Result<maestro_protocol::Handoff, String> {
+    let (connection_key, project_path) = target(&app_state, project_id).await?;
+    query_via_server(
+        connection_key,
+        &app_state,
+        ServerRequest::HandOff(maestro_protocol::HandOffRequest {
+            project_path,
+            bot_id,
+            brief,
+            task_id,
+        }),
+        reply!(ServerResponse::HandOffOk(handoff) => handoff),
+    )
+    .await
+}
+
+/// The project's hand-offs still working and those finished in the last week, newest first.
+#[tauri::command]
+pub async fn list_hand_offs(
+    app_state: State<'_, Arc<AppState>>,
+    project_id: i32,
+) -> Result<Vec<maestro_protocol::Handoff>, String> {
+    let (connection_key, project_path) = target(&app_state, project_id).await?;
+    query_via_server(
+        connection_key,
+        &app_state,
+        ServerRequest::ListHandOffs(maestro_protocol::ListHandOffsRequest { project_path }),
+        reply!(ServerResponse::ListHandOffsOk(list) => list.handoffs),
+    )
+    .await
+}
+
+/// Assign a task to a bot, which then owns it and is handed it, or take it back with `None`.
+#[tauri::command]
+pub async fn set_task_bot(
+    app_state: State<'_, Arc<AppState>>,
+    project_id: i32,
+    task_id: i32,
+    bot_id: Option<String>,
+) -> Result<(), String> {
+    let (connection_key, project_path) = target(&app_state, project_id).await?;
+    query_via_server(
+        connection_key,
+        &app_state,
+        ServerRequest::SetTaskBot(maestro_protocol::SetTaskBotRequest {
+            project_path,
+            task_id,
+            bot_id,
+        }),
+        reply!(ServerResponse::SetTaskBotOk(_) => ()),
+    )
+    .await
+}
+
 /// Queue a task from one, the bot's, with the suggestion's `ask` as its description. Returns its id.
 #[tauri::command]
 pub async fn start_suggestion(

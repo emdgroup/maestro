@@ -253,3 +253,75 @@ pub struct LastMemoryTidy {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tidy: Option<MemoryTidy>,
 }
+
+/// Where a hand-off stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum HandoffStatus {
+    /// Its run is going, waits on its agent's usage limit, or waits on a question to the user.
+    Working,
+    /// The run ended and `reply` is what it said.
+    Replied,
+    /// The run could not start or did not finish, and `reply` says why.
+    Failed,
+}
+
+/// Work given to a bot by the user or by another bot. See `docs/bots/collaboration.md`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct Handoff {
+    pub id: i32,
+    pub project_path: String,
+    /// The bot given the work.
+    pub bot_id: String,
+    /// The bot that handed it off; none when the user did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_bot_id: Option<String>,
+    /// The task it is about, whose thread gets the reply.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub task_id: Option<i32>,
+    pub brief: String,
+    pub status: HandoffStatus,
+    /// The bot's run doing the work.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reply: Option<String>,
+    /// 0 from the user, one more than the sender's from a bot.
+    pub depth: i32,
+    pub created_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finished_at: Option<String>,
+}
+
+/// Give a bot work, from the user.
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+pub struct HandOffRequest {
+    pub project_path: String,
+    pub bot_id: String,
+    pub brief: String,
+    #[serde(default)]
+    pub task_id: Option<i32>,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+pub struct ListHandOffsRequest {
+    pub project_path: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct HandoffList {
+    /// The ones still working and those finished in the last week, newest first.
+    pub handoffs: Vec<Handoff>,
+}
+
+/// Assign a task to a bot, which then owns it, or take it back with `None`.
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+pub struct SetTaskBotRequest {
+    pub project_path: String,
+    pub task_id: i32,
+    #[serde(default)]
+    pub bot_id: Option<String>,
+}

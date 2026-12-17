@@ -60,6 +60,40 @@ pub async fn answer(
             }
             return;
         }
+        ServerRequest::HandOff(req) => {
+            let handed = crate::handoffs::hand_off(
+                store,
+                &req.project_path,
+                &req.bot_id,
+                None,
+                req.task_id,
+                &req.brief,
+                0,
+                spawner,
+            )
+            .await;
+            reply(
+                stdout,
+                &handed.map_or_else(error_response, ServerResponse::HandOffOk),
+            )
+            .await;
+            return;
+        }
+        ServerRequest::SetTaskBot(req) => {
+            let set = crate::handoffs::set_task_bot(store, req, spawner).await;
+            reply(
+                stdout,
+                &set.map_or_else(error_response, ServerResponse::SetTaskBotOk),
+            )
+            .await;
+            return;
+        }
+        ServerRequest::ListHandOffs(req) => {
+            let project_path = crate::project_path::canonical_project_path(&req.project_path);
+            crate::handoffs::list(&*store.lock().await, &project_path).map(|handoffs| {
+                ServerResponse::ListHandOffsOk(maestro_protocol::HandoffList { handoffs })
+            })
+        }
         ServerRequest::DeleteAutomationRun(req) => {
             let run = automations::get_run(&*store.lock().await, &req.run_id);
             // A run still going, or one whose session is still open, has an agent working in its
@@ -434,6 +468,7 @@ async fn fail(store: &Store, stdout: &crate::ClientOut, run_id: &str, error: Str
     match finished {
         Ok(Some(run)) => {
             announce(stdout, &run).await;
+            crate::handoffs::run_ended(store, stdout, &run).await;
             trim_in_background(store, &run.project_path);
         }
         Ok(None) => {}
@@ -459,7 +494,7 @@ pub async fn start(
         automations::get(&conn, automation_id)?
             .ok_or_else(|| format!("no automation with id {automation_id}"))?
     };
-    let automation = prepare(store, automation).await?;
+    let automation = prepare(store, automation, trigger).await?;
 
     // While its agent's usage limit is spent, the run waits for the reset rather than fail.
     let gated_until = match spawner.project_store {
@@ -499,7 +534,11 @@ pub async fn start(
 }
 
 /// The automation as it runs: a bot's hidden ones compose their prompt and take the bot's agent.
-async fn prepare(store: &Store, automation: Automation) -> Result<Automation, String> {
+async fn prepare(
+    store: &Store,
+    automation: Automation,
+    trigger: RunTrigger,
+) -> Result<Automation, String> {
     let conn = store.lock().await;
     match automation.kind {
         maestro_protocol::AutomationKind::Plain => Ok(automation),
@@ -509,7 +548,9 @@ async fn prepare(store: &Store, automation: Automation) -> Result<Automation, St
         maestro_protocol::AutomationKind::MemoryTidy => {
             crate::memory_tidy::as_run(&conn, automation)
         }
-        maestro_protocol::AutomationKind::Wake => crate::bot_wake::as_run(&conn, automation),
+        maestro_protocol::AutomationKind::Wake => {
+            crate::bot_wake::as_run(&conn, automation, trigger)
+        }
     }
 }
 
@@ -765,7 +806,13 @@ pub async fn finish_for_session(
         automations::finish_run(&conn, &run.id, status, error, facts.closing_message)
     };
     match finished {
-        Ok(Some(run)) => announce(stdout, &run).await,
+        Ok(Some(run)) => {
+            announce(stdout, &run).await;
+            // A run the gate starts again below keeps its hand-off, which follows it there.
+            if limited_until.is_none() {
+                crate::handoffs::run_ended(store, stdout, &run).await;
+            }
+        }
         Ok(None) => {}
         Err(e) => send_diag("warn", format!("[automation] could not close a run: {e}")),
     }
@@ -792,6 +839,7 @@ pub async fn finish_for_session(
                         until,
                     )
                 })
+                .inspect(|again| crate::handoffs::follow(&conn, &run.id, &again.id))
         };
         match again {
             Ok(again) => announce(stdout, &again).await,
@@ -832,7 +880,7 @@ pub async fn resume_gated(store: &Store, spawner: Spawner<'_>) {
         };
         let Ok(Some(run)) = run else { continue };
         let automation = match automation {
-            Ok(Some(automation)) => prepare(store, automation).await,
+            Ok(Some(automation)) => prepare(store, automation, run.trigger).await,
             Ok(None) => Err("Its automation was deleted while it waited".to_string()),
             Err(e) => Err(e),
         };

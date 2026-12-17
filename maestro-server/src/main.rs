@@ -29,6 +29,7 @@ mod daemon;
 mod dispatch;
 mod exec_channel;
 mod file_ops;
+mod handoffs;
 mod helpers;
 mod home;
 mod look_around;

@@ -12,7 +12,7 @@ pub mod loops;
 pub mod project_import;
 pub mod requests;
 pub mod reviews;
-mod threads;
+pub(crate) mod threads;
 pub mod transition;
 pub mod worktrees;
 
@@ -302,12 +302,12 @@ pub fn set_drafted_by(
     .map_err(|e| format!("Failed to record where task {task_id} came from: {e}"))
 }
 
-/// Hand a task to the bot it came from. `project_path` is canonical.
+/// Hand a task to a bot, or take it back with `None`. `project_path` is canonical.
 pub fn set_bot(
     conn: &Connection,
     project_path: &str,
     task_id: i32,
-    bot_id: &str,
+    bot_id: Option<&str>,
 ) -> Result<(), String> {
     conn.execute(
         "UPDATE tasks SET bot_id = ?3 WHERE project_path = ?1 AND id = ?2",

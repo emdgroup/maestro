@@ -25,6 +25,21 @@ request if it has one. Decide whether anything follows from it, and keep the tur
 
 Do not redo the task's work yourself, and do not change the task.";
 
+const HANDOFF_RULES: &str = "\
+You were handed work. The note below says who handed it to you, what they ask, and the task it is \
+about if there is one. Do it as yourself:
+
+- Read what you need, and remember what will matter later.
+- Leave a question for the user if a decision is theirs.
+- For code changes, queue a task with create_task rather than editing the repository yourself.
+
+Your last message is your reply: it is posted where the work came from, such as the task's thread, \
+so write it for the user to read, short and to the point, and do not post it there yourself.";
+
+const FOLLOW_UP_RULES: &str = "\
+The note below follows up on earlier work of yours, such as the answer to a question you left. \
+Carry on from it, and keep the turn short.";
+
 /// What became of a bot's task, as far as waking it goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Outcome {
@@ -96,10 +111,20 @@ pub fn ensure_all(conn: &Connection) -> Result<(), String> {
 }
 
 /// The wake as it runs: as the bot, on its agent, model and permission mode, in the repository.
-pub fn as_run(conn: &Connection, mut automation: Automation) -> Result<Automation, String> {
+/// What it is told depends on why it runs: a task's finish, a hand-off, or a follow-up.
+pub fn as_run(
+    conn: &Connection,
+    mut automation: Automation,
+    trigger: RunTrigger,
+) -> Result<Automation, String> {
     let bot_id = automation.bot_id.clone().ok_or("A wake needs a bot")?;
     let bot = crate::bots::get(conn, &bot_id)?.ok_or("This wake's bot no longer exists")?;
-    automation.prompt = RULES.to_string();
+    automation.prompt = match trigger {
+        RunTrigger::Wake => RULES,
+        RunTrigger::Handoff => HANDOFF_RULES,
+        _ => FOLLOW_UP_RULES,
+    }
+    .to_string();
     automation.agent_id = bot.agent_id;
     automation.model = bot.model;
     automation.effort = bot.effort;
