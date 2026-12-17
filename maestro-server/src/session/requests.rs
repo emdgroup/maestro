@@ -204,6 +204,18 @@ pub(crate) async fn load(
             }
             Ok(None) => {}
             Ok(Some((mut session, models, modes, prompt_caps, config_options))) => {
+                // A load starts on the agent's defaults, so a bot's session gets its settings
+                // again, as at spawn.
+                if let Some(bot) = &bot {
+                    for command in crate::sessions::settings_commands(
+                        bot.model.clone(),
+                        bot.effort.clone(),
+                        bot.permission_mode.clone(),
+                        config_options.as_ref(),
+                    ) {
+                        let _ = session.cmd_tx.send(command).await;
+                    }
+                }
                 session.agent_id = req.agent_id;
                 session.cwd = req.cwd;
                 session.additional_directories = req.additional_directories;
