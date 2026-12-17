@@ -2,7 +2,6 @@ import { useState } from "react";
 import {
   ArrowLeft,
   Cog,
-  CornerDownRight,
   MessageSquare,
   Plus,
   Trash2,
@@ -37,8 +36,7 @@ import {
 } from "@/services/automation.service";
 import { useTasksQuery } from "@/services/task.service";
 import { useActiveSessionsQuery } from "@/services/execution.service";
-import { useNavigate } from "@/store/navigationStore";
-import { formatTimeAgoCompact, plural, relativeAge } from "@/lib/format-utils";
+import { plural, relativeAge } from "@/lib/format-utils";
 import { useNow } from "@/hooks/useNow";
 import { BotJobsTab, BotRuns } from "./BotJobs";
 import { describeSchedule } from "../automations/schedule";
@@ -81,7 +79,6 @@ function HomeTab({
   suggestions,
   tasks,
   onNewAutomation,
-  onNewSession,
   onEditLookAround,
   onReviewMemory,
 }: {
@@ -94,13 +91,10 @@ function HomeTab({
   suggestions: Suggestion[];
   tasks: Task[];
   onNewAutomation: () => void;
-  onNewSession: () => void;
   onEditLookAround: () => void;
   onReviewMemory: () => void;
 }) {
-  const navigate = useNavigate();
   const { data: sessions } = useActiveSessionsQuery(projectId);
-  const own = (sessions ?? []).filter((session) => session.bot_id === bot.id);
   const live = (ask: Ask) => (sessions ?? []).some((s) => s.session_id === ask.session_id);
   const now = useNow(30_000);
   // The rail's last patrol and "Patrol now" follow runs as they open and close. Here and
@@ -129,44 +123,6 @@ function HomeTab({
         )}
         <SuggestionsSection projectId={projectId} suggestions={suggestions} />
         <StartedTasksSection bot={bot} tasks={tasks} />
-        <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-          Sessions as {bot.name} <span className="font-normal">{own.length}</span>
-        </div>
-        {own.length === 0 ? (
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            No session is open as {bot.name}.{" "}
-            <button
-              type="button"
-              onClick={onNewSession}
-              className="cursor-pointer font-medium text-accent underline-offset-2 hover:underline"
-            >
-              Talk to {bot.name}
-            </button>
-            , or give it a job.
-          </p>
-        ) : (
-          <div className={`${BOX} divide-y divide-foreground/7`}>
-            {own.map((session) => (
-              <div key={session.session_id} className="flex items-center gap-3 px-3 py-2 text-xs">
-                <span className="min-w-0 flex-1 truncate">
-                  {session.session_name ?? session.session_id}
-                </span>
-                <span className="text-[11px] text-muted-foreground">
-                  {formatTimeAgoCompact(session.started_at, now)}
-                </span>
-                <Button
-                  variant="outline"
-                  size="xs"
-                  className="text-xs"
-                  onClick={() => navigate({ sessionId: session.session_id })}
-                >
-                  <CornerDownRight className="size-3" />
-                  Join
-                </Button>
-              </div>
-            ))}
-          </div>
-        )}
         <BotRuns bot={bot} projectId={projectId} connection={connection} />
       </div>
 
@@ -444,7 +400,6 @@ export function BotPage({
           suggestions={suggestions}
           tasks={tasks}
           onNewAutomation={newAutomation}
-          onNewSession={() => talkTo.talk(bot)}
           onEditLookAround={() => setLookAroundOpen(true)}
           onReviewMemory={() => setTab("memory")}
         />
