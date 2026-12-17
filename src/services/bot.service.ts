@@ -43,7 +43,7 @@ export function useSaveBotMutation() {
 }
 
 /**
- * Create a bot with what it comes with: its skills written into its home, its automations, and its
+ * Create a bot with what it comes with: its personality and skills written into its home, its automations, and its
  * look-around and memory upkeep turned on or off. The bot is saved first, since the server makes
  * its home and its hidden automations on that first save.
  */
@@ -60,6 +60,7 @@ export function useCreateBotMutation() {
       lookAround,
       patrolFocus,
       memoryUpkeep,
+      personality,
     }: {
       projectId: number;
       connection: ConnectionKey;
@@ -71,9 +72,19 @@ export function useCreateBotMutation() {
       lookAround: boolean;
       patrolFocus: string;
       memoryUpkeep: boolean;
+      personality: string;
     }) => {
       const saved = await api.saveBot(projectId, bot);
       const home = botHome(projectPath, saved);
+      if (personality) {
+        // The server seeds SOUL.md from the name and purpose; the personality goes under them.
+        const soul = await api.readFile(connection, `${home}/SOUL.md`);
+        await api.writeFile(
+          connection,
+          `${home}/SOUL.md`,
+          `${soul.trimEnd()}\n\n## Personality\n\n${personality}\n`,
+        );
+      }
       for (const skill of skills) {
         // One folder at a time, and one already there is fine: the write below says if it is not.
         for (const dir of [`${home}/skills`, `${home}/skills/${skill.name}`]) {

@@ -760,6 +760,12 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
     the colour too, so nobody picks one: the editor shows the face, as large as the bot page
     does, with nothing over it. Bots carry no colour field. No two bots of a project share a body, head piece and eyes
     (540 such keys). Bots from before fall back on their id. Nothing sits behind the face.
+  - **Every new bot gets a random personality.** `views/collections/bots/personality.ts` picks one
+    whole sentence from each of three pools, temperament (10), how it talks (10) and a quirk
+    (12), so 1,200 personalities that always read as written. The New bot dialog shows it in an
+    editable Personality field with its own dice ("Change personality"). Create appends it to
+    `SOUL.md` under `## Personality` after the server seeds the file, so it needs no column and
+    no protocol change, and is edited in the Soul tab afterwards.
   - **The face plays the bot's mood**: asleep, working, thinking, waiting on you, done and failed,
     animated in CSS (`bot-avatar.css`) and stopped under reduced motion. `useBotMood` reads it
     from the bot's sessions, its open asks, then its last run: a failed run leaves it sad until

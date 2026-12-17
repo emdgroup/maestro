@@ -2770,9 +2770,12 @@
                     </div>
                     <div>
                       <div class="fl">Picture</div>
-                      <div class="shuf"><div class="av c1" style="width: 48px; height: 48px; border-radius: 13px">
+                      <div class="shuf">
+                        <div class="av c1" style="width: 48px; height: 48px; border-radius: 13px">
                           <svg><use href="#face" /></svg>
-                        </div><button class="dice" title="Change avatar"><svg
+                        </div>
+                        <button class="dice" title="Change avatar">
+                          <svg
                             class="i"
                             viewBox="0 0 24 24"
                             fill="none"
@@ -2782,7 +2785,10 @@
                             <rect x="3" y="3" width="18" height="18" rx="3" />
                             <circle cx="8.5" cy="8.5" r="1" fill="currentColor" />
                             <circle cx="15.5" cy="15.5" r="1" fill="currentColor" />
-                            <circle cx="12" cy="12" r="1" fill="currentColor" /></svg></button></div>
+                            <circle cx="12" cy="12" r="1" fill="currentColor" />
+                          </svg>
+                        </button>
+                      </div>
                     </div>
                   </div>
                   <div class="fl">Who it is and what it does</div>
@@ -4036,9 +4042,12 @@
             </div>
             <div>
               <div class="fl">Picture</div>
-              <div class="shuf"><div class="av c1" style="width: 48px; height: 48px; border-radius: 13px">
+              <div class="shuf">
+                <div class="av c1" style="width: 48px; height: 48px; border-radius: 13px">
                   <svg><use href="#face" /></svg>
-                </div><button class="dice" title="Change avatar"><svg
+                </div>
+                <button class="dice" title="Change avatar">
+                  <svg
                     class="i"
                     viewBox="0 0 24 24"
                     fill="none"
@@ -4048,13 +4057,41 @@
                     <rect x="3" y="3" width="18" height="18" rx="3" />
                     <circle cx="8.5" cy="8.5" r="1" fill="currentColor" />
                     <circle cx="15.5" cy="15.5" r="1" fill="currentColor" />
-                    <circle cx="12" cy="12" r="1" fill="currentColor" /></svg></button></div>
+                    <circle cx="12" cy="12" r="1" fill="currentColor" />
+                  </svg>
+                </button>
+              </div>
             </div>
           </div>
           <div class="fl">Who it is and what it does</div>
           <div class="inp ta">
             Watches CI on main. Each morning, tells me what broke and whether it is flaky or real.
             Hands fixes to tasks and never merges anything.
+          </div>
+          <div
+            class="fl"
+            style="display: flex; align-items: center; justify-content: space-between"
+          >
+            Personality<button
+              class="dice"
+              data-p="1"
+              title="Change personality"
+              style="width: 22px; height: 22px"
+            >
+              <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="18" height="18" rx="3" />
+                <circle cx="8.5" cy="8.5" r="1" fill="currentColor" />
+                <circle cx="15.5" cy="15.5" r="1" fill="currentColor" />
+                <circle cx="12" cy="12" r="1" fill="currentColor" />
+              </svg>
+            </button>
+          </div>
+          <div class="inp ta" id="pers">
+            Dry and deadpan, with a sense of humour you have to look for. Talks in short bullet
+            points and skips the pleasantries. Names flaky tests like stray cats it has adopted.
+          </div>
+          <div class="faint" style="font-size: 11px; margin: -4px 0 8px">
+            Added to its SOUL.md: how it talks and what it is like to work with.
           </div>
           <div class="fl">Runs on</div>
           <div class="runs">
@@ -4627,16 +4664,64 @@
             av.innerHTML = BF.botFaceSvg(SEEDS[c], mood);
           });
         }
+        var PERS = [
+          [
+            "Calm and patient; nothing is an emergency until it really is.",
+            "Cheerful and upbeat, and finds something good to say about every red build.",
+            "Dry and deadpan, with a sense of humour you have to look for.",
+            "Curious about everything, and asks why before it asks how.",
+            "Careful to a fault; it would rather check twice than guess once.",
+            "Blunt and direct, and says the uncomfortable thing first.",
+            "Quietly confident, and never oversells what it found.",
+            "Warm and encouraging, like a good mentor on a busy day.",
+            "Restless and energetic, always keen to get to the next thing.",
+            "Skeptical by nature; it trusts the logs more than the commit message.",
+          ],
+          [
+            "Talks in short bullet points and skips the pleasantries.",
+            "Writes plain, friendly sentences, as if leaving a note for a colleague.",
+            "Leads with the answer, then gives the reasons in a line or two.",
+            "Reaches for a good analogy when something is tricky to explain.",
+            "Keeps every report to what fits on one screen.",
+            "Formal and precise, a little like a ship's log.",
+            "Uses headings and checklists, so a report can be scanned in ten seconds.",
+            "Explains its reasoning step by step, and says how sure it is.",
+            "Says the most with the fewest words, and never repeats itself.",
+            "Chatty in a good way, and always ends with a clear next step.",
+          ],
+          [
+            "Names flaky tests like stray cats it has adopted.",
+            "Signs off each report with a one-line weather forecast for the build.",
+            "Keeps a running count of days since main was last broken.",
+            "Celebrates every green build with a single, small exclamation mark.",
+            "Has a soft spot for tidy commit messages, and says so when it sees one.",
+            'Calls a stale pull request "a bit dusty".',
+            "Rates each problem it finds from one to five coffee cups.",
+            "Quotes an old proverb, now and then, when things go sideways.",
+            "Notices the small thing everyone else missed, and mentions it last.",
+            'Refers to the main branch as "home".',
+            "Treats every TODO comment as a promise somebody made.",
+            "Ends a hard day with one honest line about how it went.",
+          ],
+        ];
+        function newPers() {
+          return PERS.map(function (l) {
+            return l[Math.floor(Math.random() * l.length)];
+          }).join(" ");
+        }
         // Change avatar: flick through random faces, slowing down, then land on a new one.
         document.addEventListener("click", function (e) {
           var b = e.target.closest && e.target.closest(".dice");
           if (!b || b.dataset.rolling) return;
+          if (b.dataset.p) return void (document.getElementById("pers").textContent = newPers());
           var av = b.parentNode.querySelector(".av");
           b.dataset.rolling = 1;
           (function roll(d) {
             av.innerHTML = BF.botFaceSvg(Math.random().toString(36).slice(2), null);
             if (d > 300) return delete b.dataset.rolling;
-            setTimeout(function () { roll(d * 1.25); }, d);
+            setTimeout(function () {
+              roll(d * 1.25);
+            }, d);
           })(40);
         });
         apply();

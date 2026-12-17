@@ -21,6 +21,7 @@ import { botSeed, newBotSeed } from "@/components/common/botFace";
 import { useBotsQuery } from "@/services/bot.service";
 import { useProjectSettings } from "@/services/project.service";
 import { localTimezone } from "@/lib/format-utils";
+import { randomPersonality } from "./personality";
 import { BOT_TEMPLATES, type BotTemplate } from "./templates/bot-templates";
 import type { Automation, Bot, ConnectionKey } from "@/types/bindings";
 
@@ -33,6 +34,8 @@ export interface NewBot {
   /** What the patrol looks at: the template's focus, or the bot's purpose. */
   patrolFocus: string;
   memoryUpkeep: boolean;
+  /** Appended to its SOUL.md under "## Personality"; empty adds nothing. */
+  personality: string;
 }
 
 /** A template's automations as the bot's own, on its agent, in the repository. */
@@ -126,6 +129,8 @@ export function BotFields({
   connection,
   runsOnOpen: startOpen = false,
   onChange,
+  personality,
+  onPersonality,
 }: {
   bot: Bot;
   agents: Array<{ id: string; name: string }>;
@@ -135,6 +140,9 @@ export function BotFields({
   /** Whether Runs on starts open. It always does for a bot with no agent yet. */
   runsOnOpen?: boolean;
   onChange: (patch: Partial<Bot>) => void;
+  /** Only while creating: afterwards the personality is part of SOUL.md. */
+  personality?: string;
+  onPersonality?: (personality: string) => void;
 }) {
   const [runsOnOpen, setRunsOnOpen] = useState(startOpen || bot.agent_id === "");
   const { data: bots } = useBotsQuery(projectId);
@@ -194,6 +202,38 @@ export function BotFields({
           Starts its SOUL.md, which you can rewrite on its page.
         </span>
       </label>
+
+      {personality !== undefined && onPersonality && (
+        <div className="space-y-1">
+          <div className="flex items-center justify-between">
+            <span className="field-label">Personality</span>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label="Change personality"
+                    onClick={() => onPersonality(randomPersonality())}
+                  />
+                }
+              >
+                <Dices />
+              </TooltipTrigger>
+              <TooltipContent>Change personality</TooltipContent>
+            </Tooltip>
+          </div>
+          <Textarea
+            aria-label="Personality"
+            value={personality}
+            onChange={(e) => onPersonality(e.target.value)}
+            className="min-h-16 text-xs"
+          />
+          <span className="block text-[11px] text-muted-foreground/70">
+            Added to its SOUL.md: how it talks and what it is like to work with.
+          </span>
+        </div>
+      )}
 
       <Collapsible open={runsOnOpen} onOpenChange={setRunsOnOpen}>
         <CollapsibleTrigger className="flex w-full items-center gap-1.5 rounded-md px-1 py-1 text-left text-[11px] text-muted-foreground hover:text-foreground">
@@ -255,6 +295,7 @@ export function BotEditorDialog({
   const [automationsOn, setAutomationsOn] = useState<boolean[]>([]);
   const [lookAround, setLookAround] = useState(false);
   const [memoryUpkeep, setMemoryUpkeep] = useState(true);
+  const [personality, setPersonality] = useState(randomPersonality);
 
   const startFrom = (next: BotTemplate | null) => {
     setTemplate(next);
@@ -278,6 +319,7 @@ export function BotEditorDialog({
       setAutomationsOn([]);
       setLookAround(false);
       setMemoryUpkeep(true);
+      setPersonality(randomPersonality());
     }
   }
   if (open && !draft.agent_id && defaultAgent) {
@@ -344,6 +386,8 @@ export function BotEditorDialog({
           projectPath={projectPath}
           connection={connection}
           onChange={patch}
+          personality={personality}
+          onPersonality={setPersonality}
         />
         <div className="space-y-2">
           <span className="field-label">Comes with</span>
@@ -395,6 +439,7 @@ export function BotEditorDialog({
                 lookAround,
                 patrolFocus: template?.patrolFocus ?? bot.purpose,
                 memoryUpkeep,
+                personality: personality.trim(),
               });
               onOpenChange(false);
             }}
