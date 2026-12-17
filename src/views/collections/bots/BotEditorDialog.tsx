@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BookOpen, ChevronDown, Dices, Plus } from "lucide-react";
 import {
   Dialog,
@@ -13,6 +13,7 @@ import { Input } from "@/ui/input";
 import { Textarea } from "@/ui/textarea";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/ui/collapsible";
 import { Switch } from "@/ui/switch";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { AgentConfigFields } from "@/components/common/agent-config/AgentConfigFields";
 import { BotAvatar } from "@/components/common/BotAvatar";
@@ -137,25 +138,39 @@ export function BotFields({
 }) {
   const [runsOnOpen, setRunsOnOpen] = useState(startOpen || bot.agent_id === "");
   const { data: bots } = useBotsQuery(projectId);
-  const newFace = () =>
-    onChange({
-      mascot: newBotSeed((bots ?? []).filter((b) => b.id !== bot.id).map(botSeed)),
-    });
+  // A throwaway face shown while the dice roll; null once they settle.
+  const [rolling, setRolling] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  // Flicks through random faces, slowing down for about 1.5s, then lands on the new one.
+  const newFace = () => {
+    if (rolling) return;
+    const mascot = newBotSeed((bots ?? []).filter((b) => b.id !== bot.id).map(botSeed));
+    const roll = (delay: number) => {
+      if (delay > 300) {
+        setRolling(null);
+        onChange({ mascot });
+        return;
+      }
+      setRolling(Math.random().toString(36).slice(2));
+      timer.current = setTimeout(() => roll(delay * 1.25), delay);
+    };
+    roll(40);
+  };
   return (
     <div className="min-w-0 space-y-4">
-      <div className="flex items-center gap-4">
-        <button
-          type="button"
-          aria-label="Draw another face"
-          title="Draw another face"
-          onClick={newFace}
-          className="group relative shrink-0 rounded-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <BotAvatar bot={bot} size="lg" />
-          <span className="absolute inset-0 grid place-items-center rounded-[13px] bg-background/60 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-            <Dices className="size-5" />
-          </span>
-        </button>
+      <div className="flex items-center gap-2">
+        <BotAvatar bot={rolling ? { mascot: rolling } : bot} size="lg" />
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button variant="ghost" size="icon-sm" aria-label="Change avatar" onClick={newFace} />
+            }
+          >
+            <Dices />
+          </TooltipTrigger>
+          <TooltipContent>Change avatar</TooltipContent>
+        </Tooltip>
         <label className="block min-w-0 flex-1 space-y-1">
           <span className="field-label">Name</span>
           <Input

@@ -755,8 +755,10 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
     9 bodies, 10 head pieces, 6 eyes at 3 spacings, 5 mouths, 5 marks, 6 accent colours and 6
     body colours, so 1,458,000 faces. The seed is the bot's `mascot` field, random when the bot
     is made (from a template or from scratch, so a template has no face of its own) and redrawn
-    by Shuffle in its editor. The seed picks the colour too, so nobody picks one: the editor
-    shows the face alone, as large as the bot page does. Bots carry no colour field. No two bots of a project share a body, head piece and eyes
+    by the dice button beside the face in its editor ("Change avatar"), which flicks through
+    random faces for about a second and a half before it lands on the new one. The seed picks
+    the colour too, so nobody picks one: the editor shows the face, as large as the bot page
+    does, with nothing over it. Bots carry no colour field. No two bots of a project share a body, head piece and eyes
     (540 such keys). Bots from before fall back on their id. Nothing sits behind the face.
   - **The face plays the bot's mood**: asleep, working, thinking, waiting on you, done and failed,
     animated in CSS (`bot-avatar.css`) and stopped under reduced motion. `useBotMood` reads it

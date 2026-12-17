@@ -1221,25 +1221,24 @@
         font-size: 11.5px;
       }
       .shuf {
-        position: relative;
-        padding: 0;
-        border: 0;
-        background: none;
-        cursor: pointer;
-        border-radius: 13px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
       }
-      .shuf span {
-        position: absolute;
-        inset: 0;
+      .dice {
         display: grid;
         place-items: center;
-        border-radius: 13px;
-        background: color-mix(in oklch, var(--bg, #1b1a22) 60%, transparent);
-        opacity: 0;
-        transition: opacity 0.15s;
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        border: 0;
+        border-radius: 8px;
+        background: none;
+        color: inherit;
+        cursor: pointer;
       }
-      .shuf:hover span {
-        opacity: 1;
+      .dice:hover {
+        background: color-mix(in oklch, currentColor 12%, transparent);
       }
       .colors {
         display: flex;
@@ -2771,12 +2770,9 @@
                     </div>
                     <div>
                       <div class="fl">Picture</div>
-                      <button class="shuf" title="Draw another face">
-                        <div class="av c1" style="width: 48px; height: 48px; border-radius: 13px">
+                      <div class="shuf"><div class="av c1" style="width: 48px; height: 48px; border-radius: 13px">
                           <svg><use href="#face" /></svg>
-                        </div>
-                        <span
-                          ><svg
+                        </div><button class="dice" title="Change avatar"><svg
                             class="i"
                             viewBox="0 0 24 24"
                             fill="none"
@@ -2786,9 +2782,7 @@
                             <rect x="3" y="3" width="18" height="18" rx="3" />
                             <circle cx="8.5" cy="8.5" r="1" fill="currentColor" />
                             <circle cx="15.5" cy="15.5" r="1" fill="currentColor" />
-                            <circle cx="12" cy="12" r="1" fill="currentColor" /></svg
-                        ></span>
-                      </button>
+                            <circle cx="12" cy="12" r="1" fill="currentColor" /></svg></button></div>
                     </div>
                   </div>
                   <div class="fl">Who it is and what it does</div>
@@ -4042,12 +4036,9 @@
             </div>
             <div>
               <div class="fl">Picture</div>
-              <button class="shuf" title="Draw another face">
-                <div class="av c1" style="width: 48px; height: 48px; border-radius: 13px">
+              <div class="shuf"><div class="av c1" style="width: 48px; height: 48px; border-radius: 13px">
                   <svg><use href="#face" /></svg>
-                </div>
-                <span
-                  ><svg
+                </div><button class="dice" title="Change avatar"><svg
                     class="i"
                     viewBox="0 0 24 24"
                     fill="none"
@@ -4057,9 +4048,7 @@
                     <rect x="3" y="3" width="18" height="18" rx="3" />
                     <circle cx="8.5" cy="8.5" r="1" fill="currentColor" />
                     <circle cx="15.5" cy="15.5" r="1" fill="currentColor" />
-                    <circle cx="12" cy="12" r="1" fill="currentColor" /></svg
-                ></span>
-              </button>
+                    <circle cx="12" cy="12" r="1" fill="currentColor" /></svg></button></div>
             </div>
           </div>
           <div class="fl">Who it is and what it does</div>
@@ -4638,6 +4627,18 @@
             av.innerHTML = BF.botFaceSvg(SEEDS[c], mood);
           });
         }
+        // Change avatar: flick through random faces, slowing down, then land on a new one.
+        document.addEventListener("click", function (e) {
+          var b = e.target.closest && e.target.closest(".dice");
+          if (!b || b.dataset.rolling) return;
+          var av = b.parentNode.querySelector(".av");
+          b.dataset.rolling = 1;
+          (function roll(d) {
+            av.innerHTML = BF.botFaceSvg(Math.random().toString(36).slice(2), null);
+            if (d > 300) return delete b.dataset.rolling;
+            setTimeout(function () { roll(d * 1.25); }, d);
+          })(40);
+        });
         apply();
         new MutationObserver(apply).observe(document.body, { childList: true, subtree: true });
       })();
