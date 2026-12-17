@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.1.0](https://github.com/emdgroup/maestro/compare/v1.0.1...v1.1.0) (2026-12-17)
+
+
+### Features
+
+* **acp:** resume sessions a usage limit stopped once it resets ([bc0bafd](https://github.com/emdgroup/maestro/commit/bc0bafd684fa3a7977551e5c98e548b6c8b5a259))
+
+
+### Bug Fixes
+
+* **execution:** hide the Changes card for sessions in a non-git project ([#709](https://github.com/emdgroup/maestro/issues/709)) ([0e3dbb9](https://github.com/emdgroup/maestro/commit/0e3dbb95404836b5345fc6d57ef1c3c85f0142a7))
+* **execution:** slide the side panel open instead of growing into a gap ([#696](https://github.com/emdgroup/maestro/issues/696)) ([bfb7594](https://github.com/emdgroup/maestro/commit/bfb75940e25885b0686f22f0bdbb9ca167ed7be9))
+* **execution:** start terminal sessions by path in the new session dialog ([#701](https://github.com/emdgroup/maestro/issues/701)) ([3e499e3](https://github.com/emdgroup/maestro/commit/3e499e36e533aa103abb02265f104092f2435d5f))
+* **files:** keep the open file's folders accented and add a reveal button ([#698](https://github.com/emdgroup/maestro/issues/698)) ([c38f5bf](https://github.com/emdgroup/maestro/commit/c38f5bfcd919427dd808f510ac7a1b24662c6214))
+* **ssh:** port SshAuthMethod's ToSql to rusqlite 0.44 ([#710](https://github.com/emdgroup/maestro/issues/710)) ([049099e](https://github.com/emdgroup/maestro/commit/049099e72398d993cd35a6e5612464e65ad089bb))
+
 ## [1.0.1](https://github.com/emdgroup/maestro/compare/v1.0.0...v1.0.1) (2026-12-11)
 
 
