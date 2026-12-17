@@ -1621,6 +1621,80 @@
         padding: 1px 6px;
         border-radius: 5px;
       }
+      /* a bot's Home with nothing on it yet */
+      .welcome {
+        max-width: 460px;
+        margin: 48px auto 0;
+        padding: 28px 24px 22px;
+        text-align: center;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.02);
+      }
+      .welcome .av {
+        margin: 0 auto 10px;
+      }
+      .welcome h3 {
+        margin: 0 0 4px;
+        font-size: 15px;
+      }
+      .welcome .wacts {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 16px 0 14px;
+      }
+      /* Soul & skills: the file chips above the editor */
+      .ftabs {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .ftab {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        background: none;
+        border: 0;
+        border-radius: 6px;
+        padding: 4px 8px;
+        font:
+          11px "JetBrains Mono",
+          ui-monospace,
+          Consolas,
+          monospace;
+        color: var(--mut);
+      }
+      .ftab.on {
+        background: rgba(255, 255, 255, 0.1);
+        color: var(--fg);
+      }
+      .ftab.add {
+        border: 1px dashed var(--line2);
+        font-family: inherit;
+      }
+      .soulbox {
+        position: relative;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px 16px;
+        font-size: 13px;
+        background: rgba(0, 0, 0, 0.12);
+      }
+      .soulbox h2 {
+        font-size: 15px;
+        margin: 0 0 6px;
+      }
+      .soulbox h3 {
+        font-size: 13px;
+        margin: 12px 0 4px;
+      }
+      .soulbox p {
+        margin: 0 0 6px;
+      }
       /* 6. Home, after src/views/home */
       .hm {
         padding: 26px 40px 30px;
@@ -1984,6 +2058,8 @@
       <button data-s="bots">7 · Bots dashboard</button>
       <button data-s="look">8 · Patrol settings</button>
       <button data-s="talk">9 · Talk to a bot</button>
+      <button data-s="fresh">10 · A new bot's Home</button>
+      <button data-s="soul">11 · Soul &amp; skills</button>
     </div>
 
     <div class="win" id="win">
@@ -2168,7 +2244,7 @@
               <button data-b="home" class="on">Home<span class="count">1</span></button>
               <button data-b="autos">Jobs</button>
               <button data-b="memory">Memory</button>
-              <button data-b="soul">Soul</button>
+              <button data-b="soul">Soul &amp; skills</button>
               <button data-b="settings">Settings</button>
             </div>
 
@@ -2760,7 +2836,7 @@
                   </div>
                   <div class="faint" style="font-size: 11px; margin: -4px 0 8px">
                     The line bot lists show. Changing it leaves SOUL.md alone: who the bot is lives
-                    there, on the Soul tab.
+                    there, on the Soul &amp; skills tab.
                   </div>
                   <div class="fl">Runs on</div>
                   <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
@@ -2795,9 +2871,130 @@
                 </div>
               </div>
             </div>
-            <div class="split bscreen" id="b-other">
-              <div class="l faint" style="display: grid; place-items: center">
-                Not drawn in this mock.
+            <!-- Home tab of a bot with nothing on it yet -->
+            <div class="split bscreen" id="b-fresh">
+              <div class="l">
+                <div class="welcome chg" id="welcome">
+                  <span class="dtag">PROPOSAL: EMPTY HOME</span>
+                  <div class="av lg c1">
+                    <svg><use href="#face" /></svg>
+                  </div>
+                  <h3>Scout is ready</h3>
+                  <div class="faint" style="font-size: 12.5px">
+                    Triages new issues and watches CI on main. Hands fixes to tasks.
+                  </div>
+                  <div class="wacts">
+                    <button class="btn pri" id="w-talk">
+                      <svg class="i"><use href="#i-msg" /></svg>Talk to Scout
+                    </button>
+                    <button class="btn" id="w-job">
+                      <svg class="i"><use href="#i-plus" /></svg>Give it a job
+                    </button>
+                    <button class="btn" id="w-patrol">
+                      <svg class="i"><use href="#i-eye" /></svg>Turn on patrol
+                    </button>
+                  </div>
+                  <div class="faint" style="font-size: 11.5px">
+                    Questions it leaves you, its suggestions, the tasks it starts and its runs show
+                    up here.
+                  </div>
+                </div>
+              </div>
+              <div class="r rail">
+                <h4>
+                  <svg class="i"><use href="#i-cog" /></svg>Jobs
+                </h4>
+                <div class="box">
+                  <div class="faint" style="font-size: 11.5px">No jobs yet.</div>
+                  <button class="btn sm ghost" style="margin-top: 4px; padding-left: 0">
+                    <svg class="i s"><use href="#i-plus" /></svg>New job for Scout
+                  </button>
+                </div>
+                <h4>
+                  <svg class="i"><use href="#i-eye" /></svg>Patrol
+                </h4>
+                <div class="box">
+                  <div class="kv"><span>Every</span><span>4 h, 08:00 to 20:00, weekdays</span></div>
+                  <div class="kv"><span>Last</span><span>never</span></div>
+                  <div style="display: flex; align-items: center; gap: 6px; margin-top: 6px">
+                    <button class="btn sm">
+                      <svg class="i s"><use href="#i-edit" /></svg>Edit
+                    </button>
+                    <div class="sw off" id="fresh-sw" style="margin-left: auto"></div>
+                  </div>
+                </div>
+                <h4>
+                  <svg class="i"><use href="#i-brain" /></svg>Memory upkeep
+                </h4>
+                <div class="box">
+                  <div class="kv"><span>Every</span><span>At 03:00, every day</span></div>
+                  <div class="kv"><span>Next</span><span>tomorrow at 03:00</span></div>
+                  <div class="kv"><span>Last</span><span>never</span></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Soul & skills tab -->
+            <div class="split bscreen" id="b-soul">
+              <div class="l">
+                <div class="block chg">
+                  <span class="dtag">PROPOSAL: NEW SKILL</span>
+                  <div class="ftabs" id="ftabs">
+                    <button class="ftab on" data-f="soul">
+                      <svg class="i s"><use href="#i-file" /></svg>SOUL.md
+                    </button>
+                    <button class="ftab add" id="newskill">
+                      <svg class="i s"><use href="#i-plus" /></svg>New skill
+                    </button>
+                    <span id="skillform" style="display: none; align-items: center; gap: 6px">
+                      <input
+                        id="skillname"
+                        class="inp"
+                        style="width: 170px; padding: 3px 8px; font-size: 11.5px; margin: 0"
+                        placeholder="Skill name"
+                        value="flaky-tests"
+                      />
+                      <button class="btn sm pri" id="skillok">Create</button
+                      ><button class="btn sm ghost" id="skillno">Cancel</button>
+                    </span>
+                  </div>
+                  <div class="faint" style="font-size: 11px; margin-bottom: 8px" id="fpath">
+                    <span class="mono">.maestro/bots/scout/SOUL.md</span> opens every session of
+                    Scout: who it is, what it does and how. A change reaches the next session.
+                  </div>
+                  <div class="soulbox" id="fsoul">
+                    <button class="btn sm ghost" style="position: absolute; top: 8px; right: 8px">
+                      <svg class="i s"><use href="#i-edit" /></svg>Edit
+                    </button>
+                    <h2>Scout</h2>
+                    <p>Triages new issues and watches CI on main. Hands fixes to tasks.</p>
+                    <h3>Personality</h3>
+                    <p>
+                      Calm and patient; nothing is an emergency until it really is. Writes short,
+                      plain sentences and skips the preamble. Ends every report with the one thing
+                      it would do next.
+                    </p>
+                  </div>
+                  <div id="fskill" style="display: none">
+                    <textarea
+                      class="inp ta mono"
+                      style="width: 100%; min-height: 220px; font-size: 11.5px; resize: vertical"
+                    ></textarea>
+                    <div
+                      style="display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px"
+                    >
+                      <button class="btn sm">Cancel</button
+                      ><button class="btn sm pri">
+                        <svg class="i s"><use href="#i-check" /></svg>Save
+                      </button>
+                    </div>
+                  </div>
+                  <div class="faint" style="font-size: 11.5px; margin-top: 10px">
+                    New skill writes <span class="mono">skills/&lt;name&gt;/SKILL.md</span> from a
+                    starter and opens it here. Every session's preamble lists the skills by their
+                    description, and Scout reads one when the work matches. Only you write them.
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -4115,16 +4312,17 @@
         bots: "s-bots",
         look: "s-bot",
         talk: "s-talk",
+        fresh: "s-bot",
+        soul: "s-bot",
       };
       function bot(tab) {
         document
           .querySelectorAll("#btabs button")
-          .forEach((b) => b.classList.toggle("on", b.dataset.b === tab));
-        const id = ["home", "memory", "settings"].includes(tab)
-          ? "b-" + tab
-          : tab === "autos"
-            ? "b-jobs"
-            : "b-other";
+          .forEach((b) =>
+            b.classList.toggle("on", b.dataset.b === (tab === "fresh" ? "home" : tab)),
+          );
+        document.querySelector("#btabs .count").style.display = tab === "fresh" ? "none" : "";
+        const id = tab === "autos" ? "b-jobs" : "b-" + tab;
         document.querySelectorAll(".bscreen").forEach((s) => s.classList.toggle("on", s.id === id));
       }
       function go(name) {
@@ -4144,6 +4342,7 @@
         document.querySelector(".top").style.display = home ? "none" : "";
         if (name === "bot" || name === "look") bot("home");
         if (name === "mem") bot("memory");
+        if (name === "fresh" || name === "soul") bot(name);
       }
       document.addEventListener("click", (e) => {
         const t = e.target.closest("button, [data-go]");
@@ -4157,7 +4356,59 @@
           return;
         }
         if (t.dataset.go) return go(t.dataset.go);
+        if (t.dataset.b === "home" && document.getElementById("b-fresh").classList.contains("on"))
+          return bot("fresh");
         if (t.dataset.b) return bot(t.dataset.b);
+        if (t.id === "w-patrol") {
+          document.getElementById("fresh-sw").classList.remove("off");
+          t.innerHTML = '<svg class="i"><use href="#i-play" /></svg>Patrol now';
+          t.id = "w-patrol-on";
+          return;
+        }
+        if (t.id === "newskill" || t.id === "skillno") {
+          const open = t.id === "newskill";
+          document.getElementById("skillform").style.display = open ? "inline-flex" : "none";
+          document.getElementById("newskill").style.display = open ? "none" : "";
+          if (open) document.getElementById("skillname").select();
+          return;
+        }
+        if (t.id === "skillok") {
+          const name =
+            document
+              .getElementById("skillname")
+              .value.trim()
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, "-") || "new-skill";
+          const chip = document.createElement("button");
+          chip.className = "ftab";
+          chip.dataset.f = name;
+          chip.innerHTML = '<svg class="i s"><use href="#i-book" /></svg>' + name;
+          document.getElementById("newskill").before(chip);
+          document.getElementById("fskill").querySelector("textarea").value =
+            "---\nname: " +
+            name +
+            "\ndescription: One line on when Scout should use this skill.\n---\n\n# " +
+            name.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase()) +
+            "\n\nThe steps Scout follows, what it checks and what it hands back.\n";
+          document.getElementById("skillform").style.display = "none";
+          document.getElementById("newskill").style.display = "";
+          chip.click();
+          return;
+        }
+        if (t.dataset.f) {
+          const soul = t.dataset.f === "soul";
+          document
+            .querySelectorAll("#ftabs .ftab")
+            .forEach((c) => c.classList.toggle("on", c === t));
+          document.getElementById("fsoul").style.display = soul ? "" : "none";
+          document.getElementById("fskill").style.display = soul ? "none" : "";
+          document.getElementById("fpath").innerHTML = soul
+            ? '<span class="mono">.maestro/bots/scout/SOUL.md</span> opens every session of Scout: who it is, what it does and how. A change reaches the next session.'
+            : '<span class="mono">.maestro/bots/scout/skills/' +
+              t.dataset.f +
+              "/SKILL.md</span> is a playbook Scout reads when the work matches its description. A change reaches the next session.";
+          return;
+        }
         if (t.dataset.bGo) return bot(t.dataset.bGo);
         if (t.classList.contains("opt")) {
           t.parentElement
@@ -4625,7 +4876,7 @@
               ? ring.classList.contains("busy")
                 ? "working"
                 : "waiting"
-              : av.closest(".brow")
+              : av.closest(".brow, .welcome")
                 ? "idle"
                 : head
                   ? /needs you/.test(head.textContent)
