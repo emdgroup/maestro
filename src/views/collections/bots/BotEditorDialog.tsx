@@ -85,8 +85,9 @@ function ComesWith({
   );
 }
 
-/** A bot to fill in, with a face none of `others` wears. */
+/** A bot to fill in, in a random colour and with a face none of `others` wears. */
 export function blankBot(agentId: string, others: Bot[] = []): Bot {
+  const colors = Object.keys(BOT_COLORS);
   return {
     id: `bot-${Date.now().toString(36)}`,
     // Filled in by the server, which resolves the path and makes the slug on the first save.
@@ -94,7 +95,7 @@ export function blankBot(agentId: string, others: Bot[] = []): Bot {
     name: "",
     purpose: "",
     mascot: newBotSeed(others.map(botSeed)),
-    color: "violet",
+    color: colors[Math.floor(Math.random() * colors.length)],
     agent_id: agentId,
     model: null,
     permission_mode: null,
@@ -182,7 +183,7 @@ export function BotFields({
               onClick={newFace}
             >
               <Dices className="size-3.5" />
-              New face
+              Shuffle
             </Button>
           </div>
         </div>
@@ -270,7 +271,6 @@ export function BotEditorDialog({
       ...prev,
       name: next?.name ?? "",
       purpose: next?.purpose ?? "",
-      color: next?.color ?? "violet",
     }));
   };
 
@@ -320,10 +320,7 @@ export function BotEditorDialog({
                     : "border-foreground/10 hover:bg-foreground/5",
                 )}
               >
-                <span className="flex items-center gap-1.5 text-xs font-medium">
-                  <BotAvatar bot={{ mascot: card.key, color: card.color }} size="xs" />
-                  {card.name}
-                </span>
+                <span className="flex items-center gap-1.5 text-xs font-medium">{card.name}</span>
                 <span className="text-[11px] leading-snug text-muted-foreground">
                   {card.summary}
                 </span>

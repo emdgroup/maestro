@@ -1,4 +1,3 @@
-import type { BotColor } from "@/components/common/BotAvatar";
 import ciFailureTriage from "./ci-failure-triage.md?raw";
 import dependencyUpgrade from "./dependency-upgrade.md?raw";
 import prReviewChecklist from "./pr-review-checklist.md?raw";
@@ -22,7 +21,6 @@ export interface BotTemplate {
   name: string;
   /** One line on the template's card. */
   summary: string;
-  color: BotColor;
   /** Who it is and what it does: the start of its SOUL.md. */
   purpose: string;
   automations: TemplateAutomation[];
@@ -40,7 +38,6 @@ export const BOT_TEMPLATES: BotTemplate[] = [
     key: "scout",
     name: "Scout",
     summary: "Patrols the project and suggests what to do next.",
-    color: "blue",
     purpose:
       "Keeps an eye on the whole project: pull requests, CI, issues and tasks. Suggests what I could do next and changes nothing itself.",
     automations: [],
@@ -52,7 +49,6 @@ export const BOT_TEMPLATES: BotTemplate[] = [
     key: "ci-watcher",
     name: "CI watcher",
     summary: "Digest of main each morning, flaky or real on every failure.",
-    color: "violet",
     purpose:
       "Watches CI on main. Each morning, tells me what broke and whether it is flaky or real. Hands fixes to tasks and never merges anything.",
     automations: [
@@ -80,7 +76,6 @@ export const BOT_TEMPLATES: BotTemplate[] = [
     key: "release-notes",
     name: "Release notes",
     summary: "Drafts notes from merged PRs in your style.",
-    color: "amber",
     purpose:
       "Drafts release notes from the pull requests merged since the last release, in the style this project already uses. Never tags or publishes a release.",
     automations: [
@@ -99,7 +94,6 @@ export const BOT_TEMPLATES: BotTemplate[] = [
     key: "pr-reviewer",
     name: "PR reviewer",
     summary: "Reviews a pull request with a checklist.",
-    color: "pink",
     purpose:
       "Reviews the pull requests waiting on my review before I do, against a checklist, and tells me what blocks and what is a nit. Never approves, comments on the forge or merges unless I ask.",
     automations: [
@@ -119,7 +113,6 @@ export const BOT_TEMPLATES: BotTemplate[] = [
     key: "dependency-upkeep",
     name: "Dependency upkeep",
     summary: "Weekly bumps, a task per safe one.",
-    color: "green",
     purpose:
       "Keeps dependencies current. Each week, finds what is outdated, queues a task per safe bump, and asks me about the risky ones. Never edits manifests itself.",
     automations: [
@@ -138,7 +131,6 @@ export const BOT_TEMPLATES: BotTemplate[] = [
     key: "standup-brief",
     name: "Standup brief",
     summary: "What moved yesterday, what waits on you.",
-    color: "coral",
     purpose:
       "Writes my morning brief: what moved since yesterday, what is red, and what waits on me. Short enough to read in a minute.",
     automations: [
