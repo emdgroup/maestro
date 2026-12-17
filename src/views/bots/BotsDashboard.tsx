@@ -183,7 +183,7 @@ export function BotsDashboard({
 
   const avatar = (botId: string | null | undefined) => {
     const bot = botId != null ? byId.get(botId)?.bot : undefined;
-    return <BotAvatar bot={bot ?? { mascot: "", color: "violet" }} size="xs" />;
+    return <BotAvatar bot={bot ?? { mascot: "" }} size="xs" />;
   };
   const where = (botId: string | null | undefined, path: string) =>
     `${(botId != null && byId.get(botId)?.bot.name) || "A bot"} · ${projectName(path)}`;

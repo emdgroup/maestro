@@ -15,7 +15,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/ui/collap
 import { Switch } from "@/ui/switch";
 import { cn } from "@/lib/utils";
 import { AgentConfigFields } from "@/components/common/agent-config/AgentConfigFields";
-import { BOT_COLORS, BotAvatar, type BotColor } from "@/components/common/BotAvatar";
+import { BotAvatar } from "@/components/common/BotAvatar";
 import { botSeed, newBotSeed } from "@/components/common/botFace";
 import { useBotsQuery } from "@/services/bot.service";
 import { useProjectSettings } from "@/services/project.service";
@@ -85,9 +85,8 @@ function ComesWith({
   );
 }
 
-/** A bot to fill in, in a random colour and with a face none of `others` wears. */
+/** A bot to fill in, with a face none of `others` wears. */
 export function blankBot(agentId: string, others: Bot[] = []): Bot {
-  const colors = Object.keys(BOT_COLORS);
   return {
     id: `bot-${Date.now().toString(36)}`,
     // Filled in by the server, which resolves the path and makes the slug on the first save.
@@ -95,7 +94,8 @@ export function blankBot(agentId: string, others: Bot[] = []): Bot {
     name: "",
     purpose: "",
     mascot: newBotSeed(others.map(botSeed)),
-    color: colors[Math.floor(Math.random() * colors.length)],
+    // The face's seed picks its colour; the field stays for the wire and is not read.
+    color: "",
     agent_id: agentId,
     model: null,
     permission_mode: null,
@@ -145,8 +145,22 @@ export function BotFields({
     });
   return (
     <div className="min-w-0 space-y-4">
-      <div className="grid grid-cols-[1fr_auto] gap-4">
-        <label className="block space-y-1">
+      <div className="flex items-center gap-4">
+        <div className="flex flex-col items-center gap-1">
+          <BotAvatar bot={bot} size="lg" />
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1 px-2 text-xs"
+            title="Draw another face"
+            onClick={newFace}
+          >
+            <Dices className="size-3.5" />
+            Shuffle
+          </Button>
+        </div>
+        <label className="block min-w-0 flex-1 space-y-1">
           <span className="field-label">Name</span>
           <Input
             value={bot.name}
@@ -155,38 +169,6 @@ export function BotFields({
             className="h-8 text-xs"
           />
         </label>
-        <div className="space-y-1">
-          <span className="field-label">Picture</span>
-          <div className="flex gap-1.5" role="radiogroup" aria-label="Picture">
-            {(Object.keys(BOT_COLORS) as BotColor[]).map((color) => (
-              <button
-                key={color}
-                type="button"
-                role="radio"
-                aria-checked={bot.color === color}
-                aria-label={color}
-                onClick={() => onChange({ color })}
-                className={cn(
-                  "rounded-[9px] p-0.5 ring-offset-1 ring-offset-background",
-                  bot.color === color ? "ring-2 ring-accent" : "opacity-70 hover:opacity-100",
-                )}
-              >
-                <BotAvatar bot={{ ...bot, color }} size="sm" />
-              </button>
-            ))}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-8 gap-1 px-2 text-xs"
-              title="Draw another face"
-              onClick={newFace}
-            >
-              <Dices className="size-3.5" />
-              Shuffle
-            </Button>
-          </div>
-        </div>
       </div>
 
       <label className="block space-y-1">

@@ -752,12 +752,13 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
     through the session panel's context. `ProjectSession.created_at`, added to date the cards in
     the chat, stays: a session reloaded from its row keeps the start it really had.
   - **Every bot has its own face.** `components/common/botFace.ts` draws it as SVG from a seed:
-    9 bodies, 10 head pieces, 6 eyes at 3 spacings, 5 mouths, 5 marks and 6 accent colours, so
-    243,000 faces, and six times that in the bot's six body colours. The seed is the bot's
-    `mascot` field, random when the bot is made (from a template or from scratch, so a template
-    has no face of its own) and redrawn by Shuffle in its editor; a new bot's colour is random
-    too. No two bots of a project share a body, head piece and eyes (540 such keys). Bots from
-    before fall back on their id. The body wears the bot's colour, with nothing behind it.
+    9 bodies, 10 head pieces, 6 eyes at 3 spacings, 5 mouths, 5 marks, 6 accent colours and 6
+    body colours, so 1,458,000 faces. The seed is the bot's `mascot` field, random when the bot
+    is made (from a template or from scratch, so a template has no face of its own) and redrawn
+    by Shuffle in its editor. The seed picks the colour too, so nobody picks one: the editor
+    shows the face alone, as large as the bot page does. The `color` field stays on the wire,
+    written empty and never read. No two bots of a project share a body, head piece and eyes
+    (540 such keys). Bots from before fall back on their id. Nothing sits behind the face.
   - **The face plays the bot's mood**: asleep, working, thinking, waiting on you, done and failed,
     animated in CSS (`bot-avatar.css`) and stopped under reduced motion. `useBotMood` reads it
     from the bot's sessions, its open asks, then its last run: a failed run leaves it sad until

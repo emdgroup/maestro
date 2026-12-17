@@ -6,9 +6,9 @@
  * Everything is SVG markup built from fixed pieces. A seed only chooses between them, which is
  * why the markup can be set as HTML: nothing a user types ever reaches it.
  *
- * The body is painted in the bot's colour. The mood changes the eyes and mouth, brings out a
- * blush, and adds a prop (z's, a thought, sparkles) drawn in the tile's text colour, so the tile
- * decides how it reads on a light or a dark theme; `bot-avatar.css` animates it. Without a mood
+ * The seed picks the body's colour too. The mood changes the eyes and mouth, brings out a
+ * blush, and adds a prop (z's, a thought, sparkles) drawn in the current text colour, so the
+ * avatar decides how it reads on a light or a dark theme; `bot-avatar.css` animates it. Without a mood
  * the face is still, as it is in a conversation.
  */
 
@@ -20,6 +20,21 @@ const INK = "#2a2238";
 const BLUSH = "#ff8fb1";
 const GLOW = "#8ff3ff";
 const ACCENTS = ["#ff6f9f", "#ffb43d", "#4fc3f7", "#9b7bff", "#3fd69a", "#ff7a59"];
+
+/** A body colour: its fill, and the outline that keeps a light body readable on a light theme. */
+interface Paint {
+  body: string;
+  edge: string;
+}
+
+const PAINTS: Paint[] = [
+  { body: "#c3b1ff", edge: "#8b6cf0" },
+  { body: "#ffbca6", edge: "#e07a5a" },
+  { body: "#9fe6c8", edge: "#3fae86" },
+  { body: "#b3d1ff", edge: "#5b8fe0" },
+  { body: "#ffdf8a", edge: "#d9a520" },
+  { body: "#ffb5dc", edge: "#d45d9f" },
+];
 
 interface Body {
   shape: string;
@@ -131,6 +146,7 @@ export interface Face {
   mark: (typeof MARKS)[number];
   /** Where in its cycle the blink starts, so two bots side by side do not blink together. */
   blink: number;
+  paint: Paint;
 }
 
 /** FNV-1a, then mulberry32: small, and the same on every machine. */
@@ -157,6 +173,8 @@ export function botFace(seed: string): Face {
     mouth: pick(MOUTHS),
     mark: pick(MARKS),
     blink: Math.round(next() * 46) / 10,
+    // Picked last, so adding it left every earlier face's shape as it was.
+    paint: pick(PAINTS),
   };
 }
 
@@ -189,7 +207,7 @@ const r = (n: number) => Math.round(n * 100) / 100;
  * What sits on the head: the part behind it (ears, antennae), then the part on it (hats). Each is
  * one `bf-top` group, which the moods move; ears also twitch on their own as `bf-ear`.
  */
-function topPieces(f: Face, b: Body, p: BotPaint): [string, string] {
+function topPieces(f: Face, b: Body, p: Paint): [string, string] {
   const t = b.top;
   const a = f.accent;
   const [ex, ey] = b.ear;
@@ -407,15 +425,10 @@ function moodProp(mood: BotMood | null): string {
 /** Moods that bring the colour to a bot's cheeks: asking, pleased, or embarrassed. */
 const BLUSHING = new Set<BotMood | null>(["waiting", "done", "failed"]);
 
-/** The bot's colour as the face uses it: the body's fill and the outline around it. */
-export interface BotPaint {
-  body: string;
-  edge: string;
-}
-
-/** The bot's face as SVG markup, in a 32 by 32 box, for its seed, colour and what it is doing. */
-export function botFaceSvg(seed: string, mood: BotMood | null, paint: BotPaint): string {
+/** The bot's face as SVG markup, in a 32 by 32 box, for its seed and what it is doing. */
+export function botFaceSvg(seed: string, mood: BotMood | null): string {
   const f = botFace(seed);
+  const paint = f.paint;
   const b = BODIES[f.body];
   const one = f.eyes === "cyclops";
   const gap = one ? 0 : Math.min(f.gap, b.half - 3.2);

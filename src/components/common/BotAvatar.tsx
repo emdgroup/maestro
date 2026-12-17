@@ -5,21 +5,6 @@ import { useBotMood } from "@/hooks/useBotMood";
 import "./bot-avatar.css";
 
 /**
- * The colours a bot can wear, in the order the create dialog offers them: its body, and the
- * outline that keeps a light body readable on a light theme.
- */
-export const BOT_COLORS = {
-  violet: { body: "#c3b1ff", edge: "#8b6cf0" },
-  coral: { body: "#ffbca6", edge: "#e07a5a" },
-  green: { body: "#9fe6c8", edge: "#3fae86" },
-  blue: { body: "#b3d1ff", edge: "#5b8fe0" },
-  amber: { body: "#ffdf8a", edge: "#d9a520" },
-  pink: { body: "#ffb5dc", edge: "#d45d9f" },
-} as const;
-
-export type BotColor = keyof typeof BOT_COLORS;
-
-/**
  * The face sits on nothing; the mood's prop (z's, thought dots, sparkles) is painted in the colour
  * the app already gives that state, a theme token, so it follows a light or dark theme.
  */
@@ -41,8 +26,7 @@ const SIZES = {
 } as const;
 
 /**
- * A bot's picture: its own face, drawn from its seed and painted in its colour, on a tile that
- * says what it is doing. With a mood the face shows and plays it; without one it is still, which
+ * A bot's picture: its own face, drawn and coloured from its seed, playing what it is doing. With a mood the face shows and plays it; without one it is still, which
  * is how a conversation shows it.
  */
 export function BotAvatar({
@@ -51,18 +35,14 @@ export function BotAvatar({
   size = "md",
   className,
 }: {
-  bot: { id?: string; mascot: string; color: string };
+  bot: { id?: string; mascot: string };
   mood?: BotMood;
   size?: keyof typeof SIZES;
   className?: string;
 }) {
-  const paint = BOT_COLORS[bot.color as BotColor] ?? BOT_COLORS.violet;
   const seed = botSeed(bot);
   // Built from fixed pieces the seed only chooses between: no user text reaches the markup.
-  const svg = useMemo(
-    () => ({ __html: botFaceSvg(seed, mood ?? null, paint) }),
-    [seed, mood, paint],
-  );
+  const svg = useMemo(() => ({ __html: botFaceSvg(seed, mood ?? null) }), [seed, mood]);
   return (
     <span
       aria-hidden
@@ -84,7 +64,7 @@ export function LiveBotAvatar({
   ...props
 }: Omit<Parameters<typeof BotAvatar>[0], "mood" | "bot"> & {
   projectId: number | null | undefined;
-  bot: { id: string; mascot: string; color: string };
+  bot: { id: string; mascot: string };
 }) {
   return <BotAvatar {...props} mood={useBotMood(projectId, props.bot.id)} />;
 }
