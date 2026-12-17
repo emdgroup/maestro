@@ -1,8 +1,8 @@
 # Bots working together: mentions, hand-offs and sync
 
-**Status: proposal, 2026-12-17.** Nothing here is decided. The plan (`docs/bots-plan.md`) left this
-open after phase 6: "Bots talking to each other is for a later discussion." The open questions are
-at the end, and get answered before anything is built.
+**Status: phases A and B decided on 2026-12-17, A in progress.** The plan (`docs/bots-plan.md`)
+left this open after phase 6: "Bots talking to each other is for a later discussion." The answers
+are under "Decisions" at the end; phases C and D stay proposals.
 
 ## What exists to build on
 
@@ -220,6 +220,42 @@ A first, because a task thread is the cheapest place to show a mention end to en
 
 Protocol: `HandOff`, `ListHandOffs` and `CancelHandOff` requests, `HandOffsChanged` pushed like
 `asks-changed`. `PROTOCOL_VERSION` is already bumped on this branch.
+
+## Decisions (locked 2026-12-17)
+
+- **This round is A, then B**, with a review between them. C and D wait.
+- **Assigning a task to a bot means the bot owns it**: it sets `tasks.bot_id` and hands the task off,
+  so the bot reads it first.
+- **No team notes.** Sync, when it comes (C), is the colleagues section in the preamble only.
+- **Guardrails as proposed**: depth 3, 3 open hand-offs per bot, 6 per pair of bots per hour, and
+  Takes work from other bots on by default.
+- Questions 1 and 2 belong to phase D and stay open.
+
+## Phase A: build list
+
+Daemon:
+
+- `RunTrigger::Handoff`, stored as `handoff`.
+- `V7_HANDOFFS` in `automations.db`: the `handoffs` table above.
+- `handoffs.rs`: make the row, compose the payload (for a task: its title, description, stage,
+  branch, the last thread entries), start the run of the bot's wake automation, and on the run's end
+  write the reply where it came from. A run the usage gate restarts, or a run that left a question
+  and is followed by an answer run, carries the hand-off over to the new run.
+- `bot_wake::as_run` takes the trigger: a hand-off gets its own rules, telling the bot that its final
+  message is the reply.
+- Requests `HandOff` and `ListHandOffs`, push `HandOffsChanged`. `SetTaskBot` on the task store sets
+  or clears `tasks.bot_id`.
+- A reply in a task's thread is a `note` authored `bot:<id>`, and so is `comment_task` from a bot's
+  session.
+
+App:
+
+- Commands `hand_off`, `list_hand_offs`, `set_task_bot`, the `hand-offs-changed` event.
+- The task thread's note box offers the project's bots on `@`; posting hands the note off to each bot
+  still named in it. A bot at work on the task shows under the thread until it replies. A bot's entry
+  shows its face and name.
+- The task's detail gets an Assign to bot picker.
+- A run started by a hand-off is labelled Hand-off on the bot's page.
 
 ## Open questions
 
