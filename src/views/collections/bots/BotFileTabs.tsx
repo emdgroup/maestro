@@ -340,9 +340,52 @@ export function skillStarter(bot: Bot, name: string): string {
 }
 
 /**
- * `SOUL.md`, who the bot is, and its skills, the playbooks its preamble lists. Both open every
- * session, and only the user writes them.
+ * One of the bot's files, shown as markdown with an Edit button, or in the editor. Keyed by path
+ * where it is used, so switching files leaves the editor.
  */
+function BotFileView({
+  connection,
+  path,
+  startEditing = false,
+}: {
+  connection: ConnectionKey;
+  path: string;
+  startEditing?: boolean;
+}) {
+  const [editing, setEditing] = useState(startEditing);
+  const { contents, save, saving } = useBotFile(connection, path, false);
+  if (contents === null) return <p className="text-xs text-muted-foreground">Reading…</p>;
+  if (editing)
+    return (
+      <FileEditor
+        className="flex-1"
+        initial={contents}
+        saving={saving}
+        onSave={(text) => save(text, () => setEditing(false))}
+        onCancel={() => setEditing(false)}
+      />
+    );
+  return (
+    <div className="relative rounded-[10px] border border-foreground/7 bg-background/40 px-4 py-3 text-sm">
+      <Button
+        variant="ghost"
+        size="xs"
+        className="absolute top-2 right-2 text-xs"
+        onClick={() => setEditing(true)}
+      >
+        <Pencil className="size-3" />
+        Edit
+      </Button>
+      {contents.trim() ? (
+        <MarkdownBlock text={contents} />
+      ) : (
+        <p className="text-xs text-muted-foreground">Empty.</p>
+      )}
+    </div>
+  );
+}
+
+/** `SOUL.md`: who the bot is. It opens every session, and only the user writes it. */
 export function BotSoulTab({
   bot,
   projectPath,
@@ -353,11 +396,37 @@ export function BotSoulTab({
   connection: ConnectionKey;
 }) {
   const home = botHome(projectPath, bot);
-  const [file, setFile] = useState("SOUL.md");
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
+      <p className="text-[11px] text-muted-foreground">
+        <span className="font-mono">.maestro/bots/{bot.slug}/SOUL.md</span> opens every session of{" "}
+        {bot.name}: who it is, what it does and how. A change reaches the next session.
+      </p>
+      <BotFileView connection={connection} path={`${home}/SOUL.md`} />
+    </div>
+  );
+}
+
+/**
+ * The bot's skills, the playbooks its preamble lists by description: one chip each, New skill, and
+ * rename or delete on a chip's context menu. Only the user writes them.
+ */
+export function BotSkillsTab({
+  bot,
+  projectPath,
+  connection,
+}: {
+  bot: Bot;
+  projectPath: string;
+  connection: ConnectionKey;
+}) {
+  const home = botHome(projectPath, bot);
   const { data: skillEntries } = useListDirContents(connection, `${home}/skills`);
   const skills = (skillEntries ?? []).filter((entry) => entry.is_dir).map((entry) => entry.name);
-  const [editing, setEditing] = useState(false);
-  const { contents, save, saving } = useBotFile(connection, `${home}/${file}`, false);
+  // The skill picked, else the first. A new skill opens in the editor.
+  const [file, setFile] = useState<string | null>(null);
+  const [fresh, setFresh] = useState<string | null>(null);
+  const selected = file ?? skills[0] ?? null;
   const createSkill = useCreateBotSkillMutation();
   const renameSkill = useRenameBotSkillMutation();
   const deletePath = useDeletePath();
@@ -371,14 +440,13 @@ export function BotSoulTab({
       : skills.includes(name)
         ? `${bot.name} already has a skill called ${name}`
         : (skillNameProblems(naming.text)[0] ?? null);
-  const skillPath = (skill: string) => `skills/${skill}/SKILL.md`;
   const submit = () => {
     if (!naming || !name || problem || name === naming.from) return;
     const { from } = naming;
     const done = () => {
       setNaming(null);
-      if (from === null || file === skillPath(from)) setFile(skillPath(name));
-      if (from === null) setEditing(true);
+      if (from === null || selected === from) setFile(name);
+      if (from === null) setFresh(name);
     };
     if (from === null) {
       createSkill.mutate(
@@ -394,7 +462,7 @@ export function BotSoulTab({
       { connection, path: `${home}/skills/${skill}`, recursive: true },
       {
         onSuccess: () => {
-          if (file === skillPath(skill)) setFile("SOUL.md");
+          if (selected === skill) setFile(null);
           toast.success(`Deleted ${skill}`);
         },
       },
@@ -445,40 +513,36 @@ export function BotSoulTab({
     </form>
   );
 
-  const chip = (path: string) => (
+  const chip = (skill: string) => (
     <button
-      key={path}
+      key={skill}
       type="button"
       role="tab"
-      aria-selected={file === path}
-      onClick={() => {
-        setFile(path);
-        setEditing(false);
-      }}
+      aria-selected={selected === skill}
+      onClick={() => setFile(skill)}
       className={cn(
         "flex items-center gap-1 rounded-md px-2 py-1 font-mono text-[11px]",
-        file === path
+        selected === skill
           ? "bg-foreground/10 text-foreground"
           : "text-muted-foreground hover:bg-foreground/5",
       )}
     >
-      {path === "SOUL.md" ? <FileText className="size-3" /> : <BookOpen className="size-3" />}
-      {path === "SOUL.md" ? path : path.split("/")[1]}
+      <BookOpen className="size-3" />
+      {skill}
     </button>
   );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
       <div className="flex flex-wrap items-center gap-1.5">
-        <div className="contents" role="tablist" aria-label="Soul and skills">
-          {chip("SOUL.md")}
+        <div className="contents" role="tablist" aria-label="Skills">
           {skills.map((skill) =>
             naming?.from === skill ? (
               nameForm
             ) : (
               // Right-click a skill to rename or delete it.
               <ContextMenu key={skill}>
-                <ContextMenuTrigger render={chip(skillPath(skill))} />
+                <ContextMenuTrigger render={chip(skill)} />
                 <ContextMenuContent>
                   <ContextMenuItem onClick={() => setNaming({ from: skill, text: skill })}>
                     <Pencil />
@@ -532,42 +596,28 @@ export function BotSoulTab({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <p className="text-[11px] text-muted-foreground">
-        <span className="font-mono">
-          .maestro/bots/{bot.slug}/{file}
-        </span>{" "}
-        {file === "SOUL.md"
-          ? `opens every session of ${bot.name}: who it is, what it does and how. A change reaches the next session.`
-          : `is a playbook ${bot.name} reads when the work matches its description. A change reaches the next session. Right-click its chip to rename or delete it.`}
-      </p>
-      {contents === null ? (
-        <p className="text-xs text-muted-foreground">Reading…</p>
-      ) : editing ? (
-        <FileEditor
-          key={file}
-          className="flex-1"
-          initial={contents}
-          saving={saving}
-          onSave={(text) => save(text, () => setEditing(false))}
-          onCancel={() => setEditing(false)}
-        />
+      {selected === null ? (
+        <p className="text-[11px] text-muted-foreground">
+          No skills yet. A skill is a playbook {bot.name} reads when the work matches its
+          description: its preamble lists every skill in{" "}
+          <span className="font-mono">.maestro/bots/{bot.slug}/skills/</span>.
+        </p>
       ) : (
-        <div className="relative rounded-[10px] border border-foreground/7 bg-background/40 px-4 py-3 text-sm">
-          <Button
-            variant="ghost"
-            size="xs"
-            className="absolute top-2 right-2 text-xs"
-            onClick={() => setEditing(true)}
-          >
-            <Pencil className="size-3" />
-            Edit
-          </Button>
-          {contents.trim() ? (
-            <MarkdownBlock text={contents} />
-          ) : (
-            <p className="text-xs text-muted-foreground">Empty.</p>
-          )}
-        </div>
+        <>
+          <p className="text-[11px] text-muted-foreground">
+            <span className="font-mono">
+              .maestro/bots/{bot.slug}/skills/{selected}/SKILL.md
+            </span>{" "}
+            is a playbook {bot.name} reads when the work matches its description. A change reaches
+            the next session. Right-click its chip to rename or delete it.
+          </p>
+          <BotFileView
+            key={selected}
+            connection={connection}
+            path={`${home}/skills/${selected}/SKILL.md`}
+            startEditing={selected === fresh}
+          />
+        </>
       )}
     </div>
   );

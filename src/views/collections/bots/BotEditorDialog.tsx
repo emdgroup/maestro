@@ -120,7 +120,7 @@ export function describeRunsOn(bot: Bot, agents: Array<{ id: string; name: strin
 /**
  * A bot's own fields, shared by the create dialog and the bot page's Settings tab. Name, face and
  * personality are its identity, so only creating sets them; afterwards the purpose is only the
- * line lists show, since SOUL.md (its Soul & skills tab) is what it was seeded into.
+ * line lists show, since SOUL.md (its Soul tab) is what it was seeded into.
  */
 export function BotFields({
   bot,
@@ -208,7 +208,7 @@ export function BotFields({
         <span className="block text-[11px] text-muted-foreground/70">
           {creating
             ? "What it is for, and what it may and may not do. Starts its SOUL.md, which you can rewrite on its page."
-            : "The line bot lists show. Changing it leaves SOUL.md alone: who the bot is lives there, on the Soul & skills tab."}
+            : "The line bot lists show. Changing it leaves SOUL.md alone: who the bot is lives there, on the Soul tab."}
         </span>
       </label>
 

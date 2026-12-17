@@ -57,7 +57,7 @@ async function writeBotSkill(
   await api.writeFile(connection, `${home}/skills/${name}/SKILL.md`, contents);
 }
 
-/** Add a skill to a bot: a starter `SKILL.md` the user then fills in on the Soul & skills tab. */
+/** Add a skill to a bot: a starter `SKILL.md` the user then fills in on the Skills tab. */
 export function useCreateBotSkillMutation() {
   const invalidate = useInvalidateFileBrowser();
   return useMutation({

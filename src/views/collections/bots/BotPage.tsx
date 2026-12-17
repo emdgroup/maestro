@@ -47,7 +47,7 @@ import { describeSchedule } from "../automations/schedule";
 import { describeNextRun } from "@/lib/format-utils";
 import { BotFields, describeRunsOn } from "./BotEditorDialog";
 import { useBotAutosave } from "./useBotAutosave";
-import { BotFolderBox, BotMemoryTab, BotSoulTab, RailBox } from "./BotFileTabs";
+import { BotFolderBox, BotMemoryTab, BotSkillsTab, BotSoulTab, RailBox } from "./BotFileTabs";
 import { MemoryUpkeepRail } from "./MemoryUpkeep";
 import { useTalkTo } from "@/hooks/useTalkTo";
 import { newLookAround, useLookAroundNow } from "@/hooks/useLookAroundNow";
@@ -59,7 +59,7 @@ import {
 } from "./LookAround";
 import type { Ask, Automation, Bot, ConnectionKey, Suggestion, Task } from "@/types/bindings";
 
-type BotTab = "home" | "jobs" | "memory" | "soul" | "settings";
+type BotTab = "home" | "jobs" | "memory" | "soul" | "skills" | "settings";
 
 const BOX = "rounded-[10px] border border-foreground/7 bg-background/40";
 
@@ -457,7 +457,10 @@ export function BotPage({
             Memory
           </TabsTrigger>
           <TabsTrigger value="soul" className="text-xs">
-            Soul & skills
+            Soul
+          </TabsTrigger>
+          <TabsTrigger value="skills" className="text-xs">
+            Skills
           </TabsTrigger>
           <TabsTrigger value="settings" className="text-xs">
             Settings
@@ -515,6 +518,9 @@ export function BotPage({
         />
       )}
       {tab === "soul" && <BotSoulTab bot={bot} projectPath={projectPath} connection={connection} />}
+      {tab === "skills" && (
+        <BotSkillsTab bot={bot} projectPath={projectPath} connection={connection} />
+      )}
       {tab === "settings" && (
         <SettingsTab
           bot={bot}

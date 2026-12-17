@@ -143,7 +143,7 @@ Questions asked and answered on 2026-12-12; everything below is locked.
 - **Name, face and personality are the bot's identity**, set only in the New bot dialog. The
   Settings tab cannot rename a bot or redraw its face, so a session's opening line, its title and
   the `# Name` heading of SOUL.md never disagree with the bot. Settings holds the description (the
-  line lists show; it leaves SOUL.md alone, which the Soul & skills tab edits) and the Runs on defaults, and
+  line lists show; it leaves SOUL.md alone, which the Soul tab edits) and the Runs on defaults, and
   saves them as they change, 600 ms after the last edit and on leaving the tab, with no Save or
   Revert button.
 - `automations.bot_id` (nullable, `ON DELETE SET NULL`). **Deleting a bot** says whether its
@@ -770,7 +770,7 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
     (12), so 1,200 personalities that always read as written. The New bot dialog shows it in an
     editable Personality field with its own dice ("Change personality"). Create appends it to
     `SOUL.md` under `## Personality` after the server seeds the file, so it needs no column and
-    no protocol change, and is edited in the Soul & skills tab afterwards.
+    no protocol change, and is edited in the Soul tab afterwards.
   - **The face plays the bot's mood**: asleep, working, thinking, waiting on you, done and failed,
     animated in CSS (`bot-avatar.css`) and stopped under reduced motion. `useBotMood` reads it
     from the bot's sessions, its open asks, then its last run: a failed run leaves it sad until
@@ -782,8 +782,9 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
     patrol (Patrol now once patrol is on). It shows only once the runs have loaded, so a bot with
     history never flashes it, and it goes as soon as a question, a suggestion, a task or a run
     appears. Nothing is stored for it.
-  - **The Soul tab is Soul & skills, and a user can add a skill.** The file chips always show,
-    ending in a dashed New skill chip. It asks for a name under the Agent Skills rule (the one
+  - **Soul and Skills are two tabs, and a user can add a skill.** Soul shows SOUL.md alone. Skills
+    shows one chip per skill, the first open, ending in a dashed New skill chip, and says what a
+    skill is when there are none yet. It asks for a name under the Agent Skills rule (the one
     Collections uses), refuses one the bot already has, writes `skills/<name>/SKILL.md` from a
     starter (frontmatter `name` and `description`, a heading, a line to replace) and opens it in
     the editor. Right-clicking a skill's chip renames it (the folder and the frontmatter's `name:`, in
