@@ -421,7 +421,17 @@ pub async fn set_task_bot(
                 model_override: Some(bot.model.clone()),
                 ..TaskUpdate::default()
             },
-            None => TaskUpdate::default(),
+            // Taken back: the bot's agent and model go with it, so the project's defaults apply
+            // again. `TaskUpdate` cannot clear `agent_id`, hence the direct write.
+            None => {
+                conn.execute(
+                    "UPDATE tasks SET agent_id = NULL, model_override = NULL
+                     WHERE project_path = ?1 AND id = ?2",
+                    params![project_path, request.task_id],
+                )
+                .map_err(|e| format!("Failed to take task {} back: {e}", request.task_id))?;
+                TaskUpdate::default()
+            }
         };
         let (reply, pushes) = crate::task_store::requests::answer(
             &mut conn,
