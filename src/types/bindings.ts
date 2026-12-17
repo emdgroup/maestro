@@ -504,7 +504,7 @@ export const commands = {
 	handOff: (projectId: number, botId: string, brief: string, taskId: number | null, options?: InvokeOptions) => typedError<Handoff, string>(__TAURI_INVOKE("hand_off", { projectId, botId, brief, taskId }, options)),
 	/** The project's hand-offs still working and those finished in the last week, newest first. */
 	listHandOffs: (projectId: number, options?: InvokeOptions) => typedError<Handoff[], string>(__TAURI_INVOKE("list_hand_offs", { projectId }, options)),
-	/** Assign a task to a bot, which then owns it and is handed it, or take it back with `None`. */
+	/** Assign a task to a bot, which runs it when it is executed, or take it back with `None`. */
 	setTaskBot: (projectId: number, taskId: number, botId: string | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("set_task_bot", { projectId, taskId, botId }, options)),
 	/**
 	 * Every bot on one connection, for the Bots dashboard. One round trip: the daemon answers from

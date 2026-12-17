@@ -117,7 +117,7 @@ pub enum ServerRequest {
     HandOff(HandOffRequest),
     /// A project's hand-offs still working and those finished in the last week, newest first.
     ListHandOffs(ListHandOffsRequest),
-    /// Assign a task to a bot, which then runs it and is handed it off, or take it back.
+    /// Assign a task to a bot, which runs it when it is executed, or take it back.
     SetTaskBot(SetTaskBotRequest),
     /// Every bot on this machine, what they wait on, suggest and started, and what they did today.
     BotsSummary(BotsSummaryRequest),

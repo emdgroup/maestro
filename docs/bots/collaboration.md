@@ -87,9 +87,10 @@ agents and the user write to each other.
 
 A bot picker on the task card's menu and in the task's detail: **Assign to Scout**. That sets
 `tasks.bot_id`, so the task already runs on Scout's agent and model and wakes Scout when it ends
-(phase 5). New: assigning also hands off to Scout with "You were assigned this task", so the bot
+(phase 5). Proposed: assigning also hands off to Scout with "You were assigned this task", so the bot
 can read it first, sharpen the description, ask a question or queue it, instead of the task simply
-running under its name. Unassigning clears `bot_id` and hands nothing off.
+running under its name. Dropped after review (see Decisions): the bot waits for the run. Unassigning
+clears `bot_id` and puts the project's agent and model back.
 
 ### In any session's composer: `@Scout check if CI agrees`
 
@@ -224,8 +225,9 @@ Protocol: `HandOff`, `ListHandOffs` and `CancelHandOff` requests, `HandOffsChang
 ## Decisions (locked 2026-12-17)
 
 - **This round is A, then B**, with a review between them. C and D wait.
-- **Assigning a task to a bot means the bot owns it**: it sets `tasks.bot_id` and hands the task off,
-  so the bot reads it first.
+- **Assigning a task to a bot means the bot owns it**: it sets `tasks.bot_id` and the bot's agent
+  and model. Revised after the phase A review: assigning hands nothing off. The bot waits for the
+  task to be executed and hears of it when it reaches Review or Done, as with any task it owns.
 - **No team notes.** Sync, when it comes (C), is the colleagues section in the preamble only.
 - **Guardrails as proposed**: depth 3, 3 open hand-offs per bot, 6 per pair of bots per hour, and
   Takes work from other bots on by default.

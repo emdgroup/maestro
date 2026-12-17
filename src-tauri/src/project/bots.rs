@@ -160,7 +160,7 @@ pub async fn list_hand_offs(
     .await
 }
 
-/// Assign a task to a bot, which then owns it and is handed it, or take it back with `None`.
+/// Assign a task to a bot, which runs it when it is executed, or take it back with `None`.
 #[tauri::command]
 pub async fn set_task_bot(
     app_state: State<'_, Arc<AppState>>,

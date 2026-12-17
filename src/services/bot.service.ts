@@ -288,7 +288,7 @@ export function useHandOffMutation() {
   });
 }
 
-/** Assign a task to a bot, which then owns it and is handed it, or take it back with `null`. */
+/** Assign a task to a bot, which runs it when it is executed, or take it back with `null`. */
 export function useSetTaskBotMutation() {
   return useMutation({
     mutationFn: ({

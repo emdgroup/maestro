@@ -442,8 +442,9 @@ payload. `bot_wake::as_run` gives each trigger its own rules. When the run ends,
 thread as a note authored `bot:<id>`; `comment_task` from a bot's session is authored the same way.
 A run the usage gate starts again, or a run answering a question the first one left, carries the
 hand-off with `handoffs::follow`; a run that only waits on the user's answer has not ended it.
-`SetTaskBot` assigns a task to a bot: it sets `tasks.bot_id`, the bot's agent and model, and hands
-the task off so the bot reads it first.
+`SetTaskBot` assigns a task to a bot: it sets `tasks.bot_id` and the bot's agent and model, and
+hands nothing off. The bot hears of the task when its run reaches Review or Done, as any task it
+owns; taking it back puts the project's agent and model back.
 
 **Templates are the exception, and app-side on purpose.** `src-tauri/src/templates.rs` keeps them in
 the app's own `templates` table, because a template belongs to the user rather than to a machine and

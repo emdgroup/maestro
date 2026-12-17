@@ -38,11 +38,6 @@ CREATE INDEX handoffs_by_project ON handoffs(project_path, status);
 /// A brief longer than this is cut: it is a message, not a document.
 const BRIEF_CAP: usize = 8_000;
 
-/// What a bot is told when it is assigned a task.
-pub const ASSIGNED: &str = "You were assigned this task, so it is yours now. Read it, sharpen its \
-description with update_task if it needs it, leave a question if a decision is the user's, and \
-queue it with update_task status Queue when it is ready to run.";
-
 const COLUMNS: &str = "id, project_path, bot_id, from_bot_id, task_id, brief, status, run_id,
     reply, depth, created_at, finished_at";
 
@@ -386,8 +381,8 @@ async fn reply_in_thread(
     Ok(())
 }
 
-/// Assign a task to a bot, which then runs it on its agent and model and is handed it, or take it
-/// back with `None`.
+/// Assign a task to a bot, which runs it on its agent and model when it is executed and is woken
+/// when it ends, or take it back with `None`. Nothing is handed off: the bot waits for the run.
 pub async fn set_task_bot(
     store: &Store,
     request: SetTaskBotRequest,
@@ -450,19 +445,6 @@ pub async fn set_task_bot(
             _ => return Err("the task store answered with the wrong reply".to_string()),
         }
     };
-    if let Some(bot) = bot {
-        hand_off(
-            store,
-            &project_path,
-            &bot.id,
-            None,
-            Some(task.id),
-            ASSIGNED,
-            0,
-            spawner,
-        )
-        .await?;
-    }
     Ok(task)
 }
 

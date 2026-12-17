@@ -13,8 +13,8 @@ import { useBotsQuery, useSetTaskBotMutation } from "@/services/bot.service";
 import type { Task } from "@/types/bindings";
 
 /**
- * Who owns the task: a bot, which runs it on its agent and model and is handed it to read first,
- * or nobody. Drawn only when the project has bots.
+ * Who owns the task: a bot, which runs it on its agent and model when it is executed and is woken
+ * when it ends, or nobody. Drawn only when the project has bots.
  */
 export function TaskBotPicker({ task }: { task: Task }) {
   const { data: bots = [] } = useBotsQuery(task.project_id);
