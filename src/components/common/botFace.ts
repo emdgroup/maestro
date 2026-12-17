@@ -17,6 +17,8 @@ export type BotMood = "idle" | "working" | "thinking" | "waiting" | "done" | "fa
 export const BOT_MOODS: BotMood[] = ["idle", "working", "thinking", "waiting", "done", "failed"];
 
 const INK = "#2a2238";
+/** Ink on what stands off the body (stalks, hats, propeller), so a dark theme can lighten it. */
+const HEAD_INK = `var(--bf-ink, ${INK})`;
 const BLUSH = "#ff8fb1";
 const GLOW = "#8ff3ff";
 const ACCENTS = ["#ff6f9f", "#ffb43d", "#4fc3f7", "#9b7bff", "#3fd69a", "#ff7a59"];
@@ -221,7 +223,7 @@ function topPieces(f: Face, b: Body, p: Paint): [string, string] {
   // Ears are the body's own skin, outlined like it.
   const skin = `fill="${p.body}" stroke="${p.edge}" stroke-width=".9"`;
   const stalk = (to: number) =>
-    `<path d="M16 ${t + 0.5}V${to}" stroke="${INK}" stroke-width="1.2" stroke-linecap="round"/>`;
+    `<path d="M16 ${t + 0.5}V${to}" style="stroke:${HEAD_INK}" stroke-width="1.2" stroke-linecap="round"/>`;
   let back = "";
   let front = "";
   switch (f.top) {
@@ -231,7 +233,7 @@ function topPieces(f: Face, b: Body, p: Paint): [string, string] {
       break;
     case "twin":
       back =
-        `<path d="M13.6 ${t + 1}L11.6 ${t - 2.6}M18.4 ${t + 1}L20.4 ${t - 2.6}" stroke="${INK}" stroke-width="1.1" stroke-linecap="round"/>` +
+        `<path d="M13.6 ${t + 1}L11.6 ${t - 2.6}M18.4 ${t + 1}L20.4 ${t - 2.6}" style="stroke:${HEAD_INK}" stroke-width="1.1" stroke-linecap="round"/>` +
         `<circle class="bf-glow" cx="11.3" cy="${t - 3.4}" r="1.3" fill="${a}"/><circle class="bf-glow" cx="20.7" cy="${t - 3.4}" r="1.3" fill="${a}"/>`;
       break;
     case "cat":
@@ -265,20 +267,20 @@ function topPieces(f: Face, b: Body, p: Paint): [string, string] {
         `<path d="M16 ${t - 2}q2.8-.2 3.4-2.8q-2.8-.4-3.4 2.8Z" fill="#6bd895"/>`;
       break;
     case "curl":
-      front = `<path d="M16 ${t + 0.6}c-.2-2 .6-3.6 2.4-3.6c1 0 1.4 1.2.4 1.6" stroke="${INK}" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
+      front = `<path d="M16 ${t + 0.6}c-.2-2 .6-3.6 2.4-3.6c1 0 1.4 1.2.4 1.6" style="stroke:${HEAD_INK}" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
       break;
     case "propeller":
       front =
         `<path d="M10.5 ${t + 2}a5.5 4.4 0 0 1 11 0z" fill="${a}"/>` +
-        `<path d="M16 ${t - 2.2}v-2.2" stroke="${INK}" stroke-width="1.1"/>` +
-        `<g class="bf-prop"><ellipse cx="16" cy="${t - 4.6}" rx="5.8" ry="1.2" fill="${INK}"/></g>` +
+        `<path d="M16 ${t - 2.2}v-2.2" style="stroke:${HEAD_INK}" stroke-width="1.1"/>` +
+        `<g class="bf-prop"><ellipse cx="16" cy="${t - 4.6}" rx="5.8" ry="1.2" style="fill:${HEAD_INK}"/></g>` +
         `<circle cx="16" cy="${t - 4.6}" r=".9" fill="${a}"/>`;
       break;
     case "tophat":
       front =
-        `<g transform="rotate(-8 16 ${t + 1.4})"><rect x="11.8" y="${t - 5.6}" width="8.4" height="7" rx="1.2" fill="${INK}"/>` +
+        `<g transform="rotate(-8 16 ${t + 1.4})"><rect x="11.8" y="${t - 5.6}" width="8.4" height="7" rx="1.2" style="fill:${HEAD_INK}"/>` +
         `<rect x="11.8" y="${t - 0.4}" width="8.4" height="1.4" fill="${a}"/>` +
-        `<ellipse cx="16" cy="${t + 1.4}" rx="6.2" ry="1.3" fill="${INK}"/></g>`;
+        `<ellipse cx="16" cy="${t + 1.4}" rx="6.2" ry="1.3" style="fill:${HEAD_INK}"/></g>`;
       break;
     case "beanie":
       front =

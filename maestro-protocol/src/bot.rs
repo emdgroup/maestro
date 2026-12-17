@@ -20,9 +20,8 @@ pub struct Bot {
     pub name: String,
     /// One line saying what the bot is for. Seeds `SOUL.md`, and is what lists show.
     pub purpose: String,
-    /// The avatar: which mascot, and which colour behind it.
+    /// The seed its face, colour included, is drawn from.
     pub mascot: String,
-    pub color: String,
     pub agent_id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,

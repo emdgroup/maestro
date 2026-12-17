@@ -21,7 +21,6 @@ CREATE TABLE bots (
     name            TEXT NOT NULL,
     purpose         TEXT NOT NULL,
     mascot          TEXT NOT NULL,
-    color           TEXT NOT NULL,
     agent_id        TEXT NOT NULL,
     model           TEXT,
     permission_mode TEXT,
@@ -70,7 +69,6 @@ pub(crate) fn row_to_bot(row: &rusqlite::Row<'_>) -> rusqlite::Result<Bot> {
         name: row.get("name")?,
         purpose: row.get("purpose")?,
         mascot: row.get("mascot")?,
-        color: row.get("color")?,
         agent_id: row.get("agent_id")?,
         model: row.get("model")?,
         permission_mode: row.get("permission_mode")?,
@@ -191,14 +189,13 @@ pub fn save(conn: &Connection, project_path: &str, bot: &Bot) -> Result<Bot, Str
     conn.execute(
         // `slug` and `created_at` are absent from the update list: both are fixed at creation.
         "INSERT INTO bots (
-            id, project_path, slug, name, purpose, mascot, color, agent_id,
+            id, project_path, slug, name, purpose, mascot, agent_id,
             model, permission_mode, effort, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
             name = excluded.name,
             purpose = excluded.purpose,
             mascot = excluded.mascot,
-            color = excluded.color,
             agent_id = excluded.agent_id,
             model = excluded.model,
             permission_mode = excluded.permission_mode,
@@ -211,7 +208,6 @@ pub fn save(conn: &Connection, project_path: &str, bot: &Bot) -> Result<Bot, Str
             bot.name.trim(),
             bot.purpose.trim(),
             bot.mascot,
-            bot.color,
             bot.agent_id,
             bot.model,
             bot.permission_mode,
@@ -283,7 +279,6 @@ mod tests {
             name: name.to_string(),
             purpose: "Triages new issues".to_string(),
             mascot: "face".to_string(),
-            color: "c1".to_string(),
             agent_id: "claude".to_string(),
             model: None,
             permission_mode: None,

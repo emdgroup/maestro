@@ -4178,31 +4178,39 @@
         }
       });
     </script>
-    <!-- FEEDBACK: GENERATED FACES. Each bot's face is drawn by src/components/common/botFace.ts
-         (bundled below) from its seed and painted in its colour, with nothing behind it.
-         Rings in the dock play the waiting and working moods. -->
+    <!-- FEEDBACK: GENERATED FACES. Each bot's face, colour included, is drawn by
+         src/components/common/botFace.ts (bundled below) from its seed, with nothing behind it.
+         Rings in the dock and session headers play their moods. -->
     <script>
-      var K = Object.defineProperty;
-      var N = (n) => n;
+      var N = Object.defineProperty;
+      var B = (n) => n;
       function C(n, t) {
-        this[n] = N.bind(null, t);
+        this[n] = B.bind(null, t);
       }
-      var q = (n, t) => {
+      var H = (n, t) => {
         for (var e in t)
-          K(n, e, { get: t[e], enumerable: !0, configurable: !0, set: C.bind(t, e) });
+          N(n, e, { get: t[e], enumerable: !0, configurable: !0, set: C.bind(t, e) });
       };
       var S = {};
-      q(S, {
-        BOT_MOODS: () => v,
+      H(S, {
+        BOT_MOODS: () => q,
         botFace: () => M,
-        botFaceSvg: () => D,
-        botSeed: () => P,
+        botFaceSvg: () => Q,
+        botSeed: () => j,
         faceKey: () => x,
-        newBotSeed: () => E,
+        newBotSeed: () => T,
       });
-      var v = ["idle", "working", "thinking", "waiting", "done", "failed"];
-      var z = ["#ff6f9f", "#ffb43d", "#4fc3f7", "#9b7bff", "#3fd69a", "#ff7a59"],
-        I = {
+      var q = ["idle", "working", "thinking", "waiting", "done", "failed"];
+      var v = ["#ff6f9f", "#ffb43d", "#4fc3f7", "#9b7bff", "#3fd69a", "#ff7a59"],
+        E = [
+          { body: "#c3b1ff", edge: "#8b6cf0" },
+          { body: "#ffbca6", edge: "#e07a5a" },
+          { body: "#9fe6c8", edge: "#3fae86" },
+          { body: "#b3d1ff", edge: "#5b8fe0" },
+          { body: "#ffdf8a", edge: "#d9a520" },
+          { body: "#ffb5dc", edge: "#d45d9f" },
+        ],
+        K = {
           round: {
             shape: '<circle cx="16" cy="18.5" r="10.5"/>',
             top: 8,
@@ -4272,7 +4280,7 @@
             ear: [4.4, 11.8],
           },
         },
-        O = [
+        z = [
           "antenna",
           "twin",
           "cat",
@@ -4284,11 +4292,11 @@
           "tophat",
           "beanie",
         ],
-        F = new Set(["propeller", "tophat", "beanie"]),
-        L = ["dot", "big", "oval", "button", "visor", "cyclops"],
-        j = ["smile", "cat", "o", "grin", "tiny"],
-        H = ["none", "freckles", "bolts", "gem", "whiskers"];
-      function T(n) {
+        A = new Set(["propeller", "tophat", "beanie"]),
+        O = ["dot", "big", "oval", "button", "visor", "cyclops"],
+        D = ["smile", "cat", "o", "grin", "tiny"],
+        F = ["none", "freckles", "bolts", "gem", "whiskers"];
+      function L(n) {
         let t = 2166136261;
         for (let e = 0; e < n.length; e++) t = Math.imul(t ^ n.charCodeAt(e), 16777619);
         return () => {
@@ -4300,178 +4308,179 @@
         };
       }
       function M(n) {
-        let t = T(n),
+        let t = L(n),
           e = (r) => r[Math.floor(t() * r.length)];
         return {
-          body: e(Object.keys(I)),
-          accent: e(z),
-          top: e(O),
-          eyes: e(L),
+          body: e(Object.keys(K)),
+          accent: e(v),
+          top: e(z),
+          eyes: e(O),
           gap: e([4.6, 5.4, 6.2]),
-          mouth: e(j),
-          mark: e(H),
+          mouth: e(D),
+          mark: e(F),
           blink: Math.round(t() * 46) / 10,
+          paint: e(E),
         };
       }
       function x(n) {
         let t = M(n);
         return `${t.body}.${t.top}.${t.eyes}`;
       }
-      function E(n) {
+      function T(n) {
         let t = new Set(n.map(x)),
           e = "";
         for (let r = 0; r < 64; r++)
           if (((e = Math.random().toString(36).slice(2, 10)), !t.has(x(e)))) break;
         return e;
       }
-      function P(n) {
+      function j(n) {
         return n.mascot && n.mascot !== "face" ? n.mascot : (n.id ?? "");
       }
-      var l = (n) => Math.round(n * 100) / 100;
-      function Z(n, t, e) {
+      var a = (n) => Math.round(n * 100) / 100;
+      function P(n, t, e) {
         let r = t.top,
           c = n.accent,
-          [p, f] = t.ear,
+          [d, f] = t.ear,
           g = (o) => o(-1) + o(1),
-          h = (o, s, b, w) =>
+          p = (o, s, u, w) =>
             g(
               (i) =>
-                `<g class="bf-ear"><g transform="translate(${l(16 + i * o)} ${l(s)}) rotate(${i * b}) scale(${i} 1)">${w}</g></g>`,
+                `<g class="bf-ear"><g transform="translate(${a(16 + i * o)} ${a(s)}) rotate(${i * u}) scale(${i} 1)">${w}</g></g>`,
             ),
           k = `fill="${e.body}" stroke="${e.edge}" stroke-width=".9"`,
-          d = (o) =>
-            `<path d="M16 ${r + 0.5}V${o}" stroke="#2a2238" stroke-width="1.2" stroke-linecap="round"/>`,
-          a = "",
-          u = "";
+          h = (o) =>
+            `<path d="M16 ${r + 0.5}V${o}" style="stroke:var(--bf-ink, #2a2238)" stroke-width="1.2" stroke-linecap="round"/>`,
+          l = "",
+          y = "";
         switch (n.top) {
           case "antenna":
-            a =
-              d(r - 3.4) + `<circle class="bf-glow" cx="16" cy="${r - 4.6}" r="1.7" fill="${c}"/>`;
+            l =
+              h(r - 3.4) + `<circle class="bf-glow" cx="16" cy="${r - 4.6}" r="1.7" fill="${c}"/>`;
             break;
           case "twin":
-            a = `<path d="M13.6 ${r + 1}L11.6 ${r - 2.6}M18.4 ${r + 1}L20.4 ${r - 2.6}" stroke="#2a2238" stroke-width="1.1" stroke-linecap="round"/><circle class="bf-glow" cx="11.3" cy="${r - 3.4}" r="1.3" fill="${c}"/><circle class="bf-glow" cx="20.7" cy="${r - 3.4}" r="1.3" fill="${c}"/>`;
+            l = `<path d="M13.6 ${r + 1}L11.6 ${r - 2.6}M18.4 ${r + 1}L20.4 ${r - 2.6}" style="stroke:var(--bf-ink, #2a2238)" stroke-width="1.1" stroke-linecap="round"/><circle class="bf-glow" cx="11.3" cy="${r - 3.4}" r="1.3" fill="${c}"/><circle class="bf-glow" cx="20.7" cy="${r - 3.4}" r="1.3" fill="${c}"/>`;
             break;
           case "cat":
-            a = h(
-              p,
+            l = p(
+              d,
               f,
               20,
               `<path d="M-3.4 2.5C-3.4-1-2-3.9-.5-4.1C.6-4.2 1.4-3.4 2-2.4C2.8-1 3.3.7 3.4 2.5Z" ${k}/><path d="M-1.8 1.6C-1.7-.6-1-2.3-.2-2.5C.5-2.6 1.4-1 1.8 1.6Z" fill="${c}" opacity=".55"/>`,
             );
             break;
           case "bunny":
-            a = h(
-              p * 0.55,
+            l = p(
+              d * 0.55,
               f,
               12,
               `<ellipse cy="-4" rx="2.2" ry="5.2" ${k}/><ellipse cy="-3.6" rx="1" ry="3.4" fill="${c}" opacity=".5"/>`,
             );
             break;
           case "bear":
-            a = h(
-              p,
+            l = p(
+              d,
               f,
               20,
               `<circle cy="-1.4" r="3" ${k}/><circle cy="-1.4" r="1.6" fill="${c}" opacity=".5"/>`,
             );
             break;
           case "sprout":
-            a = `<path d="M16 ${r + 0.5}V${r - 2.4}" stroke="#3daa6a" stroke-width="1.1" stroke-linecap="round"/><path d="M16 ${r - 2.4}q-3.2-.4-3.6-3.2q3-.2 3.6 3.2Z" fill="#4cc47e"/><path d="M16 ${r - 2}q2.8-.2 3.4-2.8q-2.8-.4-3.4 2.8Z" fill="#6bd895"/>`;
+            l = `<path d="M16 ${r + 0.5}V${r - 2.4}" stroke="#3daa6a" stroke-width="1.1" stroke-linecap="round"/><path d="M16 ${r - 2.4}q-3.2-.4-3.6-3.2q3-.2 3.6 3.2Z" fill="#4cc47e"/><path d="M16 ${r - 2}q2.8-.2 3.4-2.8q-2.8-.4-3.4 2.8Z" fill="#6bd895"/>`;
             break;
           case "curl":
-            u = `<path d="M16 ${r + 0.6}c-.2-2 .6-3.6 2.4-3.6c1 0 1.4 1.2.4 1.6" stroke="#2a2238" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
+            y = `<path d="M16 ${r + 0.6}c-.2-2 .6-3.6 2.4-3.6c1 0 1.4 1.2.4 1.6" style="stroke:var(--bf-ink, #2a2238)" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
             break;
           case "propeller":
-            u = `<path d="M10.5 ${r + 2}a5.5 4.4 0 0 1 11 0z" fill="${c}"/><path d="M16 ${r - 2.2}v-2.2" stroke="#2a2238" stroke-width="1.1"/><g class="bf-prop"><ellipse cx="16" cy="${r - 4.6}" rx="5.8" ry="1.2" fill="#2a2238"/></g><circle cx="16" cy="${r - 4.6}" r=".9" fill="${c}"/>`;
+            y = `<path d="M10.5 ${r + 2}a5.5 4.4 0 0 1 11 0z" fill="${c}"/><path d="M16 ${r - 2.2}v-2.2" style="stroke:var(--bf-ink, #2a2238)" stroke-width="1.1"/><g class="bf-prop"><ellipse cx="16" cy="${r - 4.6}" rx="5.8" ry="1.2" style="fill:var(--bf-ink, #2a2238)"/></g><circle cx="16" cy="${r - 4.6}" r=".9" fill="${c}"/>`;
             break;
           case "tophat":
-            u = `<g transform="rotate(-8 16 ${r + 1.4})"><rect x="11.8" y="${r - 5.6}" width="8.4" height="7" rx="1.2" fill="#2a2238"/><rect x="11.8" y="${r - 0.4}" width="8.4" height="1.4" fill="${c}"/><ellipse cx="16" cy="${r + 1.4}" rx="6.2" ry="1.3" fill="#2a2238"/></g>`;
+            y = `<g transform="rotate(-8 16 ${r + 1.4})"><rect x="11.8" y="${r - 5.6}" width="8.4" height="7" rx="1.2" style="fill:var(--bf-ink, #2a2238)"/><rect x="11.8" y="${r - 0.4}" width="8.4" height="1.4" fill="${c}"/><ellipse cx="16" cy="${r + 1.4}" rx="6.2" ry="1.3" style="fill:var(--bf-ink, #2a2238)"/></g>`;
             break;
           case "beanie":
-            u = `<path d="M9.4 ${r + 2.4}a6.6 6.2 0 0 1 13.2 0z" fill="${c}"/><rect x="8.8" y="${r + 1.2}" width="14.4" height="2.4" rx="1.2" fill="${c}"/><rect x="8.8" y="${r + 1.2}" width="14.4" height="2.4" rx="1.2" fill="#fff" opacity=".35"/><circle cx="16" cy="${r - 4.2}" r="1.9" fill="#fff"/>`;
+            y = `<path d="M9.4 ${r + 2.4}a6.6 6.2 0 0 1 13.2 0z" fill="${c}"/><rect x="8.8" y="${r + 1.2}" width="14.4" height="2.4" rx="1.2" fill="${c}"/><rect x="8.8" y="${r + 1.2}" width="14.4" height="2.4" rx="1.2" fill="#fff" opacity=".35"/><circle cx="16" cy="${r - 4.2}" r="1.9" fill="#fff"/>`;
             break;
         }
-        let y = (o) => (o ? `<g class="bf-top">${o}</g>` : "");
-        return [y(a), y(u)];
+        let b = (o) => (o ? `<g class="bf-top">${o}</g>` : "");
+        return [b(l), b(y)];
       }
       function m(n, t, e) {
         switch (n.eyes) {
           case "big":
-            return `<circle cx="${t}" cy="${e}" r="2.6" fill="#2a2238"/><circle cx="${l(t + 0.9)}" cy="${e - 1}" r="1" fill="#fff"/><circle cx="${l(t - 0.8)}" cy="${e + 0.9}" r=".45" fill="#fff"/>`;
+            return `<circle cx="${t}" cy="${e}" r="2.6" fill="#2a2238"/><circle cx="${a(t + 0.9)}" cy="${e - 1}" r="1" fill="#fff"/><circle cx="${a(t - 0.8)}" cy="${e + 0.9}" r=".45" fill="#fff"/>`;
           case "oval":
-            return `<ellipse cx="${t}" cy="${e}" rx="1.6" ry="2.3" fill="#2a2238"/><ellipse cx="${l(t + 0.5)}" cy="${e - 0.9}" rx=".55" ry=".7" fill="#fff"/>`;
+            return `<ellipse cx="${t}" cy="${e}" rx="1.6" ry="2.3" fill="#2a2238"/><ellipse cx="${a(t + 0.5)}" cy="${e - 0.9}" rx=".55" ry=".7" fill="#fff"/>`;
           case "button":
             return `<circle cx="${t}" cy="${e}" r="1.35" fill="#2a2238"/>`;
           case "visor":
             return `<circle cx="${t}" cy="${e}" r="1.5" fill="#8ff3ff"/>`;
           case "cyclops":
-            return `<circle cx="${t}" cy="${e}" r="3.3" fill="#2a2238"/><circle cx="${l(t + 1.1)}" cy="${e - 1.2}" r="1.2" fill="#fff"/><circle cx="${l(t - 1)}" cy="${e + 1.1}" r=".5" fill="#fff"/>`;
+            return `<circle cx="${t}" cy="${e}" r="3.3" fill="#2a2238"/><circle cx="${a(t + 1.1)}" cy="${e - 1.2}" r="1.2" fill="#fff"/><circle cx="${a(t - 1)}" cy="${e + 1.1}" r=".5" fill="#fff"/>`;
           default:
-            return `<circle cx="${t}" cy="${e}" r="1.9" fill="#2a2238"/><circle cx="${l(t + 0.6)}" cy="${e - 0.7}" r=".65" fill="#fff"/>`;
+            return `<circle cx="${t}" cy="${e}" r="1.9" fill="#2a2238"/><circle cx="${a(t + 0.6)}" cy="${e - 0.7}" r=".65" fill="#fff"/>`;
         }
       }
-      function A(n, t, e, r) {
+      function _(n, t, e, r) {
         let c = t.eye,
           f = `stroke="${n.eyes === "visor" ? "#8ff3ff" : "#2a2238"}" stroke-width="1.15" fill="none" stroke-linecap="round" stroke-linejoin="round"`,
           g = n.eyes === "cyclops",
-          h = g ? 2.6 : 1.7,
+          p = g ? 2.6 : 1.7,
           k = g || n.eyes === "visor",
-          d =
+          h =
             n.eyes === "visor"
-              ? `<rect x="${l(16 - n.gap - 3.2)}" y="${c - 2.7}" width="${l(2 * n.gap + 6.4)}" height="5.4" rx="2.7" fill="#2a2238"/>`
+              ? `<rect x="${a(16 - n.gap - 3.2)}" y="${c - 2.7}" width="${a(2 * n.gap + 6.4)}" height="5.4" rx="2.7" fill="#2a2238"/>`
               : "",
-          a = (o) => e.map(o).join(""),
-          u = (o, s = "") =>
+          l = (o) => e.map(o).join(""),
+          y = (o, s = "") =>
             `<g class="bf-look"${s}><g class="bf-blink" style="animation-delay:-${n.blink}s">${o}</g></g>`,
-          y = (o, s) =>
+          b = (o, s) =>
             k
               ? ""
-              : a(
-                  (b) =>
-                    `<path d="M${l(b - 1.7)} ${l(c - o + (b < 16 ? -s : s))}L${l(b + 1.7)} ${l(c - o + (b < 16 ? s : -s))}" stroke="#2a2238" stroke-width="1" stroke-linecap="round"/>`,
+              : l(
+                  (u) =>
+                    `<path d="M${a(u - 1.7)} ${a(c - o + (u < 16 ? -s : s))}L${a(u + 1.7)} ${a(c - o + (u < 16 ? s : -s))}" stroke="#2a2238" stroke-width="1" stroke-linecap="round"/>`,
                 );
         switch (r) {
           case "idle":
-            return d + a((o) => `<path d="M${l(o - h)} ${c}q${h} 1.5 ${l(2 * h)} 0" ${f}/>`);
+            return h + l((o) => `<path d="M${a(o - p)} ${c}q${p} 1.5 ${a(2 * p)} 0" ${f}/>`);
           case "done":
-            return d + a((o) => `<path d="M${l(o - h)} ${c + 0.7}q${h}-2.4 ${l(2 * h)} 0" ${f}/>`);
+            return h + l((o) => `<path d="M${a(o - p)} ${c + 0.7}q${p}-2.4 ${a(2 * p)} 0" ${f}/>`);
           case "failed":
             return (
-              d +
+              h +
               (g
                 ? `<path d="M${e[0] - 2} ${c - 2}l4 4m0-4l-4 4" ${f} stroke-width="1.4"/>`
-                : a((o) => {
+                : l((o) => {
                     let s = o <= 16 ? 1 : -1;
-                    return `<path d="M${l(o - s * 1.3)} ${c - 1.5}l${s * 2.3} 1.5l${-s * 2.3} 1.5" ${f}/>`;
+                    return `<path d="M${a(o - s * 1.3)} ${c - 1.5}l${s * 2.3} 1.5l${-s * 2.3} 1.5" ${f}/>`;
                   })) +
-              `<path class="bf-tear" d="M${l(e[0] - (g ? 2.4 : 1))} ${c + 2}q-1 1.6 0 2.3q1-.7 0-2.3z" fill="#7cc8ff"/>`
+              `<path class="bf-tear" d="M${a(e[0] - (g ? 2.4 : 1))} ${c + 2}q-1 1.6 0 2.3q1-.7 0-2.3z" fill="#7cc8ff"/>`
             );
           case "waiting":
             return (
-              d +
-              u(
-                a(
+              h +
+              y(
+                l(
                   (o) =>
                     `<g transform="translate(${o} ${c}) scale(1.18) translate(${-o} ${-c})">${m(n, o, c)}</g>`,
                 ),
               ) +
-              (k ? "" : a((o) => `<path d="M${l(o - 1.6)} ${c - 3.7}q1.6-1.2 3.2 0" ${f}/>`))
+              (k ? "" : l((o) => `<path d="M${a(o - 1.6)} ${c - 3.7}q1.6-1.2 3.2 0" ${f}/>`))
             );
           case "working":
-            return d + u(a((o) => m(n, o, c + 0.4))) + y(3.3, 0.5);
+            return h + y(l((o) => m(n, o, c + 0.4))) + b(3.3, 0.5);
           case "thinking":
             return (
-              d +
-              u(
-                a((o) => m(n, o, c)),
+              h +
+              y(
+                l((o) => m(n, o, c)),
                 ' transform="translate(.6 -.7)"',
               )
             );
           default:
-            return d + a((o) => m(n, o, c));
+            return h + l((o) => m(n, o, c));
         }
       }
-      function U(n, t, e) {
+      function Z(n, t, e) {
         if (e === "thinking")
           return `<path d="M15.4 ${t + 0.4}q1.2.5 2.6-.4" stroke="#2a2238" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
         if (e === "waiting")
@@ -4491,9 +4500,9 @@
             return `<path d="M14.3 ${t}q1.7 1.5 3.4 0" stroke="#2a2238" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
         }
       }
-      function G(n) {
-        let t = (e, r, c, p) =>
-          `<path class="bf-tw ${p}" d="M${e} ${r - c}Q${e} ${r} ${e + c} ${r}Q${e} ${r} ${e} ${r + c}Q${e} ${r} ${e - c} ${r}Q${e} ${r} ${e} ${r - c}Z" fill="currentColor"/>`;
+      function U(n) {
+        let t = (e, r, c, d) =>
+          `<path class="bf-tw ${d}" d="M${e} ${r - c}Q${e} ${r} ${e + c} ${r}Q${e} ${r} ${e} ${r + c}Q${e} ${r} ${e - c} ${r}Q${e} ${r} ${e} ${r - c}Z" fill="currentColor"/>`;
         switch (n) {
           case "idle":
             return '<text class="bf-z" x="22.6" y="10" font-size="7" font-weight="800" fill="currentColor">z</text><text class="bf-z bf-z2" x="26.6" y="6" font-size="5.5" font-weight="800" fill="currentColor">z</text>';
@@ -4505,35 +4514,36 @@
             return "";
         }
       }
-      var Q = new Set(["waiting", "done", "failed"]);
-      function D(n, t, e) {
-        let r = M(n),
-          c = I[r.body],
-          p = r.eyes === "cyclops",
-          f = p ? 0 : Math.min(r.gap, c.half - 3.2),
-          g = p ? [16] : [l(16 - f), l(16 + f)],
-          h = c.eye + (p ? 5 : 4.2),
-          [k, d] = Z(r, c, e),
-          a = Math.min(p ? 5.6 : f + 2.8, c.half - 1.8),
-          u = Q.has(t)
+      var G = new Set(["waiting", "done", "failed"]);
+      function Q(n, t) {
+        let e = M(n),
+          r = e.paint,
+          c = K[e.body],
+          d = e.eyes === "cyclops",
+          f = d ? 0 : Math.min(e.gap, c.half - 3.2),
+          g = d ? [16] : [a(16 - f), a(16 + f)],
+          p = c.eye + (d ? 5 : 4.2),
+          [k, h] = P(e, c, r),
+          l = Math.min(d ? 5.6 : f + 2.8, c.half - 1.8),
+          y = G.has(t)
             ? [-1, 1]
                 .map(
                   (i) =>
-                    `<ellipse class="bf-blush" cx="${l(16 + i * a)}" cy="${c.eye + 2.5}" rx="1.6" ry="1" fill="#ff8fb1" opacity=".6"/>`,
+                    `<ellipse class="bf-blush" cx="${a(16 + i * l)}" cy="${c.eye + 2.5}" rx="1.6" ry="1" fill="#ff8fb1" opacity=".6"/>`,
                 )
                 .join("")
             : "",
-          y = "",
+          b = "",
           o = "",
           s = c.eye + 2.5;
-        switch (r.mark) {
+        switch (e.mark) {
           case "freckles":
-            y = [-1, 1]
+            b = [-1, 1]
               .map((i) =>
                 [0, 1, 2]
                   .map(
-                    (B) =>
-                      `<circle cx="${l(16 + i * (a - 0.8 + B * 0.8))}" cy="${l(c.eye + 2.3 + (B % 2) * 0.7)}" r=".35" fill="#2a2238" opacity=".45"/>`,
+                    (I) =>
+                      `<circle cx="${a(16 + i * (l - 0.8 + I * 0.8))}" cy="${a(c.eye + 2.3 + (I % 2) * 0.7)}" r=".35" fill="#2a2238" opacity=".45"/>`,
                   )
                   .join(""),
               )
@@ -4543,82 +4553,70 @@
             o = [-1, 1]
               .map(
                 (i) =>
-                  `<circle cx="${l(16 + i * c.half)}" cy="${c.eye + 1}" r="1.5" fill="${r.accent}"/>`,
+                  `<circle cx="${a(16 + i * c.half)}" cy="${c.eye + 1}" r="1.5" fill="${e.accent}"/>`,
               )
               .join("");
             break;
           case "gem":
-            if (!F.has(r.top))
-              y = `<path d="M16 ${c.top + 2}l1.3 1.4-1.3 1.4-1.3-1.4z" fill="${r.accent}"/>`;
+            if (!A.has(e.top))
+              b = `<path d="M16 ${c.top + 2}l1.3 1.4-1.3 1.4-1.3-1.4z" fill="${e.accent}"/>`;
             break;
           case "whiskers":
-            y = [-1, 1]
+            b = [-1, 1]
               .map(
                 (i) =>
-                  `<path d="M${l(16 + i * (a + 0.6))} ${s - 0.5}l${i * 3} -.7M${l(16 + i * (a + 0.6))} ${s + 0.5}l${i * 3} .7" stroke="#2a2238" stroke-width=".5" stroke-linecap="round" opacity=".55"/>`,
+                  `<path d="M${a(16 + i * (l + 0.6))} ${s - 0.5}l${i * 3} -.7M${a(16 + i * (l + 0.6))} ${s + 0.5}l${i * 3} .7" stroke="#2a2238" stroke-width=".5" stroke-linecap="round" opacity=".55"/>`,
               )
               .join("");
             break;
         }
-        let b = l(16 - c.ear[0] * 0.85),
-          w = l(c.ear[1] + 1.6);
-        return `<svg viewBox="0 0 32 32" class="bf" xmlns="http://www.w3.org/2000/svg"><g class="bf-body">${k}${o}<g fill="none" stroke="${e.edge}" stroke-width="1.6" stroke-linejoin="round">${c.shape}</g><g fill="${e.body}">${c.shape}</g><ellipse cx="${b}" cy="${w}" rx="2.4" ry="1.3" fill="#fff" opacity=".7" transform="rotate(-25 ${b} ${w})"/>${d}${y}${u}${A(r, c, g, t)}${U(r, h, t)}</g>${G(t)}</svg>`;
+        let u = a(16 - c.ear[0] * 0.85),
+          w = a(c.ear[1] + 1.6);
+        return `<svg viewBox="0 0 32 32" class="bf" xmlns="http://www.w3.org/2000/svg"><g class="bf-body">${k}${o}<g fill="none" stroke="${r.edge}" stroke-width="1.6" stroke-linejoin="round">${c.shape}</g><g fill="${r.body}">${c.shape}</g><ellipse cx="${u}" cy="${w}" rx="2.4" ry="1.3" fill="#fff" opacity=".7" transform="rotate(-25 ${u} ${w})"/>${h}${b}${y}${_(e, c, g, t)}${Z(e, p, t)}</g>${U(t)}</svg>`;
       }
       window.BF = S;
       (function () {
-        if (window.__bfMock2) return;
-        window.__bfMock2 = 1;
+        if (window.__bfMock3) return;
+        window.__bfMock3 = 1;
         var st = document.createElement("style");
         st.textContent =
-          '.bf { width: 100%; height: 100%; overflow: visible; } .bf [class] { transform-box: fill-box; } .bf-body { transform-origin: 50% 100%; } .bf-blink { transform-origin: 50% 50%; animation: bf-blink 4.6s infinite; } @keyframes bf-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } } [data-mood="idle"] .bf-body { animation: bf-breathe 3.6s ease-in-out infinite; } @keyframes bf-breathe { 50% { transform: scale(1.025, 0.965); } } .bf-z { opacity: 0; animation: bf-z 3s ease-out infinite; } .bf-z2 { animation-delay: 1.5s; } @keyframes bf-z { 0% { opacity: 0; transform: translate(0, 0) scale(0.7); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(2px, -3px) scale(1); } } [data-mood="working"] .bf-body { animation: bf-bob 0.5s ease-in-out infinite alternate; } @keyframes bf-bob { to { transform: translateY(-0.8px); } } [data-mood="working"] .bf-look { animation: bf-scan 1.6s ease-in-out infinite; } @keyframes bf-scan { 0%, 100% { transform: translateX(-0.7px); } 50% { transform: translateX(0.7px); } } [data-mood="working"] .bf-glow, [data-mood="thinking"] .bf-glow { animation: bf-glow 0.8s ease-in-out infinite alternate; } @keyframes bf-glow { to { opacity: 0.45; } } .bf-prop { transform-origin: 50% 50%; } [data-mood="working"] .bf-prop, [data-mood="done"] .bf-prop { animation: bf-prop 0.3s linear infinite; } [data-mood="thinking"] .bf-prop { animation: bf-prop 1.2s linear infinite; } [data-mood="waiting"] .bf-prop { animation: bf-prop 0.6s linear infinite; } @keyframes bf-prop { 50% { transform: scaleX(0.15); } } [data-mood="thinking"] .bf-body { animation: bf-tilt 3s ease-in-out infinite; } @keyframes bf-tilt { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(3deg); } } .bf-d { animation: bf-dot 1.5s infinite; } .bf-d2 { animation-delay: 0.2s; } .bf-d3 { animation-delay: 0.4s; } @keyframes bf-dot { 0%, 100% { opacity: 0.25; } 40% { opacity: 1; } } [data-mood="waiting"] .bf-body { animation: bf-hop 1.8s ease-in-out infinite; } @keyframes bf-hop { 0%, 60%, 100% { transform: translateY(0) scale(1); } 68% { transform: translateY(0) scale(1.06, 0.92); } 78% { transform: translateY(-2.2px) scale(0.96, 1.05); } 88% { transform: translateY(0) scale(1.03, 0.97); } } [data-mood="done"] .bf-body { animation: bf-sway 2.4s ease-in-out infinite; } @keyframes bf-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } } .bf-tw { transform-origin: 50% 50%; animation: bf-tw 1.6s ease-in-out infinite; } .bf-tw2 { animation-delay: 0.8s; } @keyframes bf-tw { 0%, 100% { transform: scale(0.3); opacity: 0.3; } 50% { transform: scale(1); opacity: 1; } } [data-mood="failed"] .bf { filter: saturate(0.45); } [data-mood="failed"] .bf-body { animation: bf-slump 2.6s ease-in-out infinite; } @keyframes bf-slump { 0%, 100% { transform: translateY(0.6px) rotate(-5deg); } 50% { transform: translateY(0.9px) rotate(-6.5deg); } } .bf-tear { animation: bf-tear 2s ease-in infinite; } @keyframes bf-tear { 0% { opacity: 0; transform: translateY(-1px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(4px); } } .bf-top, .bf-ear { transform-origin: 50% 100%; } [data-mood="working"] .bf-top { animation: bf-top-work 0.5s ease-in-out infinite alternate; } @keyframes bf-top-work { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } } [data-mood="working"] .bf-ear { animation: bf-ear-twitch 1.4s ease-in-out infinite; } @keyframes bf-ear-twitch { 0%, 70%, 100% { transform: rotate(0); } 80% { transform: rotate(-12deg); } 90% { transform: rotate(6deg); } } [data-mood="thinking"] .bf-top { animation: bf-top-think 3s ease-in-out infinite; } @keyframes bf-top-think { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(4deg); } } [data-mood="waiting"] .bf-top { animation: bf-top-wait 1.8s ease-in-out infinite; } @keyframes bf-top-wait { 0%, 60%, 100% { transform: translateY(0); } 74% { transform: translateY(-1.6px) scaleY(1.12); } 86% { transform: translateY(0.3px) scaleY(0.95); } } [data-mood="waiting"] .bf-glow { animation: bf-glow 0.4s ease-in-out infinite alternate; } .bf-blush { animation: bf-blush 0.6s ease-out; } @keyframes bf-blush { from { opacity: 0; } } @media (prefers-reduced-motion: reduce) { .bf, .bf * { animation: none !important; } } .av svg.bf{width:100%;height:100%} .av.bfa[data-tile="still"]{background:transparent;color:oklch(75% 0.01 250)} .av.bfa[data-tile="idle"]{background:transparent;color:oklch(75% 0.01 250)} .av.bfa[data-tile="working"]{background:transparent;color:oklch(70% 0.15 250)} .av.bfa[data-tile="thinking"]{background:transparent;color:oklch(70% 0.18 300)} .av.bfa[data-tile="waiting"]{background:transparent;color:oklch(75% 0.15 70)} .av.bfa[data-tile="done"]{background:transparent;color:oklch(65% 0.15 145)} .av.bfa[data-tile="failed"]{background:transparent;color:oklch(70% 0.2 25)}';
+          '.bf { width: 100%; height: 100%; overflow: visible; } .dark .bf { --bf-ink: var(--foreground); } .bf [class] { transform-box: fill-box; } .bf-body { transform-origin: 50% 100%; } .bf-blink { transform-origin: 50% 50%; animation: bf-blink 4.6s infinite; } @keyframes bf-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } } [data-mood="idle"] .bf-body { animation: bf-breathe 3.6s ease-in-out infinite; } @keyframes bf-breathe { 50% { transform: scale(1.025, 0.965); } } .bf-z { opacity: 0; animation: bf-z 3s ease-out infinite; } .bf-z2 { animation-delay: 1.5s; } @keyframes bf-z { 0% { opacity: 0; transform: translate(0, 0) scale(0.7); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(2px, -3px) scale(1); } } [data-mood="working"] .bf-body { animation: bf-bob 0.5s ease-in-out infinite alternate; } @keyframes bf-bob { to { transform: translateY(-0.8px); } } [data-mood="working"] .bf-look { animation: bf-scan 1.6s ease-in-out infinite; } @keyframes bf-scan { 0%, 100% { transform: translateX(-0.7px); } 50% { transform: translateX(0.7px); } } [data-mood="working"] .bf-glow, [data-mood="thinking"] .bf-glow { animation: bf-glow 0.8s ease-in-out infinite alternate; } @keyframes bf-glow { to { opacity: 0.45; } } .bf-prop { transform-origin: 50% 50%; } [data-mood="working"] .bf-prop, [data-mood="done"] .bf-prop { animation: bf-prop 0.3s linear infinite; } [data-mood="thinking"] .bf-prop { animation: bf-prop 1.2s linear infinite; } [data-mood="waiting"] .bf-prop { animation: bf-prop 0.6s linear infinite; } @keyframes bf-prop { 50% { transform: scaleX(0.15); } } [data-mood="thinking"] .bf-body { animation: bf-tilt 3s ease-in-out infinite; } @keyframes bf-tilt { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(3deg); } } .bf-d { animation: bf-dot 1.5s infinite; } .bf-d2 { animation-delay: 0.2s; } .bf-d3 { animation-delay: 0.4s; } @keyframes bf-dot { 0%, 100% { opacity: 0.25; } 40% { opacity: 1; } } [data-mood="waiting"] .bf-body { animation: bf-hop 1.8s ease-in-out infinite; } @keyframes bf-hop { 0%, 60%, 100% { transform: translateY(0) scale(1); } 68% { transform: translateY(0) scale(1.06, 0.92); } 78% { transform: translateY(-2.2px) scale(0.96, 1.05); } 88% { transform: translateY(0) scale(1.03, 0.97); } } [data-mood="done"] .bf-body { animation: bf-sway 2.4s ease-in-out infinite; } @keyframes bf-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } } .bf-tw { transform-origin: 50% 50%; animation: bf-tw 1.6s ease-in-out infinite; } .bf-tw2 { animation-delay: 0.8s; } @keyframes bf-tw { 0%, 100% { transform: scale(0.3); opacity: 0.3; } 50% { transform: scale(1); opacity: 1; } } [data-mood="failed"] .bf { filter: saturate(0.45); } [data-mood="failed"] .bf-body { animation: bf-slump 2.6s ease-in-out infinite; } @keyframes bf-slump { 0%, 100% { transform: translateY(0.6px) rotate(-5deg); } 50% { transform: translateY(0.9px) rotate(-6.5deg); } } .bf-tear { animation: bf-tear 2s ease-in infinite; } @keyframes bf-tear { 0% { opacity: 0; transform: translateY(-1px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(4px); } } .bf-top, .bf-ear { transform-origin: 50% 100%; } [data-mood="working"] .bf-top { animation: bf-top-work 0.5s ease-in-out infinite alternate; } @keyframes bf-top-work { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } } [data-mood="working"] .bf-ear { animation: bf-ear-twitch 1.4s ease-in-out infinite; } @keyframes bf-ear-twitch { 0%, 70%, 100% { transform: rotate(0); } 80% { transform: rotate(-12deg); } 90% { transform: rotate(6deg); } } [data-mood="thinking"] .bf-top { animation: bf-top-think 3s ease-in-out infinite; } @keyframes bf-top-think { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(4deg); } } [data-mood="waiting"] .bf-top { animation: bf-top-wait 1.8s ease-in-out infinite; } @keyframes bf-top-wait { 0%, 60%, 100% { transform: translateY(0); } 74% { transform: translateY(-1.6px) scaleY(1.12); } 86% { transform: translateY(0.3px) scaleY(0.95); } } [data-mood="waiting"] .bf-glow { animation: bf-glow 0.4s ease-in-out infinite alternate; } .bf-blush { animation: bf-blush 0.6s ease-out; } @keyframes bf-blush { from { opacity: 0; } } @media (prefers-reduced-motion: reduce) { .bf, .bf * { animation: none !important; } } .av svg.bf{width:100%;height:100%} .bf{--bf-ink:oklch(90% 0.01 250)} .av.bfa{background:transparent!important} .av.bfa[data-tile="still"]{color:oklch(75% 0.01 250)} .av.bfa[data-tile="idle"]{color:oklch(75% 0.01 250)} .av.bfa[data-tile="working"]{color:oklch(70% 0.15 250)} .av.bfa[data-tile="thinking"]{color:oklch(70% 0.18 300)} .av.bfa[data-tile="waiting"]{color:oklch(75% 0.15 70)} .av.bfa[data-tile="done"]{color:oklch(65% 0.15 145)} .av.bfa[data-tile="failed"]{color:oklch(70% 0.2 25)}';
         document.head.appendChild(st);
         var SEEDS = {
           c1: "scout",
           c2: "quill",
-          c3: "ci-watcher",
+          c3: "ci-watcher1",
           c4: "deps",
-          c5: "standup",
-          c6: "triage",
-        };
-        var PAINT = {
-          c1: { body: "#c3b1ff", edge: "#8b6cf0" },
-          c2: { body: "#ffbca6", edge: "#e07a5a" },
-          c3: { body: "#9fe6c8", edge: "#3fae86" },
-          c4: { body: "#b3d1ff", edge: "#5b8fe0" },
-          c5: { body: "#ffdf8a", edge: "#d9a520" },
-          c6: { body: "#ffb5dc", edge: "#d45d9f" },
-        };
-        var draw = BF.botFaceSvg;
-        BF.botFaceSvg = function (s, m, p) {
-          return draw(s, m, p || PAINT.c1);
+          c5: "standup2",
+          c6: "triage10",
         };
         function apply() {
           document.querySelectorAll(".av").forEach(function (av) {
             if (
               av.closest(".si") ||
-              !(
-                av.querySelector('use[href="#face"]') ||
-                (av.querySelector("svg.bf") && !av.classList.contains("bfa"))
-              )
+              av.hasAttribute("data-bf3") ||
+              !(av.querySelector('use[href="#face"]') || av.querySelector("svg.bf"))
             )
               return;
             var c = (av.className.match(/\bc\d\b/) || ["c1"])[0];
             var ring = av.closest(".ring");
+            var head = av.closest(".shead");
             var mood = ring
               ? ring.classList.contains("busy")
                 ? "working"
                 : "waiting"
               : av.closest(".brow")
                 ? "idle"
-                : av.closest(".shead")
-                  ? /needs you/.test(av.closest(".shead").textContent)
+                : head
+                  ? /needs you/.test(head.textContent)
                     ? "waiting"
                     : "working"
                   : null;
             if (mood) av.setAttribute("data-mood", mood);
+            av.setAttribute("data-bf3", "");
             av.classList.add("bfa");
             av.setAttribute("data-tile", mood || "still");
-            av.innerHTML = BF.botFaceSvg(SEEDS[c], mood, PAINT[c]);
+            av.innerHTML = BF.botFaceSvg(SEEDS[c], mood);
           });
         }
         apply();

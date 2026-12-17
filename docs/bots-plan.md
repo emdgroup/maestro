@@ -132,7 +132,7 @@ Questions asked and answered on 2026-12-12; everything below is locked.
 
 - **`bots` table in the daemon's `automations.db`**, beside `automations`, so `automations.bot_id`
   is a real foreign key. Columns: `id`, `project_path`, `slug`, `name`, `purpose`, `mascot`,
-  `color`, `agent_id`, `model`, `effort`, `permission_mode`, `created_at`, `updated_at`. Each later
+  `agent_id`, `model`, `effort`, `permission_mode`, `created_at`, `updated_at`. Each later
   phase adds its own columns by migration (`look_around` in phase 3, `memory_upkeep` in phase 4).
 - **No app mirror.** The app asks the daemon on every read, as it does for automations; bots only
   show for an attached connection.
@@ -756,8 +756,7 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
     body colours, so 1,458,000 faces. The seed is the bot's `mascot` field, random when the bot
     is made (from a template or from scratch, so a template has no face of its own) and redrawn
     by Shuffle in its editor. The seed picks the colour too, so nobody picks one: the editor
-    shows the face alone, as large as the bot page does. The `color` field stays on the wire,
-    written empty and never read. No two bots of a project share a body, head piece and eyes
+    shows the face alone, as large as the bot page does. Bots carry no colour field. No two bots of a project share a body, head piece and eyes
     (540 such keys). Bots from before fall back on their id. Nothing sits behind the face.
   - **The face plays the bot's mood**: asleep, working, thinking, waiting on you, done and failed,
     animated in CSS (`bot-avatar.css`) and stopped under reduced motion. `useBotMood` reads it

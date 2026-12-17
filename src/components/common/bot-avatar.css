@@ -5,6 +5,10 @@
   height: 100%;
   overflow: visible;
 }
+/* Stalks, hats and the propeller stand on the page itself, so they take its text colour. */
+.dark .bf {
+  --bf-ink: var(--foreground);
+}
 /* Only the moving parts: a part placed with a transform attribute is placed in user space. */
 .bf [class] {
   transform-box: fill-box;

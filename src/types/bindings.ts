@@ -1747,9 +1747,8 @@ export type Bot = {
 	name: string,
 	/**  One line saying what the bot is for. Seeds `SOUL.md`, and is what lists show. */
 	purpose: string,
-	/**  The avatar: which mascot, and which colour behind it. */
+	/**  The seed its face, colour included, is drawn from. */
 	mascot: string,
-	color: string,
 	agent_id: string,
 	model?: string | null,
 	permission_mode?: string | null,

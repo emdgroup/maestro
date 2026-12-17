@@ -424,9 +424,9 @@ mod tests {
         automations
             .execute_batch(&format!(
                 "INSERT INTO projects (path, created_at) VALUES ('{path}', 'now');
-                 INSERT INTO bots (id, project_path, slug, name, purpose, mascot, color, agent_id,
+                 INSERT INTO bots (id, project_path, slug, name, purpose, mascot, agent_id,
                                    created_at, updated_at)
-                 VALUES ('b', '{path}', 'scout', 'Scout', 'CI', 'm', 'c', 'claude', 'now', 'now');
+                 VALUES ('b', '{path}', 'scout', 'Scout', 'CI', 'm', 'claude', 'now', 'now');
                  INSERT INTO automations (id, project_path, name, prompt, agent_id, timezone,
                                           enabled, workspace, created_at, updated_at, bot_id, kind)
                  VALUES ('la', '{path}', 'Look', 'go', 'claude', 'UTC', 0, '{{}}', 'now', 'now',

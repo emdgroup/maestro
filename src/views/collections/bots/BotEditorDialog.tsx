@@ -94,8 +94,6 @@ export function blankBot(agentId: string, others: Bot[] = []): Bot {
     name: "",
     purpose: "",
     mascot: newBotSeed(others.map(botSeed)),
-    // The face's seed picks its colour; the field stays for the wire and is not read.
-    color: "",
     agent_id: agentId,
     model: null,
     permission_mode: null,

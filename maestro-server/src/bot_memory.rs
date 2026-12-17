@@ -231,7 +231,6 @@ mod tests {
             name: "Scout".to_string(),
             purpose: String::new(),
             mascot: String::new(),
-            color: String::new(),
             agent_id: "claude".to_string(),
             model: None,
             permission_mode: None,
