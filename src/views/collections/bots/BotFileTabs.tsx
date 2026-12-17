@@ -520,7 +520,13 @@ export function BotSoulTab({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => deleting && remove(deleting)}>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                if (deleting) remove(deleting);
+                setDeleting(null);
+              }}
+            >
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>
