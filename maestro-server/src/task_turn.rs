@@ -208,6 +208,13 @@ pub(crate) async fn resolve(
         return (None, pushes);
     }
 
+    // A bot runs its task whole, so the end of its turn is the end of the work: no marker is
+    // needed, and a turn that changed nothing closes the task as Done rather than waiting on the
+    // user as a coder that stopped early would.
+    let facts = TurnFacts {
+        declared_complete: facts.declared_complete || task.bot_id.is_some(),
+        ..facts
+    };
     let has_changes = if !facts.user_interrupted
         && writes(task.phase)
         && is_git_repo
