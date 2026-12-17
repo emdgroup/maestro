@@ -340,7 +340,7 @@ export function BotEditorDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>New bot</DialogTitle>
           <DialogDescription>
@@ -348,90 +348,93 @@ export function BotEditorDialog({
             jobs on its own.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-1">
-          <span className="field-label">Start from</span>
-          <div className="grid grid-cols-3 gap-2">
-            {BOT_TEMPLATES.map((card) => (
+        {/* Only the body scrolls, edge to edge, so the bar stays clear of the rounded corners. */}
+        <div className="-mx-6 -my-1 min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-1">
+          <div className="space-y-1">
+            <span className="field-label">Start from</span>
+            <div className="grid grid-cols-3 gap-2">
+              {BOT_TEMPLATES.map((card) => (
+                <button
+                  key={card.key}
+                  type="button"
+                  aria-pressed={template?.key === card.key}
+                  onClick={() => startFrom(card)}
+                  className={cn(
+                    "flex flex-col gap-1 rounded-[10px] border p-2.5 text-left transition-colors",
+                    template?.key === card.key
+                      ? "border-accent bg-accent/10"
+                      : "border-foreground/10 hover:bg-foreground/5",
+                  )}
+                >
+                  <span className="flex items-center gap-1.5 text-xs font-medium">{card.name}</span>
+                  <span className="text-[11px] leading-snug text-muted-foreground">
+                    {card.summary}
+                  </span>
+                </button>
+              ))}
               <button
-                key={card.key}
                 type="button"
-                aria-pressed={template?.key === card.key}
-                onClick={() => startFrom(card)}
+                aria-pressed={template === null}
+                onClick={() => startFrom(null)}
                 className={cn(
-                  "flex flex-col gap-1 rounded-[10px] border p-2.5 text-left transition-colors",
-                  template?.key === card.key
+                  "col-span-3 flex items-center gap-1.5 rounded-[10px] border border-dashed p-2.5 text-xs",
+                  template === null
                     ? "border-accent bg-accent/10"
-                    : "border-foreground/10 hover:bg-foreground/5",
+                    : "border-foreground/15 text-muted-foreground hover:bg-foreground/5",
                 )}
               >
-                <span className="flex items-center gap-1.5 text-xs font-medium">{card.name}</span>
-                <span className="text-[11px] leading-snug text-muted-foreground">
-                  {card.summary}
-                </span>
+                <Plus className="size-3.5" />
+                Start from scratch
               </button>
-            ))}
-            <button
-              type="button"
-              aria-pressed={template === null}
-              onClick={() => startFrom(null)}
-              className={cn(
-                "col-span-3 flex items-center gap-1.5 rounded-[10px] border border-dashed p-2.5 text-xs",
-                template === null
-                  ? "border-accent bg-accent/10"
-                  : "border-foreground/15 text-muted-foreground hover:bg-foreground/5",
-              )}
-            >
-              <Plus className="size-3.5" />
-              Start from scratch
-            </button>
-          </div>
-        </div>
-        {/* Keyed by the draft, so "Runs on" opens again for a new bot with no agent. */}
-        <BotFields
-          key={draft.id}
-          bot={draft}
-          agents={agents}
-          projectId={projectId}
-          projectPath={projectPath}
-          connection={connection}
-          onChange={patch}
-          personality={personality}
-          onPersonality={setPersonality}
-        />
-        <div className="space-y-2">
-          <span className="field-label">Comes with</span>
-          {template?.automations.map((automation, i) => (
-            <ComesWith
-              key={automation.name}
-              label={automation.name}
-              when={automation.when}
-              on={automationsOn[i] ?? true}
-              onChange={(on) =>
-                setAutomationsOn((prev) => prev.map((was, j) => (j === i ? on : was)))
-              }
-            />
-          ))}
-          <ComesWith
-            label="Patrol"
-            when="every 4 h on weekdays · read-only"
-            on={lookAround}
-            onChange={setLookAround}
-          />
-          <ComesWith
-            label="Memory upkeep"
-            when="nightly after 03:00"
-            on={memoryUpkeep}
-            onChange={setMemoryUpkeep}
-          />
-          {template?.skills.map((skill) => (
-            <div key={skill.name} className="flex items-center gap-2.5 text-xs">
-              <BookOpen className="size-3.5 text-muted-foreground" />
-              <span>Skill</span>
-              <span className="rounded-md bg-foreground/7 px-1.5 py-0.5 font-mono text-[11px]">
-                {skill.name}
-              </span>
             </div>
-          ))}
+          </div>
+          {/* Keyed by the draft, so "Runs on" opens again for a new bot with no agent. */}
+          <BotFields
+            key={draft.id}
+            bot={draft}
+            agents={agents}
+            projectId={projectId}
+            projectPath={projectPath}
+            connection={connection}
+            onChange={patch}
+            personality={personality}
+            onPersonality={setPersonality}
+          />
+          <div className="space-y-2">
+            <span className="field-label">Comes with</span>
+            {template?.automations.map((automation, i) => (
+              <ComesWith
+                key={automation.name}
+                label={automation.name}
+                when={automation.when}
+                on={automationsOn[i] ?? true}
+                onChange={(on) =>
+                  setAutomationsOn((prev) => prev.map((was, j) => (j === i ? on : was)))
+                }
+              />
+            ))}
+            <ComesWith
+              label="Patrol"
+              when="every 4 h on weekdays · read-only"
+              on={lookAround}
+              onChange={setLookAround}
+            />
+            <ComesWith
+              label="Memory upkeep"
+              when="nightly after 03:00"
+              on={memoryUpkeep}
+              onChange={setMemoryUpkeep}
+            />
+            {template?.skills.map((skill) => (
+              <div key={skill.name} className="flex items-center gap-2.5 text-xs">
+                <BookOpen className="size-3.5 text-muted-foreground" />
+                <span>Skill</span>
+                <span className="rounded-md bg-foreground/7 px-1.5 py-0.5 font-mono text-[11px]">
+                  {skill.name}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

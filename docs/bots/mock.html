@@ -1128,6 +1128,16 @@
         border-radius: 14px;
         padding: 20px 22px;
         box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.7);
+        max-height: 90vh;
+        display: flex;
+        flex-direction: column;
+      }
+      /* Only the body scrolls, edge to edge, so the bar stays clear of the rounded corners. */
+      .dbody {
+        min-height: 0;
+        overflow-y: auto;
+        margin: 0 -22px;
+        padding: 0 22px;
       }
       .dlg h3 {
         margin: 0;
@@ -3959,121 +3969,132 @@
             A bot is a named agent with one purpose in this project. It keeps a memory, does its
             jobs on its own, and asks you when it needs a decision.
           </div>
-          <div class="fl">Start from</div>
-          <div class="tpls" id="tpls">
-            <button class="tpl">
-              <span class="tn">Scout</span
-              ><span class="td">Patrols the project and suggests what to do next.</span>
-            </button>
-            <button class="tpl on">
-              <span class="tn">CI watcher</span
-              ><span class="td">Digest of main each morning, flaky or real on every failure.</span>
-            </button>
-            <button class="tpl">
-              <span class="tn">Release notes</span
-              ><span class="td">Drafts notes from merged PRs in your style.</span>
-            </button>
-            <button class="tpl">
-              <span class="tn">PR reviewer</span
-              ><span class="td">Reviews a pull request with a checklist.</span>
-            </button>
-            <button class="tpl">
-              <span class="tn">Dependency upkeep</span
-              ><span class="td">Weekly bumps, a task per safe one.</span>
-            </button>
-            <button class="tpl">
-              <span class="tn">Standup brief</span
-              ><span class="td">What moved yesterday, what waits on you.</span>
-            </button>
-            <button class="tpl scratch" style="grid-column: span 3">
-              <svg class="i"><use href="#i-plus" /></svg><span class="tn">Start from scratch</span>
-            </button>
-          </div>
-          <div style="display: grid; grid-template-columns: 1fr auto; gap: 14px">
-            <div>
-              <div class="fl">Name</div>
-              <div class="inp">Scout</div>
+          <div class="dbody">
+            <div class="fl">Start from</div>
+            <div class="tpls" id="tpls">
+              <button class="tpl">
+                <span class="tn">Scout</span
+                ><span class="td">Patrols the project and suggests what to do next.</span>
+              </button>
+              <button class="tpl on">
+                <span class="tn">CI watcher</span
+                ><span class="td"
+                  >Digest of main each morning, flaky or real on every failure.</span
+                >
+              </button>
+              <button class="tpl">
+                <span class="tn">Release notes</span
+                ><span class="td">Drafts notes from merged PRs in your style.</span>
+              </button>
+              <button class="tpl">
+                <span class="tn">PR reviewer</span
+                ><span class="td">Reviews a pull request with a checklist.</span>
+              </button>
+              <button class="tpl">
+                <span class="tn">Dependency upkeep</span
+                ><span class="td">Weekly bumps, a task per safe one.</span>
+              </button>
+              <button class="tpl">
+                <span class="tn">Standup brief</span
+                ><span class="td">What moved yesterday, what waits on you.</span>
+              </button>
+              <button class="tpl scratch" style="grid-column: span 3">
+                <svg class="i"><use href="#i-plus" /></svg
+                ><span class="tn">Start from scratch</span>
+              </button>
             </div>
-            <div>
-              <div class="fl">Picture</div>
-              <div class="shuf">
-                <div class="av c1" style="width: 48px; height: 48px; border-radius: 13px">
-                  <svg><use href="#face" /></svg>
+            <div style="display: grid; grid-template-columns: 1fr auto; gap: 14px">
+              <div>
+                <div class="fl">Name</div>
+                <div class="inp">Scout</div>
+              </div>
+              <div>
+                <div class="fl">Picture</div>
+                <div class="shuf">
+                  <div class="av c1" style="width: 48px; height: 48px; border-radius: 13px">
+                    <svg><use href="#face" /></svg>
+                  </div>
+                  <button class="dice" title="Change avatar">
+                    <svg
+                      class="i"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                    >
+                      <rect x="3" y="3" width="18" height="18" rx="3" />
+                      <circle cx="8.5" cy="8.5" r="1" fill="currentColor" />
+                      <circle cx="15.5" cy="15.5" r="1" fill="currentColor" />
+                      <circle cx="12" cy="12" r="1" fill="currentColor" />
+                    </svg>
+                  </button>
                 </div>
-                <button class="dice" title="Change avatar">
-                  <svg
-                    class="i"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  >
-                    <rect x="3" y="3" width="18" height="18" rx="3" />
-                    <circle cx="8.5" cy="8.5" r="1" fill="currentColor" />
-                    <circle cx="15.5" cy="15.5" r="1" fill="currentColor" />
-                    <circle cx="12" cy="12" r="1" fill="currentColor" />
-                  </svg>
-                </button>
               </div>
             </div>
-          </div>
-          <div class="fl">Purpose</div>
-          <div class="inp ta">
-            Watches CI on main. Each morning, tells me what broke and whether it is flaky or real.
-            Hands fixes to tasks and never merges anything.
-          </div>
-          <div
-            class="fl"
-            style="display: flex; align-items: center; justify-content: space-between"
-          >
-            Personality<button
-              class="dice"
-              data-p="1"
-              title="Change personality"
-              style="width: 22px; height: 22px"
+            <div class="fl">Purpose</div>
+            <div class="inp ta">
+              Watches CI on main. Each morning, tells me what broke and whether it is flaky or real.
+              Hands fixes to tasks and never merges anything.
+            </div>
+            <div
+              class="fl"
+              style="display: flex; align-items: center; justify-content: space-between"
             >
-              <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="3" y="3" width="18" height="18" rx="3" />
-                <circle cx="8.5" cy="8.5" r="1" fill="currentColor" />
-                <circle cx="15.5" cy="15.5" r="1" fill="currentColor" />
-                <circle cx="12" cy="12" r="1" fill="currentColor" />
-              </svg>
-            </button>
-          </div>
-          <div class="inp ta" id="pers">
-            Dry and deadpan, with a sense of humour you have to look for. Talks in short bullet
-            points and skips the pleasantries. Names flaky tests like stray cats it has adopted.
-          </div>
-          <div class="faint" style="font-size: 11px; margin: -4px 0 8px">
-            Added to its SOUL.md: how it talks and what it is like to work with.
-          </div>
-          <div class="fl">Runs on</div>
-          <div class="runs">
-            <svg class="i"><use href="#i-bot" /></svg><b>Claude Code</b>· Opus · high · Ask for
-            approval · repository directory<span style="flex: 1"></span
-            ><button class="btn sm">Change</button>
-          </div>
-          <div class="fl">Comes with</div>
-          <div class="opt2">
-            <div class="sw"></div>
-            <span>Morning CI digest</span><span class="faint">weekdays at 09:00</span>
-          </div>
-          <div class="opt2">
-            <div class="sw"></div>
-            <span>Failure watch</span
-            ><span class="faint">every 10 min, when main has a new failed run</span>
-          </div>
-          <div class="opt2">
-            <div class="sw off"></div>
-            <span>Patrol</span><span class="faint">every 4 h on weekdays · read-only</span>
-          </div>
-          <div class="opt2">
-            <div class="sw"></div>
-            <span>Memory upkeep</span><span class="faint">nightly after 03:00</span>
-          </div>
-          <div class="opt2">
-            <svg class="i faint"><use href="#i-book" /></svg><span>Skill</span
-            ><span class="chip">ci-failure-triage</span>
+              Personality<button
+                class="dice"
+                data-p="1"
+                title="Change personality"
+                style="width: 22px; height: 22px"
+              >
+                <svg
+                  class="i"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <rect x="3" y="3" width="18" height="18" rx="3" />
+                  <circle cx="8.5" cy="8.5" r="1" fill="currentColor" />
+                  <circle cx="15.5" cy="15.5" r="1" fill="currentColor" />
+                  <circle cx="12" cy="12" r="1" fill="currentColor" />
+                </svg>
+              </button>
+            </div>
+            <div class="inp ta" id="pers">
+              Dry and deadpan, with a sense of humour you have to look for. Talks in short bullet
+              points and skips the pleasantries. Names flaky tests like stray cats it has adopted.
+            </div>
+            <div class="faint" style="font-size: 11px; margin: -4px 0 8px">
+              Added to its SOUL.md: how it talks and what it is like to work with.
+            </div>
+            <div class="fl">Runs on</div>
+            <div class="runs">
+              <svg class="i"><use href="#i-bot" /></svg><b>Claude Code</b>· Opus · high · Ask for
+              approval · repository directory<span style="flex: 1"></span
+              ><button class="btn sm">Change</button>
+            </div>
+            <div class="fl">Comes with</div>
+            <div class="opt2">
+              <div class="sw"></div>
+              <span>Morning CI digest</span><span class="faint">weekdays at 09:00</span>
+            </div>
+            <div class="opt2">
+              <div class="sw"></div>
+              <span>Failure watch</span
+              ><span class="faint">every 10 min, when main has a new failed run</span>
+            </div>
+            <div class="opt2">
+              <div class="sw off"></div>
+              <span>Patrol</span><span class="faint">every 4 h on weekdays · read-only</span>
+            </div>
+            <div class="opt2">
+              <div class="sw"></div>
+              <span>Memory upkeep</span><span class="faint">nightly after 03:00</span>
+            </div>
+            <div class="opt2">
+              <svg class="i faint"><use href="#i-book" /></svg><span>Skill</span
+              ><span class="chip">ci-failure-triage</span>
+            </div>
           </div>
           <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px">
             <button class="btn" data-go="list">Cancel</button
