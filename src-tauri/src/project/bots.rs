@@ -46,22 +46,18 @@ pub async fn save_bot(
     .await
 }
 
-/// Delete a bot and its home. Its automations go too, or stay as plain automations.
+/// Delete a bot, its home and its automations.
 #[tauri::command]
 pub async fn delete_bot(
     app_state: State<'_, Arc<AppState>>,
     project_id: i32,
     bot_id: String,
-    delete_automations: bool,
 ) -> Result<(), String> {
     let (connection_key, _) = target(&app_state, project_id).await?;
     query_via_server(
         connection_key,
         &app_state,
-        ServerRequest::DeleteBot(maestro_protocol::DeleteBotRequest {
-            bot_id,
-            delete_automations,
-        }),
+        ServerRequest::DeleteBot(maestro_protocol::DeleteBotRequest { bot_id }),
         reply!(ServerResponse::DeleteBotOk => ()),
     )
     .await

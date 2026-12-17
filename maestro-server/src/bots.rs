@@ -225,11 +225,11 @@ pub fn save(conn: &Connection, project_path: &str, bot: &Bot) -> Result<Bot, Str
     Ok(saved)
 }
 
-/// Delete a bot, its home, and its automations or only their link to it.
+/// Delete a bot, its home and all its automations.
 ///
 /// The home goes first: a folder that cannot be removed (a file held open on Windows) leaves the
 /// bot whole, so trying again is all it takes.
-pub fn delete(conn: &Connection, bot_id: &str, delete_automations: bool) -> Result<(), String> {
+pub fn delete(conn: &Connection, bot_id: &str) -> Result<(), String> {
     let Some(bot) = get(conn, bot_id)? else {
         return Ok(());
     };
@@ -239,27 +239,15 @@ pub fn delete(conn: &Connection, bot_id: &str, delete_automations: bool) -> Resu
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(e) => return Err(format!("cannot remove {dir:?}: {e}")),
     }
-    // The look-around and the tidy-up go with the bot either way: they are the bot's, not the
-    // user's.
+    // Every automation of the bot goes with it. Its jobs were written for it and lean on its soul,
+    // memory and skills, all gone with its home, so none is worth keeping as a plain automation.
     let ids: Vec<String> = conn
-        .prepare("SELECT id FROM automations WHERE bot_id = ?1 AND (?2 OR kind IS NOT NULL)")
-        .and_then(|mut statement| {
-            statement
-                .query_map(params![bot_id, delete_automations], |row| row.get(0))?
-                .collect()
-        })
+        .prepare("SELECT id FROM automations WHERE bot_id = ?1")
+        .and_then(|mut statement| statement.query_map([bot_id], |row| row.get(0))?.collect())
         .map_err(|e| e.to_string())?;
     for id in ids {
         crate::automations::delete(conn, &id)?;
     }
-    // Automations the user keeps become their own, and so do their runs. The rest of the bot's runs
-    // keep its id, so they stay out of the Automations page's history.
-    conn.execute(
-        "UPDATE runs SET bot_id = NULL WHERE automation_id IN
-            (SELECT id FROM automations WHERE bot_id = ?)",
-        [bot_id],
-    )
-    .map_err(|e| format!("cannot release the bot's runs: {e}"))?;
     crate::look_around::delete_for_bot(conn, bot_id)?;
     conn.execute("DELETE FROM bots WHERE id = ?", [bot_id])
         .map(|_| ())
@@ -269,7 +257,7 @@ pub fn delete(conn: &Connection, bot_id: &str, delete_automations: bool) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
-    use maestro_protocol::{Automation, AutomationWorkspace, RunTrigger};
+    use maestro_protocol::{Automation, AutomationWorkspace};
 
     fn bot(id: &str, project_path: &str, name: &str) -> Bot {
         Bot {
@@ -371,54 +359,26 @@ mod tests {
     }
 
     #[test]
-    fn deleting_keeps_or_deletes_its_automations_and_removes_its_home() {
+    fn deleting_takes_its_automations_and_home_and_leaves_the_rest() {
         let (_dir, conn, project) = setup();
-        for id in ["keep", "drop"] {
-            save(&conn, &project, &bot(id, &project, id)).unwrap();
-            crate::automations::save(&conn, &project, &automation(id, &project, Some(id))).unwrap();
-        }
-        crate::automations::save(&conn, &project, &automation("plain", &project, None)).unwrap();
-        // A look-around goes with its bot even when the user's automations stay.
-        let mut look = automation("look", &project, Some("keep"));
+        save(&conn, &project, &bot("scout", &project, "Scout")).unwrap();
+        crate::automations::save(&conn, &project, &automation("job", &project, Some("scout")))
+            .unwrap();
+        let mut look = automation("look", &project, Some("scout"));
         look.kind = maestro_protocol::AutomationKind::LookAround;
         crate::automations::save(&conn, &project, &look).unwrap();
-        // A run records its bot, so its history stays the bot's until the automation is the user's.
-        let mut runs = Vec::new();
-        for id in ["keep", "look", "drop"] {
-            let automation = crate::automations::get(&conn, id).unwrap().unwrap();
-            let run =
-                crate::automations::start_run(&conn, &automation, RunTrigger::Manual).unwrap();
-            assert_eq!(run.bot_id, automation.bot_id);
-            runs.push(run.id);
-        }
+        crate::automations::save(&conn, &project, &automation("plain", &project, None)).unwrap();
 
-        delete(&conn, "keep", false).expect("delete, keeping automations");
-        delete(&conn, "drop", true).expect("delete with automations");
+        delete(&conn, "scout").expect("delete");
 
-        let left: Vec<(String, Option<String>)> = crate::automations::list(&conn, &project)
+        let left: Vec<String> = crate::automations::list(&conn, &project)
             .unwrap()
             .into_iter()
-            .map(|a| (a.id, a.bot_id))
+            .map(|a| a.id)
             .collect();
-        assert_eq!(
-            left,
-            vec![("keep".to_string(), None), ("plain".to_string(), None)]
-        );
-        assert!(!home(&project, "keep").exists() && !home(&project, "drop").exists());
+        assert_eq!(left, vec!["plain".to_string()]);
+        assert!(!home(&project, "scout").exists());
         assert!(list(&conn, &project).unwrap().is_empty());
-        let run_bots: Vec<Option<String>> = runs
-            .iter()
-            .map(|id| {
-                conn.query_row("SELECT bot_id FROM runs WHERE id = ?", [id], |row| {
-                    row.get(0)
-                })
-                .unwrap()
-            })
-            .collect();
-        assert_eq!(
-            run_bots,
-            vec![None, Some("keep".into()), Some("drop".into())]
-        );
-        delete(&conn, "gone", true).expect("an unknown bot is already deleted");
+        delete(&conn, "gone").expect("an unknown bot is already deleted");
     }
 }

@@ -175,19 +175,12 @@ export function useCreateBotMutation() {
   });
 }
 
-/** Delete one and its home. Its automations go too, or stay as plain automations. */
+/** Delete one, its home and all its automations. */
 export function useDeleteBotMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({
-      projectId,
-      botId,
-      deleteAutomations,
-    }: {
-      projectId: number;
-      botId: string;
-      deleteAutomations: boolean;
-    }) => api.deleteBot(projectId, botId, deleteAutomations),
+    mutationFn: ({ projectId, botId }: { projectId: number; botId: string }) =>
+      api.deleteBot(projectId, botId),
     onSuccess: (_data, { projectId }) => {
       void queryClient.invalidateQueries({ queryKey: botQueryKeys.list(projectId) });
       void queryClient.invalidateQueries({ queryKey: automationQueryKeys.list(projectId) });

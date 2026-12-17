@@ -254,7 +254,7 @@ pub fn answer(conn: &Connection, request: ServerRequest) -> Result<ServerRespons
             A::SaveBotOk(crate::bots::save(conn, &project_path, &r.bot)?)
         }
         Q::DeleteBot(r) => {
-            crate::bots::delete(conn, &r.bot_id, r.delete_automations)?;
+            crate::bots::delete(conn, &r.bot_id)?;
             A::DeleteBotOk
         }
         _ => return Err("not an automation request".to_string()),

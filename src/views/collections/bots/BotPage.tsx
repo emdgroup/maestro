@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/ui/button";
-import { Checkbox } from "@/ui/checkbox";
 import { Tabs, TabsList, TabsTrigger } from "@/ui/tabs";
 import {
   AlertDialog,
@@ -276,7 +275,7 @@ function SettingsTab({
   projectPath,
   connection,
   agents,
-  automationCount,
+  jobs,
   onDeleted,
 }: {
   bot: Bot;
@@ -284,14 +283,14 @@ function SettingsTab({
   projectPath: string;
   connection: ConnectionKey;
   agents: Array<{ id: string; name: string }>;
-  automationCount: number;
+  /** The names of its jobs, which are deleted with it. */
+  jobs: string[];
   onDeleted: () => void;
 }) {
   const { mutate: save } = useSaveBotMutation();
   const remove = useDeleteBotMutation();
   const [draft, setDraft] = useState(bot);
   const [confirming, setConfirming] = useState(false);
-  const [deleteAutomations, setDeleteAutomations] = useState(false);
 
   useBotAutosave(draft, bot, (next) => save({ projectId, bot: next }));
 
@@ -313,7 +312,7 @@ function SettingsTab({
         <BotFolderBox bot={bot} projectPath={projectPath} connection={connection} />
         <RailBox icon={TriangleAlert} title="Danger zone">
           <p className="text-[11px] text-muted-foreground">
-            Deleting {bot.name} deletes its folder, soul and memory with it.
+            Deleting {bot.name} deletes its folder, soul, memory, skills and jobs with it.
           </p>
           <Button
             variant="outline"
@@ -333,26 +332,19 @@ function SettingsTab({
             <AlertDialogTitle>Delete {bot.name}?</AlertDialogTitle>
             <AlertDialogDescription>
               Its folder goes too: <span className="font-mono">.maestro/bots/{bot.slug}/</span>,
-              with its soul and memory. This cannot be undone.
+              with its soul, memory and skills.
+              {jobs.length > 0 &&
+                ` So do its ${plural(jobs.length, "job")}: ${jobs.join(", ")}.`}{" "}
+              This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {automationCount > 0 && (
-            <label className="flex items-center gap-2 text-xs">
-              <Checkbox
-                checked={deleteAutomations}
-                onCheckedChange={(checked) => setDeleteAutomations(checked === true)}
-              />
-              Delete its {plural(automationCount, "job")} too. Otherwise they stay as plain
-              automations.
-            </label>
-          )}
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() =>
                 remove.mutate(
-                  { projectId, botId: bot.id, deleteAutomations },
+                  { projectId, botId: bot.id },
                   {
                     onSuccess: () => {
                       toast.success(`Deleted ${bot.name}`);
@@ -528,7 +520,7 @@ export function BotPage({
           projectPath={projectPath}
           connection={connection}
           agents={agents}
-          automationCount={automations.length}
+          jobs={automations.map((automation) => automation.name)}
           onDeleted={onBack}
         />
       )}

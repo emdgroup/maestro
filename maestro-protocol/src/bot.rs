@@ -54,8 +54,6 @@ pub struct SaveBotRequest {
 #[derive(Debug, Serialize, Deserialize, PartialEq)]
 pub struct DeleteBotRequest {
     pub bot_id: String,
-    /// Delete the bot's automations too, rather than keep them as plain automations.
-    pub delete_automations: bool,
 }
 
 /// Where a suggestion stands.

@@ -488,8 +488,8 @@ export const commands = {
 	listBots: (projectId: number, options?: InvokeOptions) => typedError<Bot[], string>(__TAURI_INVOKE("list_bots", { projectId }, options)),
 	/** Create or replace one bot. The first save makes its home, `.maestro/bots/<slug>/`. */
 	saveBot: (projectId: number, bot: Bot, options?: InvokeOptions) => typedError<Bot, string>(__TAURI_INVOKE("save_bot", { projectId, bot }, options)),
-	/** Delete a bot and its home. Its automations go too, or stay as plain automations. */
-	deleteBot: (projectId: number, botId: string, deleteAutomations: boolean, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("delete_bot", { projectId, botId, deleteAutomations }, options)),
+	/** Delete a bot, its home and its automations. */
+	deleteBot: (projectId: number, botId: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("delete_bot", { projectId, botId }, options)),
 	/** The project's questions still open, left with `leave_question` by any session, a bot's or not. */
 	listAsks: (projectId: number, options?: InvokeOptions) => typedError<Ask[], string>(__TAURI_INVOKE("list_asks", { projectId }, options)),
 	/** Answer one, an answer per question, or dismiss it with `None`. The daemon delivers it. */

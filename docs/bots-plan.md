@@ -146,12 +146,14 @@ Questions asked and answered on 2026-12-12; everything below is locked.
   line lists show; it leaves SOUL.md alone, which the Soul tab edits) and the Runs on defaults, and
   saves them as they change, 600 ms after the last edit and on leaving the tab, with no Save or
   Revert button.
-- `automations.bot_id` (nullable, `ON DELETE SET NULL`). **Deleting a bot** says whether its
-  automations go too or stay as plain automations, and **deletes its folder**.
+- `automations.bot_id` (nullable, `ON DELETE SET NULL`). **Deleting a bot deletes its folder and
+  every automation of its own**, and the confirm names its jobs. Keeping them as plain automations
+  was an option until 2026-12-17, off by default: a kept job still ran, written for a bot whose
+  soul, memory and skills were gone, and the checkbox went unnoticed.
 - **Bot home**: `.maestro/bots/<slug>/SOUL.md`, `MEMORY.md`, later `memory/<topic>.md` and
   `skills/<name>/SKILL.md`. The daemon creates it when the bot is first saved: `SOUL.md` seeded from
   the name and purpose, `MEMORY.md` empty. A file already there is left alone.
-- **Protocol**: `ListBots`, `SaveBot`, `DeleteBot { delete_automations }`, `Automation.bot_id`.
+- **Protocol**: `ListBots`, `SaveBot`, `DeleteBot { bot_id }`, `Automation.bot_id`.
   `PROTOCOL_VERSION` bump. No file requests: the Soul editor reads and writes `SOUL.md` with the
   file commands the Files tab already uses, on every connection. `MEMORY.md` is written by the
   daemon only, through phase 1's tools.
