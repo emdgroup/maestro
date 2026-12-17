@@ -537,6 +537,9 @@ async fn run_server(
         })
         .map_err(|e| send_diag("warn", format!("[project-store] store unavailable: {e}")))
         .ok();
+    if let Some(store) = &automation_store {
+        let _ = automation_runner::SHARED.set(Arc::clone(store));
+    }
     if let Some(store) = &project_store {
         let _ = project_store::SHARED.set(Arc::clone(store));
         bot_wake::seed(&*store.lock().await);

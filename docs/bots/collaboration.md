@@ -229,6 +229,9 @@ Protocol: `HandOff`, `ListHandOffs` and `CancelHandOff` requests, `HandOffsChang
   and model. Revised after the phase A review: assigning hands nothing off. The bot waits for the
   task to be executed and hears of it when it reaches Review or Done, as with any task it owns.
   The card shows the owning bot's face in the corner where the agent's icon was.
+- **A bot's task is run by the bot, whole** (decided at the phase A review): no refinement, no plan
+  and no self review. One session in the task's worktree, on the bot's agent and model, with its
+  soul and memory and its tools. The task still lands in Review for the user to approve.
 - **`@` in a task's thread only once the task has run** (decided at the phase A review). Before
   that the thread holds nothing to ask about, and a new task goes to a bot with Assign. "Has run"
   means the thread holds an entry not written by the user.

@@ -173,13 +173,11 @@ pub(crate) async fn load(
         }
         let bot =
             crate::bots::for_session(automation_store.as_ref(), req.meta.bot_id.as_deref()).await;
-        let instructions = req
-            .project_path
-            .as_deref()
-            .and_then(|project_path| {
-                crate::task_prompt::session_instructions(project_path, req.meta.role.as_deref())
-            })
-            .or_else(|| bot.as_ref().map(crate::bot_memory::preamble));
+        let instructions = crate::task_prompt::reload_instructions(
+            req.project_path.as_deref().unwrap_or_default(),
+            req.meta.role.as_deref(),
+            bot.as_ref(),
+        );
         let result = load_session_on_connection(
             &conn_handle,
             req.session_id.clone(),

@@ -301,6 +301,11 @@ async fn resume(
     .ok_or_else(|| format!("the agent {} could not be started", row.agent_id))?;
     let session_id = uuid::Uuid::new_v4().to_string();
     let requested_at = chrono::Utc::now();
+    let bot = crate::bots::for_session(
+        crate::automation_runner::SHARED.get(),
+        row.meta.bot_id.as_deref(),
+    )
+    .await;
     let loaded = crate::session::load_session_on_connection(
         &connection,
         session_id.clone(),
@@ -308,7 +313,8 @@ async fn resume(
         &row.agent_id,
         &row.cwd,
         &[],
-        crate::task_prompt::session_instructions(path, row.meta.role.as_deref()).as_deref(),
+        crate::task_prompt::reload_instructions(path, row.meta.role.as_deref(), bot.as_ref())
+            .as_deref(),
         None,
         Arc::clone(everyone),
     )

@@ -341,6 +341,8 @@ export function FooterCTAs({
   // ways to start the same work, only one of which the scheduler knows about.
   //
   // Nothing here can start a task any more. That is the point: a task starts by being in Queue.
+  // A bot's task has no stages to pick agents for and no refinement: its bot runs it whole.
+  if (task.status === "Planning" && task.bot_id && task.run_mode === "Pipeline") return null;
   if (task.status === "Planning") {
     return (
       <div className="flex gap-1 mt-1.5">

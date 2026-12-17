@@ -223,11 +223,13 @@ pub(crate) async fn resolve(
         &facts,
         is_git_repo,
         has_changes,
-        maestro_protocol::profiles::reviewer_should_run(
-            task.review_rounds,
-            task.profile_overrides.as_deref(),
-            &crate::profiles::read_profiles(project_path),
-        ),
+        // A bot's task has no self review: the bot runs it, and the user approves it.
+        task.bot_id.is_none()
+            && maestro_protocol::profiles::reviewer_should_run(
+                task.review_rounds,
+                task.profile_overrides.as_deref(),
+                &crate::profiles::read_profiles(project_path),
+            ),
     );
 
     let written = match resolution {

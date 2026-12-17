@@ -123,14 +123,11 @@ pub(crate) async fn handle_agent_restart(
                 binding.and_then(|b| b.meta.bot_id.as_deref()),
             )
             .await;
-            let instructions = binding
-                .and_then(|b| {
-                    crate::task_prompt::session_instructions(
-                        &b.project_path,
-                        b.meta.role.as_deref(),
-                    )
-                })
-                .or_else(|| bot.as_ref().map(crate::bot_memory::preamble));
+            let instructions = crate::task_prompt::reload_instructions(
+                binding.map(|b| b.project_path.as_str()).unwrap_or_default(),
+                binding.and_then(|b| b.meta.role.as_deref()),
+                bot.as_ref(),
+            );
             let result = load_session_on_connection(
                 &conn_handle,
                 maestro_sid.clone(),

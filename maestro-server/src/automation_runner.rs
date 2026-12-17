@@ -28,6 +28,10 @@ use crate::sessions::{ActiveSession, SessionCommand, SessionMap};
 /// loop. A tokio mutex rather than a std one: the writes sit inside async paths either side.
 pub type Store = Arc<tokio::sync::Mutex<Connection>>;
 
+/// The automation store, set once when it opens, for a task stage: a bot's task runs with the bot's
+/// soul and memory, and the task runner is handed this store by none of its callers.
+pub static SHARED: std::sync::OnceLock<Store> = std::sync::OnceLock::new();
+
 /// Everything the runner needs to put an agent on a prompt. The same pieces the `Spawn` arm holds,
 /// passed as one so the clock's tick does not grow a five-argument tail.
 pub struct Spawner<'a> {

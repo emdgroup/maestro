@@ -444,7 +444,12 @@ A run the usage gate starts again, or a run answering a question the first one l
 hand-off with `handoffs::follow`; a run that only waits on the user's answer has not ended it.
 `SetTaskBot` assigns a task to a bot: it sets `tasks.bot_id` and the bot's agent and model, and
 hands nothing off. The bot hears of the task when its run reaches Review or Done, as any task it
-owns; taking it back puts the project's agent and model back.
+owns; taking it back puts the project's agent and model back. **A bot's pipeline task is one
+stage**: no planner first, no refinement, no self review. Its coder session carries the bot
+(`meta.bot_id`, so the bot's tools answer it) and the bot's soul and memory where a profile's role
+prompt would be, through `automation_runner::SHARED` since no caller of the task runner holds the
+automation store. `task_prompt::reload_instructions` gives both back on every reload. The task
+still stops at Approval for the user.
 
 **Templates are the exception, and app-side on purpose.** `src-tauri/src/templates.rs` keeps them in
 the app's own `templates` table, because a template belongs to the user rather than to a machine and
