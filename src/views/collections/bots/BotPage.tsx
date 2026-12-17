@@ -98,7 +98,7 @@ function BotWelcome({
       <h3 className="mt-2.5 text-sm font-semibold">{bot.name} is ready</h3>
       {bot.purpose && <p className="mt-1 text-xs text-muted-foreground">{bot.purpose}</p>}
       <div className="mt-4 mb-3.5 flex flex-wrap justify-center gap-2">
-        <Button size="sm" className="text-xs" disabled={talking} onClick={onTalk}>
+        <Button variant="outline" size="sm" className="text-xs" disabled={talking} onClick={onTalk}>
           <MessageSquare className="size-3.5" />
           Talk to it
         </Button>
@@ -407,16 +407,6 @@ export function BotPage({
           <ArrowLeft className="size-3.5" />
           All bots
         </Button>
-        <span className="flex-1" />
-        <Button
-          size="sm"
-          className="h-8 rounded-xl px-4 bg-clip-border text-xs"
-          disabled={talkTo.starting}
-          onClick={() => talkTo.talk(bot)}
-        >
-          <MessageSquare className="size-3.5" />
-          Talk to it
-        </Button>
       </div>
       <div className="flex items-center gap-3 px-4 pb-2 pt-3">
         <LiveBotAvatar bot={bot} projectId={projectId} size="lg" />
@@ -431,6 +421,16 @@ export function BotPage({
             <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{bot.purpose}</p>
           )}
         </div>
+        <Button
+          variant="outline"
+          size="sm"
+          className="shrink-0 text-xs"
+          disabled={talkTo.starting}
+          onClick={() => talkTo.talk(bot)}
+        >
+          <MessageSquare className="size-3.5" />
+          Talk to it
+        </Button>
       </div>
       <Tabs
         value={tab}

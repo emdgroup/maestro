@@ -160,6 +160,9 @@ export function BotsPanel({
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                           <span className="truncate text-sm font-medium">{bot.name}</span>
+                          <span className={`${CHIP} shrink-0 text-[11px] text-muted-foreground`}>
+                            {describeRunsOn(bot, agents)}
+                          </span>
                           {questions > 0 && (
                             <span className="flex shrink-0 items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-600">
                               <MessageCircleQuestion className="size-3" />
@@ -173,7 +176,6 @@ export function BotsPanel({
                           </p>
                         )}
                         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                          <span className={CHIP}>{describeRunsOn(bot, agents)}</span>
                           <span className={CHIP}>{plural(own.length, "job")}</span>
                           <span className={`${CHIP} inline-flex items-center gap-1`}>
                             <Eye className="size-3" />
