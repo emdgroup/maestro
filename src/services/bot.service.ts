@@ -5,6 +5,7 @@ import { automationQueryKeys } from "@/services/automation.service";
 import { connectionKeyStr } from "@/lib/connection-utils";
 import { projectQueryKeys } from "@/services/project.service";
 import { botHome } from "@/lib/bot-memory";
+import { useInvalidateFileBrowser } from "@/services/connection.service";
 import { newLookAround } from "@/hooks/useLookAroundNow";
 import type { Automation, Bot, ConnectionKey } from "@/types/bindings";
 
@@ -39,6 +40,40 @@ export function useSaveBotMutation() {
       void queryClient.invalidateQueries({ queryKey: botQueryKeys.list(projectId) });
     },
     onError: createErrorToastHandler("Failed to save the bot"),
+  });
+}
+
+/** Write `skills/<name>/SKILL.md` under a bot's folder, making the folders it needs. */
+async function writeBotSkill(
+  connection: ConnectionKey,
+  home: string,
+  name: string,
+  contents: string,
+) {
+  // One folder at a time, and one already there is fine: the write below says if it is not.
+  for (const dir of [`${home}/skills`, `${home}/skills/${name}`]) {
+    await api.createDirectoryAt(connection, dir).catch(() => {});
+  }
+  await api.writeFile(connection, `${home}/skills/${name}/SKILL.md`, contents);
+}
+
+/** Add a skill to a bot: a starter `SKILL.md` the user then fills in on the Soul & skills tab. */
+export function useCreateBotSkillMutation() {
+  const invalidate = useInvalidateFileBrowser();
+  return useMutation({
+    mutationFn: ({
+      connection,
+      home,
+      name,
+      contents,
+    }: {
+      connection: ConnectionKey;
+      home: string;
+      name: string;
+      contents: string;
+    }) => writeBotSkill(connection, home, name, contents),
+    onSuccess: (_data, { connection }) => void invalidate(connection),
+    onError: createErrorToastHandler("Failed to create the skill"),
   });
 }
 
@@ -86,11 +121,7 @@ export function useCreateBotMutation() {
         );
       }
       for (const skill of skills) {
-        // One folder at a time, and one already there is fine: the write below says if it is not.
-        for (const dir of [`${home}/skills`, `${home}/skills/${skill.name}`]) {
-          await api.createDirectoryAt(connection, dir).catch(() => {});
-        }
-        await api.writeFile(connection, `${home}/skills/${skill.name}/SKILL.md`, skill.contents);
+        await writeBotSkill(connection, home, skill.name, skill.contents);
       }
       for (const automation of automations) {
         await api.saveAutomation(projectId, automation);

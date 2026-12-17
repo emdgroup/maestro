@@ -1,7 +1,17 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { BookOpen, Check, FileText, FolderOpen, MessageSquare, Pencil, X } from "lucide-react";
+import {
+  BookOpen,
+  Check,
+  FileText,
+  FolderOpen,
+  MessageSquare,
+  Pencil,
+  Plus,
+  X,
+} from "lucide-react";
 import { Button } from "@/ui/button";
+import { Input } from "@/ui/input";
 import { Textarea } from "@/ui/textarea";
 import { cn } from "@/lib/utils";
 import {
@@ -14,6 +24,8 @@ import { createErrorToastHandler } from "@/lib/error-utils";
 import { plural } from "@/lib/format-utils";
 import { botHome, memoryLines, withoutLine } from "@/lib/bot-memory";
 import { MarkdownBlock } from "@/components/common/markdown/MarkdownBlock";
+import { useCreateBotSkillMutation } from "@/services/bot.service";
+import { skillNameProblems, toSkillName } from "../skills/skills";
 import { LastTidyUp } from "./MemoryUpkeep";
 import type { Bot, ConnectionKey } from "@/types/bindings";
 
@@ -302,6 +314,12 @@ export function BotMemoryTab({
   );
 }
 
+/** What a new skill starts as: the frontmatter its preamble line is read from, and a body to fill. */
+export function skillStarter(bot: Bot, name: string): string {
+  const title = name.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
+  return `---\nname: ${name}\ndescription: One line on when ${bot.name} should use this skill.\n---\n\n# ${title}\n\nThe steps ${bot.name} follows, what it checks and what it hands back.\n`;
+}
+
 /**
  * `SOUL.md`, who the bot is, and its skills, the playbooks its preamble lists. Both open every
  * session, and only the user writes them.
@@ -322,10 +340,32 @@ export function BotSoulTab({
   const [editing, setEditing] = useState(false);
   const { contents, save, saving } = useBotFile(connection, `${home}/${file}`, false);
   const files = ["SOUL.md", ...skills.map((name) => `skills/${name}/SKILL.md`)];
+  const createSkill = useCreateBotSkillMutation();
+  // The name being typed for a new skill; null while the New skill chip is shown instead.
+  const [naming, setNaming] = useState<string | null>(null);
+  const name = toSkillName(naming ?? "").replace(/-+$/, "");
+  const problem = !naming?.trim()
+    ? null
+    : skills.includes(name)
+      ? `${bot.name} already has a skill called ${name}`
+      : (skillNameProblems(naming)[0] ?? null);
+  const create = () => {
+    if (!name || problem) return;
+    createSkill.mutate(
+      { connection, home, name, contents: skillStarter(bot, name) },
+      {
+        onSuccess: () => {
+          setNaming(null);
+          setFile(`skills/${name}/SKILL.md`);
+          setEditing(true);
+        },
+      },
+    );
+  };
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
-      {skills.length > 0 && (
-        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Soul and skills">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <div className="contents" role="tablist" aria-label="Soul and skills">
           {files.map((path) => (
             <button
               key={path}
@@ -352,7 +392,53 @@ export function BotSoulTab({
             </button>
           ))}
         </div>
-      )}
+        {naming === null ? (
+          <button
+            type="button"
+            onClick={() => setNaming("")}
+            className="flex items-center gap-1 rounded-md border border-dashed border-foreground/15 px-2 py-1 text-[11px] text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
+          >
+            <Plus className="size-3" />
+            New skill
+          </button>
+        ) : (
+          <form
+            className="flex items-center gap-1.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              create();
+            }}
+          >
+            <Input
+              autoFocus
+              aria-label="Skill name"
+              placeholder="Skill name"
+              value={naming}
+              onChange={(e) => setNaming(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && setNaming(null)}
+              className="h-7 w-44 font-mono text-[11px]"
+            />
+            <Button
+              type="submit"
+              size="xs"
+              className="text-xs"
+              disabled={!name || problem !== null || createSkill.isPending}
+            >
+              Create
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              className="text-xs"
+              onClick={() => setNaming(null)}
+            >
+              Cancel
+            </Button>
+            {problem && <span className="text-[11px] text-destructive">{problem}</span>}
+          </form>
+        )}
+      </div>
       <p className="text-[11px] text-muted-foreground">
         <span className="font-mono">
           .maestro/bots/{bot.slug}/{file}

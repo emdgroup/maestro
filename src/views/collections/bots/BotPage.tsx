@@ -1,5 +1,14 @@
 import { useState } from "react";
-import { ArrowLeft, Cog, MessageSquare, Plus, Trash2, TriangleAlert } from "lucide-react";
+import {
+  ArrowLeft,
+  Cog,
+  Eye,
+  MessageSquare,
+  Play,
+  Plus,
+  Trash2,
+  TriangleAlert,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
@@ -14,7 +23,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/ui/alert-dialog";
-import { LiveBotAvatar } from "@/components/common/BotAvatar";
+import { BotAvatar, LiveBotAvatar } from "@/components/common/BotAvatar";
 import { AskCard } from "@/components/common/AskCard";
 import {
   useAsksQuery,
@@ -24,8 +33,10 @@ import {
 } from "@/services/bot.service";
 import {
   useAutomationRunEvents,
+  useAutomationRunsQuery,
   useAutomationsQuery,
   useLookAroundQuery,
+  useSaveAutomationMutation,
 } from "@/services/automation.service";
 import { useTasksQuery } from "@/services/task.service";
 import { useActiveSessionsQuery } from "@/services/execution.service";
@@ -39,6 +50,7 @@ import { useBotAutosave } from "./useBotAutosave";
 import { BotFolderBox, BotMemoryTab, BotSoulTab, RailBox } from "./BotFileTabs";
 import { MemoryUpkeepRail } from "./MemoryUpkeep";
 import { useTalkTo } from "@/hooks/useTalkTo";
+import { newLookAround, useLookAroundNow } from "@/hooks/useLookAroundNow";
 import {
   LookAroundDialog,
   LookAroundRail,
@@ -60,6 +72,78 @@ function destination(ask: Ask, live: boolean): string {
 }
 
 /**
+ * What a bot's Home shows before it has anything there: who it is, and three ways to get it going.
+ * Gone once a question, a suggestion, a task or a run appears.
+ */
+function BotWelcome({
+  bot,
+  projectId,
+  lookAround,
+  talking,
+  onTalk,
+  onNewAutomation,
+}: {
+  bot: Bot;
+  projectId: number;
+  lookAround: Automation | null;
+  talking: boolean;
+  onTalk: () => void;
+  onNewAutomation: () => void;
+}) {
+  const save = useSaveAutomationMutation();
+  const patrolNow = useLookAroundNow(projectId, bot, lookAround);
+  const patrolling = lookAround?.enabled ?? false;
+  return (
+    <div className="mx-auto mt-12 max-w-md rounded-2xl border border-foreground/7 bg-background/40 px-6 pb-5 pt-7 text-center">
+      <BotAvatar bot={bot} mood="idle" size="lg" className="mx-auto" />
+      <h3 className="mt-2.5 text-sm font-semibold">{bot.name} is ready</h3>
+      {bot.purpose && <p className="mt-1 text-xs text-muted-foreground">{bot.purpose}</p>}
+      <div className="mt-4 mb-3.5 flex flex-wrap justify-center gap-2">
+        <Button size="sm" className="text-xs" disabled={talking} onClick={onTalk}>
+          <MessageSquare className="size-3.5" />
+          Talk to {bot.name}
+        </Button>
+        <Button variant="outline" size="sm" className="text-xs" onClick={onNewAutomation}>
+          <Plus className="size-3.5" />
+          Give it a job
+        </Button>
+        {patrolling ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="text-xs"
+            disabled={patrolNow.busy}
+            onClick={() => void patrolNow.start()}
+          >
+            <Play className="size-3.5" />
+            Patrol now
+          </Button>
+        ) : (
+          <Button
+            variant="outline"
+            size="sm"
+            className="text-xs"
+            disabled={save.isPending}
+            onClick={() =>
+              save.mutate({
+                projectId,
+                automation: { ...(lookAround ?? newLookAround(bot)), enabled: true },
+              })
+            }
+          >
+            <Eye className="size-3.5" />
+            Turn on patrol
+          </Button>
+        )}
+      </div>
+      <p className="text-[11px] text-muted-foreground">
+        Questions it leaves you, its suggestions, the tasks it starts and its runs show up here.
+      </p>
+    </div>
+  );
+}
+
+/**
  * Home: the questions the bot left for the user, what its look-around suggests, the tasks those
  * became, its sessions open now, and on the rail its automations and its look-around.
  */
@@ -72,6 +156,8 @@ function HomeTab({
   lookAround,
   suggestions,
   tasks,
+  talking,
+  onTalk,
   onNewAutomation,
   onEditLookAround,
   onReviewMemory,
@@ -84,6 +170,8 @@ function HomeTab({
   lookAround: Automation | null;
   suggestions: Suggestion[];
   tasks: Task[];
+  talking: boolean;
+  onTalk: () => void;
   onNewAutomation: () => void;
   onEditLookAround: () => void;
   onReviewMemory: () => void;
@@ -94,9 +182,27 @@ function HomeTab({
   // The rail's last patrol and "Patrol now" follow runs as they open and close. Here and
   // not on the page: the Jobs tab listens for itself.
   useAutomationRunEvents(projectId);
+  const { data: runs } = useAutomationRunsQuery(projectId);
+  // Only once the runs are in, so a bot with history never flashes the welcome first.
+  const empty =
+    runs !== undefined &&
+    !runs.some((run) => run.bot_id === bot.id) &&
+    asks.length === 0 &&
+    suggestions.length === 0 &&
+    tasks.length === 0;
   return (
     <div className="flex min-h-0 flex-1 items-start gap-4 overflow-y-auto p-4">
       <div className="min-w-0 flex-1 space-y-2">
+        {empty && (
+          <BotWelcome
+            bot={bot}
+            projectId={projectId}
+            lookAround={lookAround}
+            talking={talking}
+            onTalk={onTalk}
+            onNewAutomation={onNewAutomation}
+          />
+        )}
         {asks.length > 0 && (
           <div className="mb-5 space-y-2">
             <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
@@ -351,7 +457,7 @@ export function BotPage({
             Memory
           </TabsTrigger>
           <TabsTrigger value="soul" className="text-xs">
-            Soul
+            Soul & skills
           </TabsTrigger>
           <TabsTrigger value="settings" className="text-xs">
             Settings
@@ -369,6 +475,8 @@ export function BotPage({
           lookAround={lookAround}
           suggestions={suggestions}
           tasks={tasks}
+          talking={talkTo.starting}
+          onTalk={() => talkTo.talk(bot)}
           onNewAutomation={newAutomation}
           onEditLookAround={() => setLookAroundOpen(true)}
           onReviewMemory={() => setTab("memory")}
