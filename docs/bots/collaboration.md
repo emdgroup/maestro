@@ -1,0 +1,235 @@
+# Bots working together: mentions, hand-offs and sync
+
+**Status: proposal, 2026-12-17.** Nothing here is decided. The plan (`docs/bots-plan.md`) left this
+open after phase 6: "Bots talking to each other is for a later discussion." The open questions are
+at the end, and get answered before anything is built.
+
+## What exists to build on
+
+Every piece below reuses something the bots already have. Nothing here is a new runtime.
+
+| Have                                                                                                  | Where                       |
+| ----------------------------------------------------------------------------------------------------- | --------------------------- |
+| A hidden `wake` automation per bot, started with a note as its payload, running as the bot            | phase 5, `bot_wake.rs`      |
+| A run carries a payload fenced as data, and its final text as `runs.result`                           | automations                 |
+| A task records its bot (`tasks.bot_id`) and runs on the bot's agent and model; a finish wakes the bot | phase 5                     |
+| `leave_question`: a durable question to the user, answered into the same session or a new run         | phase 2, `asks.rs`          |
+| `comment_task`: an agent writes into a task's thread                                                  | MCP task tools              |
+| The composer's `@` popup, which today lists the session's files                                       | `useMentionAutocomplete.ts` |
+| The bot's preamble, built again on every spawn and load from its soul and memory                      | `bot_memory::preamble`      |
+| The usage-limit gate on every run, and the run row as the one record of what happened                 | phase 5                     |
+
+## One primitive: a hand-off
+
+The three asks (a user mentions a bot, a bot delegates to a bot, bots stay in sync) are cheapest as
+one primitive with several entry points, rather than three features.
+
+A **hand-off** is a brief given to a bot by someone (the user or another bot), from somewhere (a
+session, a task, a bot's run). It starts one run of the receiving bot, through its existing `wake`
+automation with a new trigger `handoff`. The brief and where it came from are the payload. The
+run's result is the reply, delivered back to where the hand-off came from.
+
+```mermaid
+sequenceDiagram
+    participant U as User or bot A
+    participant D as Daemon
+    participant B as Bot B (run)
+    participant S as Source (session, task or bot A)
+    U->>D: hand off "brief" to B (from source)
+    D->>D: handoffs row: open
+    D->>B: run of B's wake automation, trigger handoff, payload = brief + source
+    B->>B: works: reads, remembers, asks, create_task...
+    B-->>D: turn ends, runs.result
+    D->>D: handoffs row: replied, reply = result
+    D->>S: deliver reply (task comment, session note, or wake A)
+```
+
+### The `handoffs` table
+
+In `automations.db`, beside `bots` and `runs`, one migration:
+
+| Column                      | What                                                                    |
+| --------------------------- | ----------------------------------------------------------------------- |
+| `id`                        | integer                                                                 |
+| `project_path`              | as every row                                                            |
+| `to_bot_id`                 | the bot given the work                                                  |
+| `from_bot_id`               | the bot that handed it off, null for the user                           |
+| `source_kind`               | `session`, `task` or `run`                                              |
+| `source_ref`                | the session's `agent_id` + `acp_session_id`, the task id, or the run id |
+| `brief`                     | what was asked, capped like a payload                                   |
+| `status`                    | `open`, `working`, `replied`, `failed`, `canceled`                      |
+| `run_id`                    | the receiving bot's run                                                 |
+| `reply`                     | the run's result when it ends, or why it failed                         |
+| `depth`                     | 0 from the user, the sender's depth + 1 from a bot (see guardrails)     |
+| `created_at`, `finished_at` |                                                                         |
+
+A hand-off is a row before its run starts, as a run is before its session: one that fails to start
+is still one that happened, and the sender is told.
+
+## 1. The user mentions a bot
+
+Three entry points, one for each place a user already writes.
+
+### In a task's thread: `@Scout what broke here?`
+
+The most natural one, because a task is already the unit of work and its thread is already where
+agents and the user write to each other.
+
+- The thread's comment box gets the `@` popup, listing the project's bots.
+- Posting a comment that mentions a bot hands the comment off to it, `source_kind = task`. The
+  payload carries the task's title, description, stage, branch and the last few thread entries.
+- The reply is written into the task's thread as a comment from the bot (avatar and name), through
+  the same path as `comment_task`. The bot can also update the task, queue it, or `create_task` a
+  follow-up, as it can today.
+- Mentioning two bots hands off to each, in parallel.
+
+### Assigning a task to a bot
+
+A bot picker on the task card's menu and in the task's detail: **Assign to Scout**. That sets
+`tasks.bot_id`, so the task already runs on Scout's agent and model and wakes Scout when it ends
+(phase 5). New: assigning also hands off to Scout with "You were assigned this task", so the bot
+can read it first, sharpen the description, ask a question or queue it, instead of the task simply
+running under its name. Unassigning clears `bot_id` and hands nothing off.
+
+### In any session's composer: `@Scout check if CI agrees`
+
+- The composer's existing `@` popup gets a **Bots** section above the files: avatar, name, purpose.
+  Picking one puts a bot chip in the message.
+- On send, the text **without** the chip goes to the session's agent as usual, and the whole
+  message is also handed off to the bot, `source_kind = session`. A message that is only a mention
+  and a brief (nothing for the session's agent) goes to the bot alone. The rule: if anything is
+  left after the chip, the session's agent gets it too.
+- The payload carries the brief and the last few turns of the session as text, fenced as data:
+  the bot cannot read another agent's transcript otherwise.
+- The reply comes back as a **note** in the origin session's transcript: a bot card ("Scout
+  replied") that is the app's own block, not sent to the session's agent. A **Send to agent**
+  button on the card forwards it as the next prompt. Nothing a bot writes reaches another agent's
+  context without the user passing it on, which keeps a mention from being a prompt-injection
+  path between agents.
+- While the bot works, the note shows as a working chip in the transcript, as a subagent does.
+
+Mentioning in a bot's own Home chat is just talking to it, as today.
+
+## 2. A bot hands work to another bot
+
+### Tools
+
+Two MCP tools, listed only in a bot's session (as `remember` is):
+
+- `list_bots`: the project's other bots, name, slug, purpose, and whether each takes hand-offs.
+  The preamble already lists them in one line each (see sync below); the tool is for the full
+  purpose and status.
+- `hand_off(bot, brief, task_id?)`: makes the row, starts the run, returns the hand-off id at once.
+  It does not wait: a turn cannot hold open while another bot works, and the gateway's 90-second
+  call limit would cut it off.
+
+### The reply
+
+When the receiving run ends, the sender is **woken** with the reply, exactly as a task finish wakes
+it today: a run of the sender's `wake` automation with a note "Release notes replied to your
+hand-off: …". The sender then remembers it, carries on, or tells the user. If the sender's Home
+chat that made the hand-off is still open, the reply goes into that session instead (as an answered
+`leave_question` does), so a conversation the user is watching carries on in place.
+
+### Code work goes through tasks
+
+A bot asking another bot to change code hands off a brief, and the receiving bot makes the task
+(`create_task`, with its own `bot_id`). `create_task` itself does not take a different bot: the
+receiving bot decides how to do the work, which keeps one owner per task and one bot woken when it
+ends.
+
+### Guardrails
+
+Bots calling bots is where loops and runaway spend come from. Each rule is cheap and enforced by
+the daemon, not the prompt:
+
+- **Depth.** A hand-off from a bot carries depth sender + 1. Depth 3 is refused with a message
+  telling the bot to ask the user instead.
+- **No cycles.** A bot cannot hand off to itself, nor to a bot that has an open hand-off back to
+  it in the same chain.
+- **Rate.** At most N open hand-offs from one bot at a time (proposed 3), and at most M hand-offs
+  between the same two bots per hour (proposed 6). Over that, refused with the reason.
+- **Opt-in per bot.** Settings: **Takes work from other bots**, on by default. Off, `hand_off`
+  to it is refused and `list_bots` says so. The user's own mentions always reach it.
+- **No escalation.** The receiving run uses the receiving bot's own agent, model, mode and
+  permissions. A look-around run (read-only) is refused `hand_off`, as it is refused every tool but
+  `suggest` and the read-only ones.
+- **Usage gate.** A hand-off run is a run, so it waits behind the usage-limit gate like any other.
+- **Visible.** Every hand-off is a row the user sees (next section). Cancel on an open one cancels
+  its run.
+
+## 3. Bots stay in sync
+
+Sync is cheapest as context, not as extra runs. Three layers, from free to paid:
+
+### Each bot's preamble gets a short "your colleagues" section
+
+Built on every spawn and load, like the rest of the preamble, so it is never stale:
+
+- One line per other bot: name, purpose, and whether it takes hand-offs.
+- What each did in the last 24 hours, capped (proposed 5 lines per bot, 20 in all): the first line
+  of each run's result, the tasks it started and how they ended, its open hand-offs.
+- Open hand-offs addressed to this bot that are still waiting.
+
+That covers "who does what" and "don't redo what Scout did this morning" with no new runs and a few
+hundred tokens.
+
+### Team notes: `.maestro/bots/TEAM.md`
+
+A file every bot reads in its preamble and writes with `remember` given `scope: "team"`. The same
+rules as `MEMORY.md`: dated lines, never instructions, `forget` with the same scope. It is where a
+bot writes "the release branch is frozen until Friday" so every bot knows. It shows as a **Team
+notes** entry on the Bots dashboard, editable like a bot's memory.
+
+Upkeep: the nightly memory tidy-up of one bot would be the wrong owner. Proposed: a project-level
+hidden automation `team_tidy`, made with the first bot and deleted with the last, running the same
+no-tools `rewrite_memory` pass, with Undo on the dashboard.
+
+### Suggestions do not repeat across bots
+
+A look-around's prompt already lists the bot's own open and dismissed suggestions. It also gets the
+other bots' open suggestion titles, so two patrolling bots do not both suggest "fix the flaky
+test".
+
+A scheduled stand-up (all bots meet once a day) is not proposed: the preamble section gives every
+run the same picture without the extra runs. It can be a template later (an automation of one bot
+whose prompt is "read your colleagues' day and write the digest to team notes").
+
+## What the user sees
+
+- **On the receiving bot's Home**, a hand-off is a card above its runs: "From Scout · check whether
+  #44's failure is flaky", with the source as a link (the task, the session, the bot). Working,
+  then replied, with the reply's first line.
+- **On the sending bot's Home**, "Handed to Release notes · waiting", then the reply.
+- **On the Bots dashboard's Today**, `Scout → Release notes: draft notes for #44 · replied`.
+- **In a task's thread**, the bot's reply as its own comment. **In a session**, the bot note card
+  with Send to agent.
+- **Settings**, one toggle: Takes work from other bots.
+
+## How it would be built, in phases
+
+| Phase | What                                                                                                                        |
+| ----- | --------------------------------------------------------------------------------------------------------------------------- |
+| A     | `handoffs` table, `handoff` trigger on the wake automation, delivery of the reply. Mention in a task thread. Assign to bot. |
+| B     | `hand_off` and `list_bots` tools, guardrails, wake on reply, Home cards, dashboard line, the Settings toggle.               |
+| C     | The colleagues section in the preamble, team notes with their tidy-up, suggestions not repeated.                            |
+| D     | Mention in any session's composer, with the bot note card and Send to agent.                                                |
+
+A first, because a task thread is the cheapest place to show a mention end to end: the reply path
+(`comment_task`) exists. D last, because the note card is a new kind of transcript block.
+
+Protocol: `HandOff`, `ListHandOffs` and `CancelHandOff` requests, `HandOffsChanged` pushed like
+`asks-changed`. `PROTOCOL_VERSION` is already bumped on this branch.
+
+## Open questions
+
+1. **Mention in a session: does the session's agent also get the message?** Proposed: yes, the
+   text left after the chip. Alternative: a mention always goes to the bot alone.
+2. **A bot's reply to a session mention: note card with Send to agent, or straight into the
+   session's prompt?** Proposed: the card, for the injection reason above.
+3. **Assign to bot: does assigning hand off ("read it first"), or only set the bot the task runs
+   as?** Proposed: hand off, so assignment means the bot owns it.
+4. **Team notes: in, or only the colleagues section?** Team notes add a file and a tidy-up.
+5. **Guardrail numbers**: depth 3, 3 open hand-offs per bot, 6 per pair per hour.
+6. **Takes work from other bots: on or off by default?** Proposed on.
+7. **Which phase first?** Proposed A (task thread and assignment).

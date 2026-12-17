@@ -737,7 +737,7 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
   - **The button is "Talk to <bot>"**, on the bot page. A bot's row needs none, since clicking it
     talks, and carries no hover icons: Patrol now is in the session's Bot tab. The selected row
     gets the session list's sliding glass pill.
-  - Bots talking to each other is for a later discussion.
+  - Bots talking to each other is for a later discussion, proposed in `docs/bots/collaboration.md`.
 
   How it was built, all in the app, with no daemon change:
   - The Home chat is the bot's newest open ACP session with its `bot_id`, no task, and an
