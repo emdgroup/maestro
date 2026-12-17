@@ -184,7 +184,6 @@ export function BotFields({
           <Input
             value={bot.name}
             onChange={(e) => onChange({ name: e.target.value })}
-            placeholder="Scout"
             className="h-8 text-xs"
           />
         </label>
