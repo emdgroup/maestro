@@ -13,7 +13,16 @@ const metaOptions = vi.hoisted(() => ({ current: undefined as unknown }));
 
 /** Every `useWorktreeDiffStatsQuery` call this render made, in order. */
 const statsCalls = vi.hoisted(() => ({
-  current: [] as Array<{ target: DiffTarget; refetchInterval: number | false | undefined }>,
+  current: [] as Array<{
+    cwd: string | null;
+    target: DiffTarget;
+    refetchInterval: number | false | undefined;
+  }>,
+}));
+const isGitRepo = vi.hoisted(() => ({ current: true }));
+
+vi.mock("@/store/projectStore", () => ({
+  useIsGitRepo: () => isGitRepo.current,
 }));
 const statsByTarget = vi.hoisted(() => ({
   current: new Map<string, WorktreeDiffStats>(),
@@ -31,11 +40,11 @@ vi.mock("@/services/execution.service", () => ({
 vi.mock("@/services/worktree.service", () => ({
   useWorktreeDiffStatsQuery: (
     _projectId: number | null,
-    _cwd: string | null,
+    cwd: string | null,
     target: DiffTarget,
     options?: { refetchInterval?: number | false },
   ) => {
-    statsCalls.current.push({ target, refetchInterval: options?.refetchInterval });
+    statsCalls.current.push({ cwd, target, refetchInterval: options?.refetchInterval });
     const key = target.type === "Commit" ? `Commit:${target.sha}` : target.type;
     return {
       data: statsError.current ? undefined : statsByTarget.current.get(key),
@@ -64,6 +73,7 @@ beforeEach(() => {
   statsByTarget.current = new Map();
   statsError.current = false;
   refetches.current = [];
+  isGitRepo.current = true;
 });
 
 describe("useSessionDiffStats", () => {
@@ -83,7 +93,7 @@ describe("useSessionDiffStats", () => {
     expect(result.current.diffStats).toEqual({ insertions: 240, deletions: 58 });
     expect(result.current.isError).toBe(false);
 
-    expect(statsCalls.current.map((c) => c.target)).toEqual([
+    expect(statsCalls.current.map(({ target }) => target)).toEqual([
       { type: "Commit", sha: "abc123" },
       { type: "Head" },
     ]);
@@ -156,5 +166,23 @@ describe("useSessionDiffStats", () => {
     expect(result.current.isError).toBe(true);
     expect(result.current.changedFilesCount).toBeNull();
     expect(result.current.diffStats).toBeNull();
+  });
+
+  it("asks nothing of a non-git project, so the Changes card stays hidden", () => {
+    isGitRepo.current = false;
+
+    const { result, rerender } = renderHook(({ poll }) => useSessionDiffStats("58", poll), {
+      initialProps: { poll: false },
+    });
+    rerender({ poll: true });
+
+    // No cwd disables both queries; a manual refetch would bypass that, so none may happen.
+    expect(statsCalls.current.every((c) => c.cwd === null && c.refetchInterval === false)).toBe(
+      true,
+    );
+    expect(metaOptions.current).toEqual({ refetchInterval: false });
+    expect(refetches.current).toEqual([]);
+    expect(result.current.isError).toBe(false);
+    expect(result.current.changedFilesCount).toBeNull();
   });
 });
