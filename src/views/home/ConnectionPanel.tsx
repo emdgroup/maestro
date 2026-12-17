@@ -70,9 +70,9 @@ function BotsLine({
       onClick={onOpen}
       className="flex cursor-pointer items-center gap-2 hover:text-foreground"
     >
-      <span className="flex -space-x-1.5">
+      <span className="flex gap-0.5">
         {bots.list.slice(0, 3).map((bot) => (
-          <BotAvatar key={bot.id} bot={bot} size="xs" className="ring-2 ring-card" />
+          <BotAvatar key={bot.id} bot={bot} size="xs" />
         ))}
       </span>
       <span>
