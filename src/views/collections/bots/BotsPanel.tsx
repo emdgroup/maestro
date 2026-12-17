@@ -18,7 +18,7 @@ import {
   useAutomationsQuery,
   useBotSettingsQuery,
 } from "@/services/automation.service";
-import { useActiveSessionsQuery, useAgentDiscoveryQuery } from "@/services/execution.service";
+import { useAgentDiscoveryQuery } from "@/services/execution.service";
 import { formatTimeAgoCompact, plural } from "@/lib/format-utils";
 import { useNow } from "@/hooks/useNow";
 import { BotEditorDialog, describeRunsOn } from "./BotEditorDialog";
@@ -58,7 +58,6 @@ export function BotsPanel({
   const { data: automations } = useAutomationsQuery(projectId);
   const { data: settings } = useBotSettingsQuery(projectId);
   const { data: runs } = useAutomationRunsQuery(projectId);
-  const { data: sessions } = useActiveSessionsQuery(projectId);
   const { data: asks } = useAsksQuery(projectId);
   const { data: discovery } = useAgentDiscoveryQuery(connection);
   const create = useCreateBotMutation();
@@ -140,7 +139,6 @@ export function BotsPanel({
                   .map((run) => run.started_at)
                   .sort()
                   .pop();
-                const live = (sessions ?? []).some((s) => s.bot_id === bot.id);
                 const questions = (asks ?? []).filter((ask) => ask.bot_id === bot.id).length;
                 const setting = (kind: string) =>
                   (settings ?? []).find((a) => a.bot_id === bot.id && a.kind === kind && a.enabled);
@@ -162,11 +160,6 @@ export function BotsPanel({
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                           <span className="truncate text-sm font-medium">{bot.name}</span>
-                          {live && (
-                            <span className="shrink-0 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] text-emerald-600">
-                              ● in a session
-                            </span>
-                          )}
                           {questions > 0 && (
                             <span className="flex shrink-0 items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-600">
                               <MessageCircleQuestion className="size-3" />
@@ -207,7 +200,7 @@ export function BotsPanel({
                         onClick={() => talkTo.talk(bot)}
                       >
                         <MessageSquare className="size-3" />
-                        Talk to {bot.name}
+                        Talk to it
                       </Button>
                       <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
                     </div>
