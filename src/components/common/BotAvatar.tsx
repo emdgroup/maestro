@@ -20,18 +20,17 @@ export const BOT_COLORS = {
 export type BotColor = keyof typeof BOT_COLORS;
 
 /**
- * The tile behind the face says what the bot is doing, faintly, in the colours the app already
- * gives those states; its text colour paints the mood's prop (z's, thought dots, sparkles). Both
- * are theme tokens, so the tile follows a light or dark theme.
+ * The face sits on nothing; the mood's prop (z's, thought dots, sparkles) is painted in the colour
+ * the app already gives that state, a theme token, so it follows a light or dark theme.
  */
 const MOOD_TILES: Record<BotMood | "still", string> = {
-  still: "bg-muted text-muted-foreground",
-  idle: "bg-muted/60 text-muted-foreground",
-  working: "bg-info/15 text-info",
-  thinking: "bg-purple/15 text-purple",
-  waiting: "bg-warning/20 text-warning",
-  done: "bg-success/15 text-success",
-  failed: "bg-destructive/15 text-destructive",
+  still: "text-muted-foreground",
+  idle: "text-muted-foreground",
+  working: "text-info",
+  thinking: "text-purple",
+  waiting: "text-warning",
+  done: "text-success",
+  failed: "text-destructive",
 };
 
 const SIZES = {

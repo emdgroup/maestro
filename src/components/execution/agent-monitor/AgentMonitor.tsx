@@ -916,7 +916,11 @@ export function AgentMonitor({
             // A bot's session wears the bot's face; the agent it runs on is in the tooltip.
             <Tooltip>
               <TooltipTrigger render={<span className="shrink-0 inline-flex" />}>
-                <BotAvatar bot={asBot} className="size-10 rounded-[11px]" />
+                <BotAvatar
+                  bot={asBot}
+                  mood={moodOfActivity(selectedActivityInfo)}
+                  className="size-10 rounded-[11px]"
+                />
               </TooltipTrigger>
               <TooltipContent>
                 {asBot.name} on{" "}
