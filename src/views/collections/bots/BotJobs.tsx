@@ -13,6 +13,7 @@ import {
   Pencil,
   Play,
   Plus,
+  Reply,
   Trash2,
   Webhook,
 } from "lucide-react";
@@ -79,7 +80,10 @@ function seedFor(bot: Bot): Partial<Automation> {
 }
 
 /** What a run of the bot was: one of its jobs, or its own upkeep. */
-function runKind(bot: Bot, { automation_id: automationId, trigger }: AutomationRun): string {
+function runKind(
+  bot: Bot,
+  { automation_id: automationId, trigger }: AutomationRun,
+): keyof typeof KIND_ICON {
   if (trigger === "handoff") return "Hand-off";
   if (trigger === "reply") return "Reply";
   if (automationId === `look-around-${bot.id}`) return "Patrol";
@@ -141,6 +145,7 @@ const KIND_ICON = {
   "Tidy-up": Brain,
   Wake: BellRing,
   "Hand-off": AtSign,
+  Reply: Reply,
   Job: Clock,
 };
 
@@ -184,7 +189,7 @@ function outcomeOf(entry: RunEntry, now: number): string {
 
 /** A run's kind icon, coloured by its state, then its name over what came of it. */
 function RunTileBody({ bot, entry, now }: { bot: Bot; entry: RunEntry; now: number }) {
-  const Icon = KIND_ICON[runKind(bot, entry.run) as keyof typeof KIND_ICON];
+  const Icon = KIND_ICON[runKind(bot, entry.run)];
   const { state } = entry;
   return (
     <>
