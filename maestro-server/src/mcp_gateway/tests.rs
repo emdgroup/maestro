@@ -750,6 +750,7 @@ async fn memory_tools_write_the_bot_s_memory_and_refuse_a_plain_session() {
             permission_mode: None,
             effort: None,
             created_at: String::new(),
+            refuses_handoffs: false,
         },
     )
     .expect("bot");
@@ -823,6 +824,7 @@ fn an_automation_tool_from_a_bot_session_is_stamped_with_the_bot() {
         permission_mode: None,
         effort: None,
         created_at: String::new(),
+        refuses_handoffs: false,
     };
 
     let mut made = json!({ "name": "CI", "bot_id": "someone-else" });

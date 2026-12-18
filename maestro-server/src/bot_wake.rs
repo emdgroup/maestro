@@ -33,8 +33,8 @@ about if there is one. Do it as yourself:
 - Leave a question for the user if a decision is theirs.
 - For code changes, queue a task with create_task rather than editing the repository yourself.
 
-Your last message is your reply: it is posted where the work came from, such as the task's thread, \
-so write it for the user to read, short and to the point, and do not post it there yourself.";
+Your last message is your reply: it goes back where the work came from, the task's thread or the \
+bot that handed it to you, so write it short and to the point, and do not post it there yourself.";
 
 const FOLLOW_UP_RULES: &str = "\
 The note below follows up on earlier work of yours, such as the answer to a question you left. \

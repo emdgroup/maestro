@@ -160,6 +160,26 @@ pub async fn list_hand_offs(
     .await
 }
 
+/// Cancel a hand-off still working, and stop its run.
+#[tauri::command]
+pub async fn cancel_hand_off(
+    app_state: State<'_, Arc<AppState>>,
+    project_id: i32,
+    handoff_id: i32,
+) -> Result<maestro_protocol::Handoff, String> {
+    let (connection_key, project_path) = target(&app_state, project_id).await?;
+    query_via_server(
+        connection_key,
+        &app_state,
+        ServerRequest::CancelHandOff(maestro_protocol::CancelHandOffRequest {
+            project_path,
+            handoff_id,
+        }),
+        reply!(ServerResponse::CancelHandOffOk(handoff) => handoff),
+    )
+    .await
+}
+
 /// Assign a task to a bot, which runs it when it is executed, or take it back with `None`.
 #[tauri::command]
 pub async fn set_task_bot(

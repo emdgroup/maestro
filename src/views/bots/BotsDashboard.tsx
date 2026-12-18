@@ -54,6 +54,8 @@ function eventText(event: BotEvent): string {
       return `tidied its memory: ${event.label} lines`;
     case "woke":
       return `woke: ${event.label}`;
+    case "handed_off":
+      return event.label ?? "";
   }
 }
 

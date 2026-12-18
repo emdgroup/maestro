@@ -268,6 +268,24 @@ pub(crate) async fn handle_host_tool_call(
         return;
     }
 
+    if call.name == "list_bots" {
+        let bot_id = session
+            .project
+            .as_ref()
+            .and_then(|project| project.meta.bot_id.as_deref());
+        let answer = crate::handoffs::list_bots_call(bot_id, automation_store).await;
+        let _ = reply_tx.send(match answer {
+            Ok(text) => HostToolResult {
+                session_id: call.session_id.clone(),
+                request_id: call.request_id.clone(),
+                result: serde_json::json!({ "text": text }),
+                error: None,
+            },
+            Err(message) => fail(&call, &message),
+        });
+        return;
+    }
+
     if call.name == "leave_question" {
         let answer = leave_question(&call, session, project_store, automation_store).await;
         let _ = reply_tx.send(match answer {

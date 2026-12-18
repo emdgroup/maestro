@@ -117,6 +117,8 @@ pub enum ServerRequest {
     HandOff(HandOffRequest),
     /// A project's hand-offs still working and those finished in the last week, newest first.
     ListHandOffs(ListHandOffsRequest),
+    /// Cancel a hand-off still working, and stop its run.
+    CancelHandOff(CancelHandOffRequest),
     /// Assign a task to a bot, which runs it when it is executed, or take it back.
     SetTaskBot(SetTaskBotRequest),
     /// Every bot on this machine, what they wait on, suggest and started, and what they did today.
@@ -311,6 +313,7 @@ pub enum ServerResponse {
     DismissSuggestionOk,
     HandOffOk(Handoff),
     ListHandOffsOk(HandoffList),
+    CancelHandOffOk(Handoff),
     SetTaskBotOk(Task),
     BotsSummaryOk(BotsSummary),
     LastMemoryTidyOk(LastMemoryTidy),
@@ -498,6 +501,7 @@ impl ServerResponse {
             | Self::DismissSuggestionOk
             | Self::HandOffOk(_)
             | Self::ListHandOffsOk(_)
+            | Self::CancelHandOffOk(_)
             | Self::SetTaskBotOk(_)
             | Self::BotsSummaryOk(_)
             | Self::LastMemoryTidyOk(_)

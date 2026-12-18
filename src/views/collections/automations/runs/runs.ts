@@ -139,4 +139,5 @@ export const TRIGGER_LABEL: Record<RunTrigger, string> = {
   answer: "Started by your answer to an earlier run's question",
   wake: "Started when a task its bot started finished",
   handoff: "Started by a hand-off: work given to its bot",
+  reply: "Started when a bot its bot handed work to replied",
 };

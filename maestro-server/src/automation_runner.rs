@@ -65,17 +65,13 @@ pub async fn answer(
             return;
         }
         ServerRequest::HandOff(req) => {
-            let handed = crate::handoffs::hand_off(
-                store,
-                &req.project_path,
-                &req.bot_id,
-                None,
-                req.task_id,
-                &req.brief,
-                0,
-                spawner,
-            )
-            .await;
+            let new = crate::handoffs::NewHandoff {
+                bot_id: &req.bot_id,
+                task_id: req.task_id,
+                brief: &req.brief,
+                ..Default::default()
+            };
+            let handed = crate::handoffs::hand_off(store, &req.project_path, &new, spawner).await;
             reply(
                 stdout,
                 &handed.map_or_else(error_response, ServerResponse::HandOffOk),
@@ -92,6 +88,9 @@ pub async fn answer(
             .await;
             return;
         }
+        ServerRequest::CancelHandOff(req) => crate::handoffs::cancel(store, req, sessions, stdout)
+            .await
+            .map(ServerResponse::CancelHandOffOk),
         ServerRequest::ListHandOffs(req) => {
             let project_path = crate::project_path::canonical_project_path(&req.project_path);
             crate::handoffs::list(&*store.lock().await, &project_path).map(|handoffs| {

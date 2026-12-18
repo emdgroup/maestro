@@ -46,6 +46,7 @@ export function botRunName(
   run: { automation_id: string; automation_name: string; trigger?: string },
 ) {
   if (run.trigger === "handoff") return "Hand-off";
+  if (run.trigger === "reply") return "Reply";
   return run.automation_id === `look-around-${bot.id}`
     ? `${bot.name} patrols`
     : run.automation_name;

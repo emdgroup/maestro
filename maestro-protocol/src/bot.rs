@@ -32,6 +32,9 @@ pub struct Bot {
     /// RFC 3339, set by the server. Ignored on save.
     #[serde(default)]
     pub created_at: String,
+    /// Other bots' `hand_off` to it is refused. The user's own hand-offs always reach it.
+    #[serde(default)]
+    pub refuses_handoffs: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq)]
@@ -199,6 +202,9 @@ pub enum BotEventKind {
     TidiedMemory,
     /// A task it started finished, and it was woken. `label` is the note it was woken with.
     Woke,
+    /// A hand-off it sent, or one it took from the user. `label` is the whole line: who to or
+    /// from, the brief's first line, and where it stands.
+    HandedOff,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -265,6 +271,8 @@ pub enum HandoffStatus {
     Replied,
     /// The run could not start or did not finish, and `reply` says why.
     Failed,
+    /// The user cancelled it, and its run was stopped.
+    Canceled,
 }
 
 /// Work given to a bot by the user or by another bot. See `docs/bots/collaboration.md`.
@@ -303,6 +311,12 @@ pub struct HandOffRequest {
     pub brief: String,
     #[serde(default)]
     pub task_id: Option<i32>,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+pub struct CancelHandOffRequest {
+    pub project_path: String,
+    pub handoff_id: i32,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq)]

@@ -1,6 +1,6 @@
 # Bots working together: mentions, hand-offs and sync
 
-**Status: phases A and B decided on 2026-12-17, A in progress.** The plan (`docs/bots-plan.md`)
+**Status: phases A and B decided on 2026-12-17, A built and reviewed, B built.** The plan (`docs/bots-plan.md`)
 left this open after phase 6: "Bots talking to each other is for a later discussion." The answers
 are under "Decisions" at the end; phases C and D stay proposals.
 
@@ -265,6 +265,28 @@ App:
   shows its face and name.
 - The task's detail gets an Assign to bot picker.
 - A run started by a hand-off is labelled Hand-off on the bot's page.
+
+## Phase B: build list
+
+Daemon:
+
+- `V8_HANDOFF_GUARDS`: `bots.refuses_handoffs` (the toggle, off by default so a bot takes work),
+  and on `handoffs` the `parent_id` the chain is walked by, the sender's `from_session` and
+  `delivered_at`. A `canceled` status.
+- `list_bots` and `hand_off` in the MCP manifest, listed only in a bot's session. `hand_off` is
+  answered on the daemon's loop, which can start the receiving run.
+- The guardrails above, refused with a reason that tells the bot to ask the user instead.
+- The reply to a bot: into the chat it handed off from while that is open, otherwise a run of its
+  wake with a new trigger, `reply`. Told once, also after a restart.
+- `CancelHandOff`, which stops the run. The dashboard's Today gets a line per hand-off: on the
+  sender's row from a bot, on the receiver's from the user.
+
+App:
+
+- The bot's Home lists its hand-offs above its runs, sent and received, with where each stands,
+  the reply's first line, its task, and Cancel while working.
+- Settings: **Takes work from other bots**.
+- Runs started by a reply are labelled Reply.
 
 ## Open questions
 

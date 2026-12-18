@@ -304,6 +304,8 @@ pub enum RunTrigger {
     Wake,
     /// The user or another bot handed the bot work.
     Handoff,
+    /// A bot it handed work to replied, after the session that handed it off had closed.
+    Reply,
 }
 
 /// What a webhook delivery does while a run of the same automation is already going.

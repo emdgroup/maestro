@@ -288,6 +288,15 @@ export function useHandOffMutation() {
   });
 }
 
+/** Cancel a hand-off still working, which stops its run. */
+export function useCancelHandOffMutation() {
+  return useMutation({
+    mutationFn: ({ projectId, handoffId }: { projectId: number; handoffId: number }) =>
+      api.cancelHandOff(projectId, handoffId),
+    onError: createErrorToastHandler("Failed to cancel the hand-off"),
+  });
+}
+
 /** Assign a task to a bot, which runs it when it is executed, or take it back with `null`. */
 export function useSetTaskBotMutation() {
   return useMutation({

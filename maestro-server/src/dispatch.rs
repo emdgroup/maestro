@@ -522,6 +522,7 @@ pub(crate) async fn dispatch_message(
         | ServerRequest::DeleteBot(_)
         | ServerRequest::HandOff(_)
         | ServerRequest::ListHandOffs(_)
+        | ServerRequest::CancelHandOff(_)
         | ServerRequest::SetTaskBot(_)) => match automation_store {
             Some(store) => {
                 let spawner = crate::automation_runner::Spawner {

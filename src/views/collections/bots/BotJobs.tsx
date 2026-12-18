@@ -81,6 +81,7 @@ function seedFor(bot: Bot): Partial<Automation> {
 /** What a run of the bot was: one of its jobs, or its own upkeep. */
 function runKind(bot: Bot, { automation_id: automationId, trigger }: AutomationRun): string {
   if (trigger === "handoff") return "Hand-off";
+  if (trigger === "reply") return "Reply";
   if (automationId === `look-around-${bot.id}`) return "Patrol";
   if (automationId === `memory-tidy-${bot.id}`) return "Tidy-up";
   if (automationId === `wake-${bot.id}`) return "Wake";

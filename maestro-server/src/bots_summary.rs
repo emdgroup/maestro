@@ -95,7 +95,7 @@ pub fn from_automations(
     let mut statement = conn
         .prepare(
             "SELECT r.id, a.bot_id, a.kind, r.automation_name, r.ordinal, r.status, r.started_at,
-                    r.payload
+                    r.payload, r.origin
                FROM runs r JOIN automations a ON a.id = r.automation_id
               WHERE a.bot_id IS NOT NULL AND a.kind IS NOT 'memory_tidy'
               ORDER BY r.started_at DESC",
@@ -112,6 +112,7 @@ pub fn from_automations(
                 row.get::<_, String>(5)?,
                 row.get::<_, String>(6)?,
                 row.get::<_, Option<String>>(7)?,
+                row.get::<_, Option<String>>(8)?,
             ))
         })
         .map_err(fail)?
@@ -150,12 +151,13 @@ pub fn from_automations(
         .iter()
         .map(|run| (run.0.clone(), format!("{} #{}", run.3, run.4.unwrap_or(1))))
         .collect();
-    for (id, bot_id, kind, name, ordinal, status, started_at, payload) in &runs {
+    for (id, bot_id, kind, name, ordinal, status, started_at, payload, origin) in &runs {
         if parse(started_at).is_none_or(|at| at < midnight) {
             break;
         }
-        // A wake still waiting on its agent's gate has not happened yet.
-        if status == "gated" {
+        // A wake still waiting on its agent's gate has not happened yet, and a hand-off's run is
+        // the hand-off's line below.
+        if status == "gated" || origin.as_deref() == Some("handoff") {
             continue;
         }
         summary
@@ -177,9 +179,11 @@ pub fn from_automations(
                         .as_deref()
                         .unwrap_or_default()
                         .replace("<note>", "")
-                        .replace("</note>", "")
                         .trim()
-                        .to_string(),
+                        .lines()
+                        .next()
+                        .unwrap_or_default()
+                        .replace("</note>", ""),
                     count: 0,
                 }
             } else {
@@ -193,6 +197,8 @@ pub fn from_automations(
             });
     }
 
+    handed_off(conn, summary, midnight)?;
+
     let mut statement = conn
         .prepare("SELECT * FROM suggestions WHERE state = 'open' ORDER BY id DESC")
         .map_err(fail)?;
@@ -201,6 +207,60 @@ pub fn from_automations(
         .map_err(fail)?
         .collect::<Result<_, _>>()
         .map_err(fail)?;
+    Ok(())
+}
+
+/// Today's hand-offs: from a bot, on the sender's line, `→ Notes: draft notes · replied`; from
+/// the user, on the receiver's.
+fn handed_off(
+    conn: &Connection,
+    summary: &mut BotsSummary,
+    midnight: DateTime<Utc>,
+) -> Result<(), String> {
+    let mut statement = conn
+        .prepare(
+            "SELECT h.created_at, h.bot_id, h.from_bot_id, b.name, h.brief, h.status
+               FROM handoffs h JOIN bots b ON b.id = h.bot_id
+              WHERE h.created_at >= ?1 ORDER BY h.created_at DESC",
+        )
+        .map_err(fail)?;
+    let rows = statement
+        .query_map([midnight.to_rfc3339()], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, Option<String>>(2)?,
+                row.get::<_, String>(3)?,
+                row.get::<_, String>(4)?,
+                row.get::<_, String>(5)?,
+            ))
+        })
+        .map_err(fail)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(fail)?;
+    for (at, bot_id, from_bot_id, to_name, brief, status) in rows {
+        let brief: String = brief
+            .lines()
+            .next()
+            .unwrap_or_default()
+            .chars()
+            .take(80)
+            .collect();
+        let (bot_id, label) = match from_bot_id {
+            Some(from) => (from, format!("\u{2192} {to_name}: {brief} \u{b7} {status}")),
+            None => (
+                bot_id,
+                format!("took work from you: {brief} \u{b7} {status}"),
+            ),
+        };
+        summary.today.push(BotEvent {
+            at,
+            bot_id,
+            kind: BotEventKind::HandedOff,
+            label,
+            count: 0,
+        });
+    }
     Ok(())
 }
 

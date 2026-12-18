@@ -236,6 +236,7 @@ mod tests {
             permission_mode: None,
             effort: None,
             created_at: String::new(),
+            refuses_handoffs: false,
         }
     }
 

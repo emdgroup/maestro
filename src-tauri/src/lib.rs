@@ -114,6 +114,7 @@ pub fn create_builder() -> Builder<tauri::Wry> {
         crate::project::bots::dismiss_suggestion,
         crate::project::bots::hand_off,
         crate::project::bots::list_hand_offs,
+        crate::project::bots::cancel_hand_off,
         crate::project::bots::set_task_bot,
         crate::project::bots::get_bots_summary,
         crate::project::bots::last_memory_tidy,

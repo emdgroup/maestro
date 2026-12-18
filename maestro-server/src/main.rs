@@ -764,7 +764,25 @@ async fn run_server(
                     None => std::future::pending().await,
                 }
             } => {
-                if let Some((call, reply_tx)) = call {
+                // `hand_off` starts the receiving bot's run, which takes the loop's spawner.
+                match call {
+                Some((call, reply_tx)) if call.name == "hand_off" => {
+                    Box::pin(handoffs::tool_call(
+                        call,
+                        reply_tx,
+                        &sessions,
+                        automation_store.as_ref(),
+                        automation_runner::Spawner {
+                            agents_with_spawn: &mut agents_with_spawn,
+                            agent_connections: &agent_connections,
+                            stdout: &stdout,
+                            spawn_result_tx: &spawn_result_tx,
+                            project_store: project_store.as_ref(),
+                        },
+                    ))
+                    .await;
+                }
+                Some((call, reply_tx)) => {
                     Box::pin(mcp_gateway::handle_host_tool_call(
                         call,
                         reply_tx,
@@ -775,6 +793,8 @@ async fn run_server(
                         &stdout,
                     ))
                     .await;
+                }
+                None => {}
                 }
                 continue;
             }
@@ -866,6 +886,25 @@ async fn run_server(
                     .await;
                     Box::pin(bot_wake::wake(
                         store,
+                        automation_runner::Spawner {
+                            agents_with_spawn: &mut agents_with_spawn,
+                            agent_connections: &agent_connections,
+                            stdout: &stdout,
+                            spawn_result_tx: &spawn_result_tx,
+                            project_store: project_store.as_ref(),
+                        },
+                    ))
+                    .await;
+                    handoffs::OWED.notify_one();
+                }
+                continue;
+            }
+
+            _ = handoffs::OWED.notified() => {
+                if let Some(store) = automation_store.as_ref() {
+                    Box::pin(handoffs::deliver_owed(
+                        store,
+                        &sessions,
                         automation_runner::Spawner {
                             agents_with_spawn: &mut agents_with_spawn,
                             agent_connections: &agent_connections,

@@ -74,6 +74,7 @@ pub(crate) fn row_to_bot(row: &rusqlite::Row<'_>) -> rusqlite::Result<Bot> {
         permission_mode: row.get("permission_mode")?,
         effort: row.get("effort")?,
         created_at: row.get("created_at")?,
+        refuses_handoffs: row.get("refuses_handoffs")?,
     })
 }
 
@@ -190,8 +191,8 @@ pub fn save(conn: &Connection, project_path: &str, bot: &Bot) -> Result<Bot, Str
         // `slug` and `created_at` are absent from the update list: both are fixed at creation.
         "INSERT INTO bots (
             id, project_path, slug, name, purpose, mascot, agent_id,
-            model, permission_mode, effort, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            model, permission_mode, effort, created_at, updated_at, refuses_handoffs
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
             name = excluded.name,
             purpose = excluded.purpose,
@@ -200,7 +201,8 @@ pub fn save(conn: &Connection, project_path: &str, bot: &Bot) -> Result<Bot, Str
             model = excluded.model,
             permission_mode = excluded.permission_mode,
             effort = excluded.effort,
-            updated_at = excluded.updated_at",
+            updated_at = excluded.updated_at,
+            refuses_handoffs = excluded.refuses_handoffs",
         params![
             bot.id,
             project_path,
@@ -214,6 +216,7 @@ pub fn save(conn: &Connection, project_path: &str, bot: &Bot) -> Result<Bot, Str
             bot.effort,
             now,
             now,
+            bot.refuses_handoffs,
         ],
     )
     .map_err(|e| format!("cannot save the bot: {e}"))?;
@@ -272,6 +275,7 @@ mod tests {
             permission_mode: None,
             effort: None,
             created_at: String::new(),
+            refuses_handoffs: false,
         }
     }
 

@@ -48,6 +48,8 @@ import { BotFields, describeRunsOn } from "./BotEditorDialog";
 import { useBotAutosave } from "./useBotAutosave";
 import { BotFolderBox, BotMemoryTab, BotSkillsTab, BotSoulTab, RailBox } from "./BotFileTabs";
 import { MemoryUpkeepRail } from "./MemoryUpkeep";
+import { HandOffsSection } from "./HandOffs";
+import { Switch } from "@/ui/switch";
 import { useTalkTo } from "@/hooks/useTalkTo";
 import { newLookAround, useLookAroundNow } from "@/hooks/useLookAroundNow";
 import {
@@ -222,6 +224,7 @@ function HomeTab({
         )}
         <SuggestionsSection projectId={projectId} suggestions={suggestions} />
         <StartedTasksSection bot={bot} tasks={tasks} />
+        <HandOffsSection bot={bot} projectId={projectId} now={now} />
         <BotRuns bot={bot} projectId={projectId} connection={connection} />
       </div>
 
@@ -306,6 +309,21 @@ function SettingsTab({
           connection={connection}
           onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
         />
+        <label className="flex items-start gap-2.5 text-xs">
+          <Switch
+            size="sm"
+            className="mt-0.5 data-unchecked:bg-muted data-unchecked:border-border/50"
+            checked={!draft.refuses_handoffs}
+            onCheckedChange={(on) => setDraft((prev) => ({ ...prev, refuses_handoffs: !on }))}
+            aria-label="Takes work from other bots"
+          />
+          <span>
+            Takes work from other bots
+            <span className="block text-[11px] text-muted-foreground">
+              Other bots can hand {draft.name || "it"} work. Yours always reaches it.
+            </span>
+          </span>
+        </label>
       </div>
 
       <div className="w-64 shrink-0 space-y-4">

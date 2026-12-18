@@ -672,6 +672,7 @@ The button is dead."
             permission_mode: None,
             effort: None,
             created_at: String::new(),
+            refuses_handoffs: false,
         };
         let coder = Some(r#"{"role":"Coder","profile_id":null}"#);
         let task = reload_instructions(project, coder, Some(&bot)).unwrap();

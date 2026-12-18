@@ -504,6 +504,8 @@ export const commands = {
 	handOff: (projectId: number, botId: string, brief: string, taskId: number | null, options?: InvokeOptions) => typedError<Handoff, string>(__TAURI_INVOKE("hand_off", { projectId, botId, brief, taskId }, options)),
 	/** The project's hand-offs still working and those finished in the last week, newest first. */
 	listHandOffs: (projectId: number, options?: InvokeOptions) => typedError<Handoff[], string>(__TAURI_INVOKE("list_hand_offs", { projectId }, options)),
+	/** Cancel a hand-off still working, and stop its run. */
+	cancelHandOff: (projectId: number, handoffId: number, options?: InvokeOptions) => typedError<Handoff, string>(__TAURI_INVOKE("cancel_hand_off", { projectId, handoffId }, options)),
 	/** Assign a task to a bot, which runs it when it is executed, or take it back with `None`. */
 	setTaskBot: (projectId: number, taskId: number, botId: string | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("set_task_bot", { projectId, taskId, botId }, options)),
 	/**
@@ -1761,6 +1763,8 @@ export type Bot = {
 	effort?: string | null,
 	/**  RFC 3339, set by the server. Ignored on save. */
 	created_at?: string,
+	/**  Other bots' `hand_off` to it is refused. The user's own hand-offs always reach it. */
+	refuses_handoffs?: boolean,
 };
 
 export type BotEvent = {
@@ -1784,7 +1788,12 @@ export type BotEventKind =
 /**  `label` is the lines it took out and put in, `−3 +1`. */
 "tidied_memory" | 
 /**  A task it started finished, and it was woken. `label` is the note it was woken with. */
-"woke";
+"woke" | 
+/**
+ *  A hand-off it sent, or one it took from the user. `label` is the whole line: who to or
+ *  from, the brief's first line, and where it stands.
+ */
+"handed_off";
 
 export type BotGlance = {
 	bot: Bot,
@@ -2247,7 +2256,9 @@ export type HandoffStatus =
 /**  The run ended and `reply` is what it said. */
 "replied" | 
 /**  The run could not start or did not finish, and `reply` says why. */
-"failed";
+"failed" | 
+/**  The user cancelled it, and its run was stopped. */
+"canceled";
 
 export type HomeProject = {
 	/**  `None` for a project only the server knows, which opening registers here. */
@@ -2991,7 +3002,9 @@ export type RunTrigger = "schedule" | "manual" | "webhook" |
 /**  A task the bot started reached Review, Done or a halt. */
 "wake" | 
 /**  The user or another bot handed the bot work. */
-"handoff";
+"handoff" | 
+/**  A bot it handed work to replied, after the session that handed it off had closed. */
+"reply";
 
 /**  TS-exportable version of maestro_protocol::SessionListEntry (protocol crate doesn't derive Type) */
 export type SessionListEntryDto = {

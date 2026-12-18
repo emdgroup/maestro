@@ -454,6 +454,19 @@ as Done (no changes); one that changed something stops at Approval for the user.
 an open question waits**: a turn that would complete while `asks::open_for_task` holds ends as
 stalled instead (blocked on the user), and the answer goes back to the session that asked.
 
+**Bots hand work to bots with `hand_off`**, listed with `list_bots` only in a bot's session. The
+gateway cannot start a run, so the daemon's loop answers `hand_off` itself (`handoffs::tool_call`)
+before the call reaches `handle_host_tool_call`. The guardrails are the daemon's, in
+`handoffs::admit`: never to itself or to a bot already in the chain (`parent_id` links a hand-off to
+the one its sender was doing), depth 3 refused, 3 waiting per sender, 6 between two bots an hour,
+and none to a bot with `refuses_handoffs`; a look-around and a tidy-up are refused the tool. When a
+bot's hand-off ends, replied, failed or cancelled, `handoffs::OWED` is rung and the loop tells the
+sender once (`delivered_at`): as a prompt into the chat it handed off from while that is open
+(`from_session`, set only for a chat with no run or task), otherwise as a run of its wake with the
+trigger `reply`. The clock's tick rings it too, which covers a restart in between. `CancelHandOff`
+settles the row and stops its run: a cancelled turn when it is running, closed when it is gated or
+waiting.
+
 **Templates are the exception, and app-side on purpose.** `src-tauri/src/templates.rs` keeps them in
 the app's own `templates` table, because a template belongs to the user rather than to a machine and
 has to be there on every connection. An automation template holds a prompt and a trigger, never an

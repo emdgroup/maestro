@@ -6,6 +6,7 @@ import {
   FolderGit2,
   MessageCircleQuestion,
   Play,
+  Reply,
   Trash2,
   Webhook,
 } from "lucide-react";
@@ -39,6 +40,7 @@ const TRIGGER_ICON: Record<RunTrigger, typeof Play> = {
   answer: MessageCircleQuestion,
   wake: BellRing,
   handoff: AtSign,
+  reply: Reply,
 };
 
 /** Open the agent's usage-limit gate now, so this run and every other waiting on it start. */

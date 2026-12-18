@@ -812,6 +812,33 @@
       }
     },
     {
+      "name": "list_bots",
+      "description": "List this project's other bots, as a bot: each one's name, slug and purpose, and whether it takes work from other bots. Use it before hand_off to find the right one.",
+      "inputSchema": { "type": "object", "properties": {} }
+    },
+    {
+      "name": "hand_off",
+      "description": "Hand work to another bot, as a bot. It starts one run of that bot with your brief and returns at once, so do not wait for it. Its reply comes back to you when it is done: in this chat if it is still open, otherwise in a new run of yours. Write the brief so it stands on its own, since the bot sees nothing of your session. For code changes, ask the bot to make them; it queues the task itself. Refused when the bot does not take work from other bots, when it is you or already in this chain of hand-offs, when the chain would be 3 deep, when you have 3 waiting, or after 6 to the same bot in an hour: then leave a question for the user instead.",
+      "inputSchema": {
+        "type": "object",
+        "required": ["bot", "brief"],
+        "properties": {
+          "bot": {
+            "type": "string",
+            "description": "The bot's name or slug, as list_bots gives it."
+          },
+          "brief": {
+            "type": "string",
+            "description": "What you ask, with what the bot needs to know to do it."
+          },
+          "task_id": {
+            "type": "integer",
+            "description": "The task it is about, if any. The reply is also written into its thread."
+          }
+        }
+      }
+    },
+    {
       "name": "leave_question",
       "description": "Leave a question for the user that can wait, then end your turn. If the user is talking to you in this session right now, use your own question tool instead. The question waits on the user's Home, and their answer comes back to you as a message in this session; if this session has closed by then, an automation starts a new run and a task a new session, with the question and the answer quoted. Give options when you can, and say which you recommend. At most 5 questions, 8 options each.",
       "inputSchema": {
