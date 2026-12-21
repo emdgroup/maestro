@@ -813,7 +813,7 @@
     },
     {
       "name": "list_bots",
-      "description": "List this project's other bots, as a bot: each one's name, slug and purpose, and whether it takes work from other bots. Use it before hand_off to find the right one.",
+      "description": "List this project's other bots, as a bot: each one's name, title, slug and purpose, and whether it takes work from other bots. Use it before hand_off to find the right one.",
       "inputSchema": { "type": "object", "properties": {} }
     },
     {
@@ -825,7 +825,7 @@
         "properties": {
           "bot": {
             "type": "string",
-            "description": "The bot's name or slug, as list_bots gives it."
+            "description": "The bot's name or slug, as list_bots gives it, or a title only one bot holds."
           },
           "brief": {
             "type": "string",
