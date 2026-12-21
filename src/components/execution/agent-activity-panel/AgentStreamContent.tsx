@@ -232,8 +232,24 @@ export function AgentStreamContent({
     [notes, agentSections],
   );
   let messageIndex = 0;
+  // The user's mention is their message like any other, though only the bot got it.
   const renderNotes = (slot: BotNote[]) =>
-    slot.map((note) => (
+    slot.flatMap((note) => [
+      <MessageScrollerItem
+        key={`mention-${note.handoff.id}`}
+        messageId={`mention-${note.handoff.id}`}
+        className="px-3"
+      >
+        <MemoActivityUserMessage
+          message={{
+            id: `mention-${note.handoff.id}`,
+            content: note.handoff.brief,
+            sentAt: Date.parse(note.handoff.created_at),
+          }}
+          onOpenFile={onOpenFile}
+          projectId={projectId}
+        />
+      </MessageScrollerItem>,
       <MessageScrollerItem
         key={`handoff-${note.handoff.id}`}
         messageId={`handoff-${note.handoff.id}`}
@@ -245,8 +261,8 @@ export function AgentStreamContent({
           onForward={onForwardNote}
           forwardDisabled={forwardDisabled}
         />
-      </MessageScrollerItem>
-    ));
+      </MessageScrollerItem>,
+    ]);
 
   const imageProxy = useMemo(
     () =>

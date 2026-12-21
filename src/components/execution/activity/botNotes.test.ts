@@ -66,7 +66,7 @@ describe("mentioning a bot in a session", () => {
 
   it("forwards a reply naming who replied and to what", () => {
     expect(forwardText(note(1, "2026-12-21T10:00:00Z", "Flaky."))).toBe(
-      'Scout replied to "@Scout is CI red?":\n\nFlaky.',
+      'Scout replied to "@Scout is CI red?".',
     );
   });
 });

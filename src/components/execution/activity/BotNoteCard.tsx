@@ -7,21 +7,23 @@ const firstLine = (text: string) => text.split("\n").find((line) => line.trim())
 
 const STANDS = {
   working: "Working",
-  replied: "Replied",
+  replied: null,
   failed: "Could not finish",
   canceled: "Cancelled",
 } as const;
 
-/** What Send to agent says: who replied, to what, and the reply. */
+/**
+ * What Send to agent says. The reply itself goes with it: the daemon puts every reply the agent
+ * has not seen ahead of the user's next prompt in the session.
+ */
 export function forwardText(note: BotNote): string {
   const name = note.bot?.name ?? "A bot";
-  return `${name} replied to "${firstLine(note.handoff.brief)}":\n\n${note.handoff.reply ?? ""}`;
+  return `${name} replied to "${firstLine(note.handoff.brief)}".`;
 }
 
 /**
- * A bot mentioned in this session, and its reply when it comes. The card is the app's own: the
- * reply reaches the session's agent only when the user sends it on, so a bot cannot prompt
- * another agent behind the user's back.
+ * A bot mentioned in this session, and its reply when it comes. The reply never prompts the
+ * session's agent on its own: it reaches it with the user's next prompt, or Send to agent.
  */
 export function BotNoteCard({
   note,
@@ -40,20 +42,19 @@ export function BotNoteCard({
     <div className="rounded-[10px] border border-foreground/7 bg-background/40 px-3 py-2 text-xs">
       <div className="flex items-center gap-2">
         {bot && <BotAvatar bot={bot} size="xs" mood={working ? "working" : undefined} />}
-        <span className="font-medium">{bot?.name ?? "A deleted bot"}</span>
-        <span className="min-w-0 flex-1 truncate text-muted-foreground">
-          {firstLine(handoff.brief)}
-        </span>
-        <span className="shrink-0 text-[10px] uppercase tracking-wide text-muted-foreground">
-          {STANDS[handoff.status]}
-        </span>
+        <span className="flex-1 font-medium">{bot?.name ?? "A deleted bot"}</span>
+        {STANDS[handoff.status] && (
+          <span className="shrink-0 text-[10px] uppercase tracking-wide text-muted-foreground">
+            {STANDS[handoff.status]}
+          </span>
+        )}
       </div>
       {handoff.reply && (
         <div className="mt-2 text-sm">
           <MarkdownBlock text={handoff.reply} projectId={projectId} />
         </div>
       )}
-      {handoff.status === "replied" && onForward && (
+      {handoff.status === "replied" && handoff.delivered_at == null && onForward && (
         <div className="mt-2 flex justify-end">
           <Button
             variant="outline"

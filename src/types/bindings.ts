@@ -2255,6 +2255,11 @@ export type Handoff = {
 	 *  is open, or the user's session a bot was mentioned in, which shows the reply as a card.
 	 */
 	from_session?: string | null,
+	/**
+	 *  When the sender was told how it ended: the sending bot, or for a mention the agent of the
+	 *  session it was made in, with the user's next prompt there.
+	 */
+	delivered_at?: string | null,
 };
 
 /**  Where a hand-off stands. */

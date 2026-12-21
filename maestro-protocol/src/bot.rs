@@ -308,6 +308,10 @@ pub struct Handoff {
     /// is open, or the user's session a bot was mentioned in, which shows the reply as a card.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from_session: Option<String>,
+    /// When the sender was told how it ended: the sending bot, or for a mention the agent of the
+    /// session it was made in, with the user's next prompt there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delivered_at: Option<String>,
 }
 
 /// Give a bot work, from the user.

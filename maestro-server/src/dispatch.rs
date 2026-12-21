@@ -896,7 +896,28 @@ pub(crate) async fn dispatch_message(
         ServerRequest::Prompt(req) => {
             if let Some(session) = sessions.get_mut(&req.session_id) {
                 // The command loop shows the prompt in the transcript, as it does every prompt.
-                let preamble = session.preamble.take();
+                let mut preamble = session.preamble.take();
+                // Replies to the user's mentions of bots here, which the agent has not seen yet.
+                if let Some(store) = automation_store {
+                    match crate::handoffs::take_mentions(&*store.lock().await, &req.session_id) {
+                        Ok(Some((project_path, mentions))) => {
+                            preamble = Some(match preamble {
+                                Some(preamble) => format!("{preamble}\n\n{mentions}"),
+                                None => mentions,
+                            });
+                            crate::helpers::broadcast(
+                                stdout,
+                                crate::handoffs::changed(project_path),
+                            )
+                            .await;
+                        }
+                        Ok(None) => {}
+                        Err(e) => crate::helpers::send_diag(
+                            "warn",
+                            format!("[handoff] cannot read mention replies: {e}"),
+                        ),
+                    }
+                }
                 let cmd = match req.content {
                     serde_json::Value::Array(mut blocks) => {
                         if let Some(preamble) = preamble {

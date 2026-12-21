@@ -103,10 +103,10 @@ clears `bot_id` and puts the project's agent and model back.
 - The payload carries the brief and the last few turns of the session as text, fenced as data:
   the bot cannot read another agent's transcript otherwise.
 - The reply comes back as a **note** in the origin session's transcript: a bot card ("Scout
-  replied") that is the app's own block, not sent to the session's agent. A **Send to agent**
-  button on the card forwards it as the next prompt. Nothing a bot writes reaches another agent's
-  context without the user passing it on, which keeps a mention from being a prompt-injection
-  path between agents.
+  replied") that is the app's own block. The reply never prompts the session's agent on its own:
+  it goes, fenced as data, with the user's next prompt there, or at once with **Send to agent**.
+  (First proposed: only Send to agent passed it on. Changed 2026-12-22: the agent has to see the
+  reply for the mention to be of use in its session.)
 - While the bot works, the note shows as a working chip in the transcript, as a subagent does.
 
 Mentioning in a bot's own Home chat is just talking to it, as today.
@@ -313,8 +313,14 @@ Daemon:
 
 - `HandOffRequest` takes the session the bot was mentioned in and that session's last turns. The
   turns go into the payload, inside the fence, as data. The session is kept in `from_session` and
-  exposed on `Handoff`. A user's hand-off has no sending bot, so its reply is never delivered to
-  a session as a prompt.
+  exposed on `Handoff`. A user's hand-off has no sending bot, so its reply never prompts a
+  session on its own.
+- The replies the session's agent has not seen go with the user's next prompt there:
+  `handoffs::take_mentions` puts them in a `<context>` block (the user's message, then the reply,
+  fenced as data) after any bot preamble, sets `delivered_at`, and tells the windows. The user's
+  bubble hides `<context>` blocks, as it does every other. Changed 2026-12-22 after trying the
+  card alone: the agent could not see the reply, which is the point of mentioning a bot in its
+  session.
 
 App:
 
@@ -322,10 +328,11 @@ App:
   on name or title. In a bot's own chat that bot is left out: talking to it is not a mention.
 - On send, each mentioned bot gets the whole message and the session's last six turns. A message
   that mentions a bot is the bots' alone; the session's agent never sees it.
-- A card in the transcript for each mention, made from the hand-off rows, so it survives a reload:
-  the bot's face and name, the brief's first line, where it stands, the reply, and **Send to
-  agent**, which sends "Scout replied to ...:" and the reply as the next prompt. A card stands
-  before the first message sent after its mention. A replayed transcript stamps its messages with
+- Each mention shows in the transcript as the user's message, then a card, both made from the
+  hand-off rows, so they survive a reload. The card has the bot's face and name, Working, Could
+  not finish or Cancelled while that is how it stands, the reply, and **Send to agent** until the
+  agent has seen the reply, which sends "Scout replied to ..." (the daemon attaches the reply).
+  Both stand before the first message sent after the mention. A replayed transcript stamps its messages with
   the replay's time, so after a reload older cards gather above the first message.
 
 ## Open questions
