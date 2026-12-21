@@ -660,14 +660,10 @@ async fn from_bot(
     ))
 }
 
-/// The `list_bots` tool: the project's other bots, and whether each takes hand-offs.
-pub async fn list_bots_call(bot_id: Option<&str>, store: Option<&Store>) -> Result<String, String> {
-    let bot_id = bot_id.ok_or("This session is not a bot's, so it has no other bots to list")?;
-    let store = store.ok_or(crate::automations::UNAVAILABLE)?;
-    let conn = store.lock().await;
-    let me = crate::bots::get(&conn, bot_id)?.ok_or("This bot has been deleted")?;
-    let lines: Vec<String> = crate::bots::list(&conn, &me.project_path)?
-        .into_iter()
+/// One line for each of the project's bots but `me`: name, title, slug, whether it takes work from
+/// other bots, and its purpose. What `list_bots` answers and a bot's preamble lists.
+pub fn colleagues(me: &Bot, bots: &[Bot]) -> Vec<String> {
+    bots.iter()
         .filter(|bot| bot.id != me.id)
         .map(|bot| {
             let refuses = if bot.refuses_handoffs {
@@ -680,7 +676,16 @@ pub async fn list_bots_call(bot_id: Option<&str>, store: Option<&Store>) -> Resu
                 bot.name, bot.title, bot.slug, bot.purpose
             )
         })
-        .collect();
+        .collect()
+}
+
+/// The `list_bots` tool: the project's other bots, and whether each takes hand-offs.
+pub async fn list_bots_call(bot_id: Option<&str>, store: Option<&Store>) -> Result<String, String> {
+    let bot_id = bot_id.ok_or("This session is not a bot's, so it has no other bots to list")?;
+    let store = store.ok_or(crate::automations::UNAVAILABLE)?;
+    let conn = store.lock().await;
+    let me = crate::bots::get(&conn, bot_id)?.ok_or("This bot has been deleted")?;
+    let lines = colleagues(&me, &crate::bots::list(&conn, &me.project_path)?);
     Ok(if lines.is_empty() {
         "You are this project's only bot.".to_string()
     } else {

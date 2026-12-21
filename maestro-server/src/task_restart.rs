@@ -313,8 +313,12 @@ async fn resume(
         &row.agent_id,
         &row.cwd,
         &[],
-        crate::task_prompt::reload_instructions(path, row.meta.role.as_deref(), bot.as_ref())
-            .as_deref(),
+        crate::task_prompt::reload_instructions(
+            path,
+            row.meta.role.as_deref(),
+            bot.as_ref().map(|(_, preamble)| preamble.as_str()),
+        )
+        .as_deref(),
         None,
         Arc::clone(everyone),
     )

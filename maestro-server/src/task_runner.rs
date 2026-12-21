@@ -809,12 +809,12 @@ async fn run(
 
 /// A bot's task is run by the bot: its soul and memory stand where a profile's role prompt would.
 async fn bot_role_prompt(task: &Task) -> Option<String> {
-    let bot = crate::bots::for_session(
+    crate::bots::for_session(
         crate::automation_runner::SHARED.get(),
         task.bot_id.as_deref(),
     )
-    .await?;
-    Some(crate::bot_memory::preamble(&bot))
+    .await
+    .map(|(_, preamble)| preamble)
 }
 
 /// What the session says its agent can be set to.

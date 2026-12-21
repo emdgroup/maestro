@@ -632,8 +632,9 @@ async fn launch(
 
         // A bot's soul and memory open the run: as the system prompt where the agent takes one,
         // ahead of the prompt where it does not.
-        let bot = crate::bots::for_session(Some(&store), automation.bot_id.as_deref()).await;
-        let preamble = bot.as_ref().map(crate::bot_memory::preamble);
+        let (bot, preamble) = crate::bots::for_session(Some(&store), automation.bot_id.as_deref())
+            .await
+            .unzip();
         let inline_preamble = preamble
             .clone()
             .filter(|_| !connection.capabilities.supports_system_prompt);

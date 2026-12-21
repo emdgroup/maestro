@@ -171,12 +171,14 @@ pub(crate) async fn load(
                 );
             }
         }
-        let bot =
-            crate::bots::for_session(automation_store.as_ref(), req.meta.bot_id.as_deref()).await;
+        let (bot, preamble) =
+            crate::bots::for_session(automation_store.as_ref(), req.meta.bot_id.as_deref())
+                .await
+                .unzip();
         let instructions = crate::task_prompt::reload_instructions(
             req.project_path.as_deref().unwrap_or_default(),
             req.meta.role.as_deref(),
-            bot.as_ref(),
+            preamble.as_deref(),
         );
         let result = load_session_on_connection(
             &conn_handle,

@@ -288,6 +288,22 @@ App:
 - Settings: **Takes work from other bots**.
 - Runs started by a reply are labelled Reply.
 
+## Phase C: build list
+
+Built:
+
+- **Your colleagues** in the preamble: the project's other bots, one line each, the same lines
+  `list_bots` answers (name, title, slug, whether it takes work from other bots, purpose), with a
+  nudge to use `hand_off`. Left out when the bot is alone. `bots::for_session` reads the bot and
+  the project's bots under one lock and builds the preamble, so every start and reload sees the
+  bots as they are.
+
+Not built yet, waiting for a go:
+
+- What each colleague did in the last 24 hours (results, tasks, open hand-offs), capped.
+- Open hand-offs addressed to this bot that are still waiting.
+- Suggestions not repeated.
+
 ## Open questions
 
 1. **Mention in a session: does the session's agent also get the message?** Proposed: yes, the

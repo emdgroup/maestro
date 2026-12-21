@@ -816,10 +816,10 @@ pub(crate) async fn dispatch_message(
                     None => return,
                 };
                 // A bot's Home chat, from "Talk to": its soul and memory open the session.
-                let bot =
+                let (bot, preamble) =
                     crate::bots::for_session(automation_store.as_ref(), req.meta.bot_id.as_deref())
-                        .await;
-                let preamble = bot.as_ref().map(crate::bot_memory::preamble);
+                        .await
+                        .unzip();
                 let result = create_session_on_connection(
                     &conn_handle,
                     req.session_id.clone(),

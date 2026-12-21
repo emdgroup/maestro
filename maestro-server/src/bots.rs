@@ -99,12 +99,13 @@ pub fn get(conn: &Connection, bot_id: &str) -> Result<Option<Bot>, String> {
         .map_err(|e| e.to_string())
 }
 
-/// The bot a session starts or reloads as. `None`, said in a diagnostic, when it is gone or the
-/// store is: the session then runs as itself rather than not at all.
+/// The bot a session starts or reloads as, with the preamble that opens it. `None`, said in a
+/// diagnostic, when it is gone or the store is: the session then runs as itself rather than not at
+/// all.
 pub async fn for_session(
     store: Option<&crate::automation_runner::Store>,
     bot_id: Option<&str>,
-) -> Option<Bot> {
+) -> Option<(Bot, String)> {
     let bot_id = bot_id?;
     let Some(store) = store else {
         crate::send_diag(
@@ -113,9 +114,18 @@ pub async fn for_session(
         );
         return None;
     };
-    let found = get(&*store.lock().await, bot_id);
+    let found = {
+        let conn = store.lock().await;
+        get(&conn, bot_id).and_then(|bot| {
+            bot.map(|bot| Ok((list(&conn, &bot.project_path)?, bot)))
+                .transpose()
+        })
+    };
     match found {
-        Ok(Some(bot)) => Some(bot),
+        Ok(Some((bots, bot))) => {
+            let preamble = crate::bot_memory::preamble(&bot, &bots);
+            Some((bot, preamble))
+        }
         Ok(None) => {
             crate::send_diag("warn", format!("[bots] bot {bot_id} no longer exists"));
             None

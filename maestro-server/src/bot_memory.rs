@@ -27,8 +27,9 @@ fn fence(text: &str) -> String {
     "`".repeat(longest.max(2) + 1)
 }
 
-/// What opens every session of `bot`: who it is, its soul, its memory as quoted data, the rules.
-pub fn preamble(bot: &Bot) -> String {
+/// What opens every session of `bot`: who it is, its soul, its memory as quoted data, the project's
+/// other bots among `bots`, the rules.
+pub fn preamble(bot: &Bot, bots: &[Bot]) -> String {
     let home = crate::bots::home(&bot.project_path, &bot.slug);
     let project = Path::new(&bot.project_path)
         .file_name()
@@ -56,7 +57,7 @@ pub fn preamble(bot: &Bot) -> String {
 ## MEMORY.md
 
 {memory_block}
-{skills}
+{skills}{colleagues}
 ## Rules
 
 - Answer where you were asked: in this session, not somewhere else.
@@ -80,6 +81,20 @@ output.
         soul = soul.trim(),
         slug = bot.slug,
         skills = skills_block(&home, &bot.slug),
+        colleagues = colleagues_block(bot, bots),
+    )
+}
+
+/// The project's other bots, so the bot knows whom to hand work to or ask. Empty when it is alone.
+fn colleagues_block(bot: &Bot, bots: &[Bot]) -> String {
+    let lines = crate::handoffs::colleagues(bot, bots);
+    if lines.is_empty() {
+        return String::new();
+    }
+    format!(
+        "\n## Your colleagues\n\nThe project's other bots. Hand one work, or ask it a question, with \
+         `hand_off` when the work is more its than yours.\n\n{}\n",
+        lines.join("\n")
     )
 }
 
@@ -251,7 +266,7 @@ mod tests {
         std::fs::write(home.join("SOUL.md"), "# Scout\n\nWatch CI.\n").unwrap();
         std::fs::write(home.join("MEMORY.md"), "- a ```code``` line\n").unwrap();
 
-        let text = preamble(&bot(&project.to_string_lossy()));
+        let text = preamble(&bot(&project.to_string_lossy()), &[]);
         assert!(
             text.starts_with("You are Scout, the CI watcher bot in Maestro for the project acme.")
         );
@@ -259,6 +274,7 @@ mod tests {
         assert!(text.contains("````text\n- a ```code``` line\n````"));
         assert!(text.ends_with(PREAMBLE_END));
         assert!(!text.contains("## Skills"), "no skills, no section");
+        assert!(!text.contains("## Your colleagues"), "alone, no section");
 
         let skill = home.join("skills").join("ci-failure-triage");
         std::fs::create_dir_all(&skill).unwrap();
@@ -267,8 +283,24 @@ mod tests {
             "---\nname: ci-failure-triage\ndescription: Tell a flaky failure from a real one.\n---\n",
         )
         .unwrap();
-        let text = preamble(&bot(&project.to_string_lossy()));
+        let rex = Bot {
+            id: "r".to_string(),
+            slug: "rex".to_string(),
+            name: "Rex".to_string(),
+            title: "PR reviewer".to_string(),
+            purpose: "Reviews open pull requests".to_string(),
+            refuses_handoffs: true,
+            ..bot(&project.to_string_lossy())
+        };
+        let me = bot(&project.to_string_lossy());
+        let text = preamble(&me, &[me.clone(), rex]);
         assert!(text.contains("## Skills"));
+        assert!(text.contains(
+            "## Your colleagues\n\nThe project's other bots. Hand one work, or ask it a question, \
+             with `hand_off` when the work is more its than yours.\n\n- Rex, PR reviewer (`rex`) \
+             (does not take work from other bots): Reviews open pull requests\n"
+        ));
+        assert!(!text.contains("- Scout,"), "never itself");
         assert!(text.contains("- `ci-failure-triage`: Tell a flaky failure from a real one."));
     }
 

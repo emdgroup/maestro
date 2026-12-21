@@ -121,16 +121,15 @@ pub fn session_instructions(project_path: &str, role_meta: Option<&str>) -> Opti
 pub fn reload_instructions(
     project_path: &str,
     role_meta: Option<&str>,
-    bot: Option<&maestro_protocol::Bot>,
+    preamble: Option<&str>,
 ) -> Option<String> {
-    let preamble = bot.map(crate::bot_memory::preamble);
     let role = role_meta
         .and_then(|meta| serde_json::from_str::<Value>(meta).ok())
         .and_then(|meta| serde_json::from_value(meta.get("role")?.clone()).ok());
     match (role, preamble) {
-        (Some(role), Some(preamble)) => Some(instructions(role, Some(&preamble))),
+        (Some(role), Some(preamble)) => Some(instructions(role, Some(preamble))),
         (Some(_), None) => session_instructions(project_path, role_meta),
-        (None, preamble) => preamble,
+        (None, preamble) => preamble.map(str::to_string),
     }
 }
 
@@ -676,12 +675,13 @@ The button is dead."
             refuses_handoffs: false,
         };
         let coder = Some(r#"{"role":"Coder","profile_id":null}"#);
-        let task = reload_instructions(project, coder, Some(&bot)).unwrap();
+        let preamble = crate::bot_memory::preamble(&bot, &[]);
+        let task = reload_instructions(project, coder, Some(&preamble)).unwrap();
         assert!(task.starts_with("You are Scout"));
         assert!(task.ends_with(COMPLETION_PROTOCOL));
         assert_eq!(
-            reload_instructions(project, None, Some(&bot)),
-            Some(crate::bot_memory::preamble(&bot))
+            reload_instructions(project, None, Some(&preamble)),
+            Some(preamble.clone())
         );
         assert_eq!(
             reload_instructions(P, coder, None),

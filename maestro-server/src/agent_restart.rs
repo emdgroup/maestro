@@ -126,7 +126,7 @@ pub(crate) async fn handle_agent_restart(
             let instructions = crate::task_prompt::reload_instructions(
                 binding.map(|b| b.project_path.as_str()).unwrap_or_default(),
                 binding.and_then(|b| b.meta.role.as_deref()),
-                bot.as_ref(),
+                bot.as_ref().map(|(_, preamble)| preamble.as_str()),
             );
             let result = load_session_on_connection(
                 &conn_handle,
@@ -136,7 +136,7 @@ pub(crate) async fn handle_agent_restart(
                 session_cwd,
                 session_roots,
                 instructions.as_deref(),
-                bot.as_ref().map(|bot| bot.id.as_str()),
+                bot.as_ref().map(|(bot, _)| bot.id.as_str()),
                 Arc::clone(stdout),
             )
             .await;
