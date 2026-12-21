@@ -404,8 +404,9 @@ project the database that would hold it is not even on the machine the agent run
   below.
 
 **Bots live in `automations.db` too** (`maestro-server/src/bots.rs`, `docs/bots-plan.md`), so
-`automations.bot_id` is a real foreign key (`ON DELETE SET NULL`). A bot's slug is fixed at its
-first save, which also makes its home, `.maestro/bots/<slug>/` with `SOUL.md` and `MEMORY.md`, in
+`automations.bot_id` is a real foreign key (`ON DELETE SET NULL`). A bot has a name the user gives it and a title, its role, which a template fills in; both are
+required, and `hand_off` finds a bot by its name or by a title only one bot holds. A bot's slug is
+fixed at its first save, which also makes its home, `.maestro/bots/<slug>/` with `SOUL.md` and `MEMORY.md`, in
 the project. Deleting a bot removes that folder before the row, so a folder that cannot be removed
 leaves the bot whole. There is no app mirror: the app asks on every read, as for automations.
 

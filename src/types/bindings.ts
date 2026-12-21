@@ -1752,7 +1752,10 @@ export type Bot = {
 	 *  and never changed after, so a rename leaves the folder where it is. Ignored on save.
 	 */
 	slug?: string,
+	/**  What the user calls it, and what `@` and `hand_off` name it by. */
 	name: string,
+	/**  Its role, "PR reviewer": the template's name, shown when its face is hovered. */
+	title: string,
 	/**  One line saying what the bot is for. Seeds `SOUL.md`, and is what lists show. */
 	purpose: string,
 	/**  The seed its face, colour included, is drawn from. */

@@ -906,20 +906,16 @@ export function AgentMonitor({
             />
           )}
           {asBot ? (
-            // A bot's session wears the bot's face; the agent it runs on is in the tooltip.
-            <Tooltip>
-              <TooltipTrigger render={<span className="shrink-0 inline-flex" />}>
-                <BotAvatar
-                  bot={asBot}
-                  mood={moodOfActivity(selectedActivityInfo)}
-                  className="size-10 rounded-[11px]"
-                />
-              </TooltipTrigger>
-              <TooltipContent>
-                {asBot.name} on{" "}
-                {agentNames?.[session.agent_id ?? ""] ?? session.agent_id ?? "its agent"}
-              </TooltipContent>
-            </Tooltip>
+            // A bot's session wears the bot's face; its title and the agent it runs on are in the
+            // tooltip.
+            <BotAvatar
+              bot={asBot}
+              mood={moodOfActivity(selectedActivityInfo)}
+              className="size-10 rounded-[11px]"
+              hint={`${asBot.title} on ${
+                agentNames?.[session.agent_id ?? ""] ?? session.agent_id ?? "its agent"
+              }`}
+            />
           ) : session.execution_mode === "acp" && session.agent_id ? (
             <Tooltip>
               <TooltipTrigger render={<span className="shrink-0 inline-flex" />}>

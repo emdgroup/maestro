@@ -96,6 +96,7 @@ export function blankBot(agentId: string, others: Bot[] = []): Bot {
     // Filled in by the server, which resolves the path and makes the slug on the first save.
     project_path: "",
     name: "",
+    title: "",
     purpose: "",
     mascot: newBotSeed(others.map(botSeed)),
     agent_id: agentId,
@@ -191,12 +192,26 @@ export function BotFields({
             <span className="field-label">Name</span>
             <Input
               value={bot.name}
+              placeholder="Give it a name"
               onChange={(e) => onChange({ name: e.target.value })}
               className="h-8 text-xs"
             />
           </label>
         </div>
       )}
+
+      <label className="block space-y-1">
+        <span className="field-label">Title</span>
+        <Input
+          value={bot.title}
+          placeholder="PR reviewer"
+          onChange={(e) => onChange({ title: e.target.value })}
+          className="h-8 text-xs"
+        />
+        <span className="block text-[11px] text-muted-foreground/70">
+          Its role, shown when its face is hovered. Other bots can hand it work by it.
+        </span>
+      </label>
 
       <label className="block space-y-1">
         <span className="field-label">{creating ? "Purpose" : "Description"}</span>
@@ -312,7 +327,7 @@ export function BotEditorDialog({
     setLookAround(next?.patrolOn ?? false);
     setDraft((prev) => ({
       ...prev,
-      name: next?.name ?? "",
+      title: next?.title ?? "",
       purpose: next?.purpose ?? "",
     }));
   };
@@ -336,7 +351,7 @@ export function BotEditorDialog({
   }
 
   const patch = (fields: Partial<Bot>) => setDraft((prev) => ({ ...prev, ...fields }));
-  const canSave = draft.name.trim() !== "" && draft.agent_id.trim() !== "";
+  const canSave = [draft.name, draft.title, draft.agent_id].every((field) => field.trim() !== "");
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -366,7 +381,9 @@ export function BotEditorDialog({
                       : "border-foreground/10 hover:bg-foreground/5",
                   )}
                 >
-                  <span className="flex items-center gap-1.5 text-xs font-medium">{card.name}</span>
+                  <span className="flex items-center gap-1.5 text-xs font-medium">
+                    {card.title}
+                  </span>
                   <span className="text-[11px] leading-snug text-muted-foreground">
                     {card.summary}
                   </span>
@@ -443,7 +460,12 @@ export function BotEditorDialog({
           <Button
             disabled={!canSave}
             onClick={() => {
-              const bot = { ...draft, name: draft.name.trim(), purpose: draft.purpose.trim() };
+              const bot = {
+                ...draft,
+                name: draft.name.trim(),
+                title: draft.title.trim(),
+                purpose: draft.purpose.trim(),
+              };
               onCreate({
                 bot,
                 skills: template?.skills ?? [],

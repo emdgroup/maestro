@@ -5,8 +5,8 @@ import type { Bot } from "@/types/bindings";
 /** `draft` as the server would store it, or null when that is `bot` already or cannot be saved. */
 function unsaved(draft: Bot, stored: string): Bot | null {
   // Trimmed as the server trims it, so a trailing space does not save twice.
-  const next = { ...draft, purpose: draft.purpose.trim() };
-  return JSON.stringify(next) !== stored && next.agent_id !== "" ? next : null;
+  const next = { ...draft, title: draft.title.trim(), purpose: draft.purpose.trim() };
+  return JSON.stringify(next) !== stored && next.agent_id !== "" && next.title !== "" ? next : null;
 }
 
 /**

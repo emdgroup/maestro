@@ -3,7 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bot } from "@/types/bindings";
 import { useBotAutosave } from "./useBotAutosave";
 
-const bot = { id: "b1", name: "Scout", purpose: "Watch CI", agent_id: "claude" } as Bot;
+const bot = {
+  id: "b1",
+  name: "Scout",
+  title: "CI watcher",
+  purpose: "Watch CI",
+  agent_id: "claude",
+} as Bot;
 
 describe("useBotAutosave", () => {
   beforeEach(() => vi.useFakeTimers());
@@ -26,6 +32,13 @@ describe("useBotAutosave", () => {
     expect(save).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(400));
     expect(save).toHaveBeenCalledExactlyOnceWith({ ...bot, purpose: "Watch CI on main" });
+  });
+
+  it("never saves a bot without a title", () => {
+    const save = vi.fn();
+    renderHook(() => useBotAutosave({ ...bot, title: "  " }, bot, save));
+    act(() => vi.advanceTimersByTime(1000));
+    expect(save).not.toHaveBeenCalled();
   });
 
   it("saves a waiting change on unmount, and never a bot without an agent", () => {

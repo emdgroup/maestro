@@ -571,6 +571,29 @@ pub async fn tool_call(
     });
 }
 
+/// The bot `wanted` names: by id, slug or name, else by a title only one bot holds.
+fn pick_bot(bots: &[Bot], wanted: &str) -> Result<Bot, String> {
+    let named = bots.iter().find(|bot| {
+        bot.id == wanted
+            || bot.slug.eq_ignore_ascii_case(wanted)
+            || bot.name.eq_ignore_ascii_case(wanted)
+    });
+    let titled: Vec<_> = bots
+        .iter()
+        .filter(|bot| bot.title.eq_ignore_ascii_case(wanted))
+        .collect();
+    match (named, titled.as_slice()) {
+        (Some(bot), _) => Ok(bot.clone()),
+        (None, [bot]) => Ok((*bot).clone()),
+        (None, []) => Err(format!(
+            "There is no bot \"{wanted}\" in this project; list_bots names them"
+        )),
+        _ => Err(format!(
+            "More than one bot is a {wanted}; name the one you mean (list_bots)"
+        )),
+    }
+}
+
 async fn from_bot(
     call: &HostToolCall,
     sessions: &SessionMap,
@@ -602,16 +625,7 @@ async fn from_bot(
     let (sender, to, parent, depth, from_session) = {
         let conn = store.lock().await;
         let sender = crate::bots::get(&conn, from)?.ok_or("This bot has been deleted")?;
-        let to = crate::bots::list(&conn, &sender.project_path)?
-            .into_iter()
-            .find(|bot| {
-                bot.id == wanted
-                    || bot.slug.eq_ignore_ascii_case(&wanted)
-                    || bot.name.eq_ignore_ascii_case(&wanted)
-            })
-            .ok_or_else(|| {
-                format!("There is no bot \"{wanted}\" in this project; list_bots names them")
-            })?;
+        let to = pick_bot(&crate::bots::list(&conn, &sender.project_path)?, &wanted)?;
         let run = crate::automations::run_for_session(&conn, &call.session_id);
         let parent = match &run {
             Some(run) => doing(&conn, &run.id)?,
@@ -661,7 +675,10 @@ pub async fn list_bots_call(bot_id: Option<&str>, store: Option<&Store>) -> Resu
             } else {
                 ""
             };
-            format!("- {} (`{}`){refuses}: {}", bot.name, bot.slug, bot.purpose)
+            format!(
+                "- {}, {} (`{}`){refuses}: {}",
+                bot.name, bot.title, bot.slug, bot.purpose
+            )
         })
         .collect();
     Ok(if lines.is_empty() {
@@ -901,10 +918,33 @@ mod tests {
 
     fn bot(id: &str, name: &str) -> Bot {
         serde_json::from_value(serde_json::json!({
-            "id": id, "project_path": "/p", "name": name, "purpose": "", "mascot": "",
+            "id": id, "project_path": "/p", "name": name, "title": name, "purpose": "", "mascot": "",
             "agent_id": "a"
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn a_bot_is_named_by_its_name_or_a_title_only_it_holds() {
+        let mut rex = bot("rex", "Rex");
+        rex.title = "PR reviewer".to_string();
+        let mut ada = bot("ada", "Ada");
+        ada.title = "PR reviewer".to_string();
+        let notes = bot("notes", "Notes");
+        assert_eq!(
+            pick_bot(&[rex.clone(), notes.clone()], "pr reviewer")
+                .unwrap()
+                .id,
+            "rex"
+        );
+        assert_eq!(
+            pick_bot(&[rex.clone(), ada.clone()], "ada").unwrap().id,
+            "ada"
+        );
+        assert!(pick_bot(&[rex, ada], "PR reviewer")
+            .unwrap_err()
+            .contains("More than one"));
+        assert!(pick_bot(&[notes], "nobody").is_err());
     }
 
     #[test]

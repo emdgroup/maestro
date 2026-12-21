@@ -17,7 +17,10 @@ pub struct Bot {
     /// and never changed after, so a rename leaves the folder where it is. Ignored on save.
     #[serde(default)]
     pub slug: String,
+    /// What the user calls it, and what `@` and `hand_off` name it by.
     pub name: String,
+    /// Its role, "PR reviewer": the template's name, shown when its face is hovered.
+    pub title: String,
     /// One line saying what the bot is for. Seeds `SOUL.md`, and is what lists show.
     pub purpose: String,
     /// The seed its face, colour included, is drawn from.

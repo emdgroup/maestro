@@ -53,6 +53,9 @@ CREATE TABLE suggestions (
 CREATE INDEX suggestions_by_project ON suggestions(project_path, state);
 ";
 
+/// The `automations.db` step that gives a bot its role beside its name.
+pub const V9_BOT_TITLE: &str = "ALTER TABLE bots ADD COLUMN title TEXT NOT NULL DEFAULT '';";
+
 /// Where a bot keeps its soul and memory.
 pub fn home(project_path: &str, slug: &str) -> PathBuf {
     Path::new(project_path)
@@ -67,6 +70,7 @@ pub(crate) fn row_to_bot(row: &rusqlite::Row<'_>) -> rusqlite::Result<Bot> {
         project_path: row.get("project_path")?,
         slug: row.get("slug")?,
         name: row.get("name")?,
+        title: row.get("title")?,
         purpose: row.get("purpose")?,
         mascot: row.get("mascot")?,
         agent_id: row.get("agent_id")?,
@@ -168,6 +172,9 @@ pub fn save(conn: &Connection, project_path: &str, bot: &Bot) -> Result<Bot, Str
     if bot.name.trim().is_empty() {
         return Err("A bot needs a name".to_string());
     }
+    if bot.title.trim().is_empty() {
+        return Err("A bot needs a title".to_string());
+    }
     if bot.agent_id.trim().is_empty() {
         return Err("A bot needs an agent".to_string());
     }
@@ -191,10 +198,11 @@ pub fn save(conn: &Connection, project_path: &str, bot: &Bot) -> Result<Bot, Str
         // `slug` and `created_at` are absent from the update list: both are fixed at creation.
         "INSERT INTO bots (
             id, project_path, slug, name, purpose, mascot, agent_id,
-            model, permission_mode, effort, created_at, updated_at, refuses_handoffs
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            model, permission_mode, effort, created_at, updated_at, refuses_handoffs, title
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
             name = excluded.name,
+            title = excluded.title,
             purpose = excluded.purpose,
             mascot = excluded.mascot,
             agent_id = excluded.agent_id,
@@ -217,6 +225,7 @@ pub fn save(conn: &Connection, project_path: &str, bot: &Bot) -> Result<Bot, Str
             now,
             now,
             bot.refuses_handoffs,
+            bot.title.trim(),
         ],
     )
     .map_err(|e| format!("cannot save the bot: {e}"))?;
@@ -275,6 +284,7 @@ mod tests {
             permission_mode: None,
             effort: None,
             created_at: String::new(),
+            title: "Bot".to_string(),
             refuses_handoffs: false,
         }
     }

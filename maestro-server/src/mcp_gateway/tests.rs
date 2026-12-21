@@ -750,6 +750,7 @@ async fn memory_tools_write_the_bot_s_memory_and_refuse_a_plain_session() {
             permission_mode: None,
             effort: None,
             created_at: String::new(),
+            title: "Bot".to_string(),
             refuses_handoffs: false,
         },
     )
@@ -824,6 +825,7 @@ fn an_automation_tool_from_a_bot_session_is_stamped_with_the_bot() {
         permission_mode: None,
         effort: None,
         created_at: String::new(),
+        title: "Bot".to_string(),
         refuses_handoffs: false,
     };
 

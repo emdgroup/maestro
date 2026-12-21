@@ -150,6 +150,7 @@ const MIGRATIONS: &[&str] = &[
     V6_PATROL_NAMES,
     crate::handoffs::V7_HANDOFFS,
     crate::handoffs::V8_HANDOFF_GUARDS,
+    crate::bots::V9_BOT_TITLE,
 ];
 
 /// A run can wait on its agent's usage-limit gate: `payload` is what it starts with when the gate

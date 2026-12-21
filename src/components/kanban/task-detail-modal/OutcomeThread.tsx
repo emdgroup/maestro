@@ -121,7 +121,9 @@ export function OutcomeThread({ projectId, taskId }: { projectId: number; taskId
   const typed = /@([^@\n]*)$/.exec(draft.slice(0, caret));
   const matches =
     typed && !closed
-      ? bots.filter((bot) => bot.name.toLowerCase().startsWith(typed[1].toLowerCase()))
+      ? bots.filter((bot) =>
+          [bot.name, bot.title].some((s) => s.toLowerCase().startsWith(typed[1].toLowerCase())),
+        )
       : [];
   const pickBot = (bot: BotRecord) => {
     if (!typed) return;

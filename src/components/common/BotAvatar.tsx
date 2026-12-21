@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { botFaceSvg, botSeed, type BotMood } from "./botFace";
 import { useBotMood } from "@/hooks/useBotMood";
@@ -27,23 +28,25 @@ const SIZES = {
 
 /**
  * A bot's picture: its own face, drawn and coloured from its seed, playing what it is doing. With a mood the face shows and plays it; without one it is still, which
- * is how a conversation shows it.
+ * is how a conversation shows it. Hovering it shows `hint`, by default the bot's title.
  */
 export function BotAvatar({
   bot,
   mood,
   size = "md",
   className,
+  hint,
 }: {
-  bot: { id?: string; mascot: string };
+  bot: { id?: string; mascot: string; title?: string };
   mood?: BotMood;
   size?: keyof typeof SIZES;
   className?: string;
+  hint?: ReactNode;
 }) {
   const seed = botSeed(bot);
   // Built from fixed pieces the seed only chooses between: no user text reaches the markup.
   const svg = useMemo(() => ({ __html: botFaceSvg(seed, mood ?? null) }), [seed, mood]);
-  return (
+  const face = (
     <span
       aria-hidden
       data-mood={mood}
@@ -55,6 +58,14 @@ export function BotAvatar({
       )}
       dangerouslySetInnerHTML={svg}
     />
+  );
+  const tip = hint ?? bot.title;
+  if (!tip) return face;
+  return (
+    <Tooltip>
+      <TooltipTrigger render={face} />
+      <TooltipContent>{tip}</TooltipContent>
+    </Tooltip>
   );
 }
 

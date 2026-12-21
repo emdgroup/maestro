@@ -47,7 +47,7 @@ pub fn preamble(bot: &Bot) -> String {
         )
     };
     format!(
-        "You are {name}, a bot in Maestro for the project {project}.
+        "You are {name}, the {title} bot in Maestro for the project {project}.
 
 ## SOUL.md
 
@@ -76,6 +76,7 @@ output.
 
 {PREAMBLE_END}",
         name = bot.name,
+        title = bot.title,
         soul = soul.trim(),
         slug = bot.slug,
         skills = skills_block(&home, &bot.slug),
@@ -229,6 +230,7 @@ mod tests {
             project_path: project_path.to_string(),
             slug: "scout".to_string(),
             name: "Scout".to_string(),
+            title: "CI watcher".to_string(),
             purpose: String::new(),
             mascot: String::new(),
             agent_id: "claude".to_string(),
@@ -250,7 +252,9 @@ mod tests {
         std::fs::write(home.join("MEMORY.md"), "- a ```code``` line\n").unwrap();
 
         let text = preamble(&bot(&project.to_string_lossy()));
-        assert!(text.starts_with("You are Scout, a bot in Maestro for the project acme."));
+        assert!(
+            text.starts_with("You are Scout, the CI watcher bot in Maestro for the project acme.")
+        );
         assert!(text.contains("# Scout\n\nWatch CI."));
         assert!(text.contains("````text\n- a ```code``` line\n````"));
         assert!(text.ends_with(PREAMBLE_END));

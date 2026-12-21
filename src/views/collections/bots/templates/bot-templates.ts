@@ -18,7 +18,8 @@ export interface TemplateAutomation {
 /** A starting point for a new bot: everything is filled in and can be changed before Create. */
 export interface BotTemplate {
   key: string;
-  name: string;
+  /** The bot's role, which it keeps; the user gives it a name of its own. */
+  title: string;
   /** One line on the template's card. */
   summary: string;
   /** Who it is and what it does: the start of its SOUL.md. */
@@ -36,7 +37,7 @@ export interface BotTemplate {
 export const BOT_TEMPLATES: BotTemplate[] = [
   {
     key: "scout",
-    name: "Scout",
+    title: "Scout",
     summary: "Patrols the project and suggests what to do next.",
     purpose:
       "Keeps an eye on the whole project: pull requests, CI, issues and tasks. Suggests what I could do next and changes nothing itself.",
@@ -47,7 +48,7 @@ export const BOT_TEMPLATES: BotTemplate[] = [
   },
   {
     key: "ci-watcher",
-    name: "CI watcher",
+    title: "CI watcher",
     summary: "Digest of main each morning, flaky or real on every failure.",
     purpose:
       "Watches CI on main. Each morning, tells me what broke and whether it is flaky or real. Hands fixes to tasks and never merges anything.",
@@ -74,7 +75,7 @@ export const BOT_TEMPLATES: BotTemplate[] = [
   },
   {
     key: "release-notes",
-    name: "Release notes",
+    title: "Release notes",
     summary: "Drafts notes from merged PRs in your style.",
     purpose:
       "Drafts release notes from the pull requests merged since the last release, in the style this project already uses. Never tags or publishes a release.",
@@ -92,7 +93,7 @@ export const BOT_TEMPLATES: BotTemplate[] = [
   },
   {
     key: "pr-reviewer",
-    name: "PR reviewer",
+    title: "PR reviewer",
     summary: "Reviews a pull request with a checklist.",
     purpose:
       "Reviews the pull requests waiting on my review before I do, against a checklist, and tells me what blocks and what is a nit. Never approves, comments on the forge or merges unless I ask.",
@@ -111,7 +112,7 @@ export const BOT_TEMPLATES: BotTemplate[] = [
   },
   {
     key: "dependency-upkeep",
-    name: "Dependency upkeep",
+    title: "Dependency upkeep",
     summary: "Weekly bumps, a task per safe one.",
     purpose:
       "Keeps dependencies current. Each week, finds what is outdated, queues a task per safe bump, and asks me about the risky ones. Never edits manifests itself.",
@@ -129,7 +130,7 @@ export const BOT_TEMPLATES: BotTemplate[] = [
   },
   {
     key: "standup-brief",
-    name: "Standup brief",
+    title: "Standup brief",
     summary: "What moved yesterday, what waits on you.",
     purpose:
       "Writes my morning brief: what moved since yesterday, what is red, and what waits on me. Short enough to read in a minute.",
