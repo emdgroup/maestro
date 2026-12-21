@@ -1,6 +1,13 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { AskCard } from "@/components/common/AskCard";
-import { useAsksQuery, useBotsQuery } from "@/services/bot.service";
+import {
+  useAsksQuery,
+  useBotsQuery,
+  useHandOffMutation,
+  useHandOffsQuery,
+} from "@/services/bot.service";
+import { recentTurns, type BotNote } from "../activity/botNotes";
+import type { Bot } from "@/types/bindings";
 import { toast } from "sonner";
 import { useAcpActivity } from "../activity/useAcpActivity";
 import { useAcpSessionLifecycle } from "../activity/useAcpSessionLifecycle";
@@ -163,6 +170,30 @@ export function AgentActivityPanel({
   const taskId = sessionInfo?.task_id ?? null;
   const { data: bots } = useBotsQuery(selectedProject?.id ?? null);
   const bot = bots?.find((b) => b.id === sessionInfo?.bot_id);
+  // Mentioning a bot hands it the message; in a bot's own chat, talking to it is not a mention.
+  const mentionable = useMemo(() => bots?.filter((b) => b.id !== bot?.id), [bots, bot]);
+  const { data: handOffs } = useHandOffsQuery(selectedProject?.id ?? null);
+  const notes = useMemo<BotNote[]>(
+    () =>
+      (handOffs ?? [])
+        .filter((h) => h.from_session === sessionId && h.from_bot_id == null)
+        .map((handoff) => ({ handoff, bot: bots?.find((b) => b.id === handoff.bot_id) }))
+        .reverse(),
+    [handOffs, bots, sessionId],
+  );
+  const handOff = useHandOffMutation();
+  const items = useLatestRef(liveState.items);
+  const projectId = selectedProject?.id;
+  const handleMentionBots = useCallback(
+    (mentioned: Bot[], brief: string) => {
+      if (projectId == null) return;
+      const context = recentTurns(items.current);
+      for (const b of mentioned) {
+        handOff.mutate({ projectId, botId: b.id, brief, taskId: null, sessionId, context });
+      }
+    },
+    [projectId, items, handOff, sessionId],
+  );
   const botSession = bot && sessionInfo ? { bot, session: sessionInfo, runs: botRuns } : null;
   const startedAtMs = sessionInfo ? Date.parse(sessionInfo.started_at) : NaN;
 
@@ -537,6 +568,8 @@ export function AgentActivityPanel({
     usageState,
     onConfigChange: handleConfigChange,
     promptCapabilities,
+    bots: mentionable,
+    onMentionBots: handleMentionBots,
   };
 
   const streamContent = liveState.isInitializing ? (
@@ -589,6 +622,9 @@ export function AgentActivityPanel({
                 onAuthLogin={auth.openSignIn}
                 onCreateTaskFromText={selectedProject ? handleCreateTaskFromText : undefined}
                 bot={bot}
+                notes={notes}
+                onForwardNote={handleSendWithTransition}
+                forwardDisabled={isProcessing}
               />
             )}
             <AgentBottomBar

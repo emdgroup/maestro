@@ -270,7 +270,10 @@ export function useHandOffsQuery(projectId: number | null) {
   });
 }
 
-/** Give a bot work. With a task, its reply lands in the task's thread. */
+/**
+ * Give a bot work. With a task, its reply lands in the task's thread; with a session, it shows as a
+ * card in that session's transcript, and `context` carries the session's last turns to the bot.
+ */
 export function useHandOffMutation() {
   return useMutation({
     mutationFn: ({
@@ -278,12 +281,16 @@ export function useHandOffMutation() {
       botId,
       brief,
       taskId,
+      sessionId = null,
+      context = null,
     }: {
       projectId: number;
       botId: string;
       brief: string;
       taskId: number | null;
-    }) => api.handOff(projectId, botId, brief, taskId),
+      sessionId?: string | null;
+      context?: string | null;
+    }) => api.handOff(projectId, botId, brief, taskId, sessionId, context),
     onError: createErrorToastHandler("Failed to hand the work off"),
   });
 }

@@ -1,12 +1,23 @@
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { searchSessionFiles } from "@/services/execution.service";
+import type { Bot } from "@/types/bindings";
 import type { MentionEntry } from "./mentionEntry";
 
 interface Params {
   sessionId: string | null | undefined;
+  /** Bots the user can mention, listed above the files. */
+  bots?: Bot[];
 }
 
-export function useMentionAutocomplete({ sessionId }: Params) {
+/** The bots whose name or title starts with what was typed after `@`. */
+export function matchBots(bots: Bot[], query: string): Bot[] {
+  const typed = query.toLowerCase();
+  return bots.filter(
+    (bot) => bot.name.toLowerCase().startsWith(typed) || bot.title.toLowerCase().startsWith(typed),
+  );
+}
+
+export function useMentionAutocomplete({ sessionId, bots = [] }: Params) {
   const [mentions, setMentions] = useState<MentionEntry[]>([]);
   const [showMentions, setShowMentions] = useState(false);
   const [mentionSuggestions, setMentionSuggestions] = useState<string[]>([]);
@@ -33,6 +44,13 @@ export function useMentionAutocomplete({ sessionId }: Params) {
     };
   }, [showMentions, mentionQuery, sessionId]);
 
+  const botSuggestions = useMemo(
+    () => (showMentions ? matchBots(bots, mentionQuery) : []),
+    [showMentions, bots, mentionQuery],
+  );
+  // Bots come first, so a highlight below their count is a bot and above it a file.
+  const total = botSuggestions.length + mentionSuggestions.length;
+
   useEffect(() => {
     const button = mentionButtonRefs.current.get(mentionHighlight);
     if (button) button.scrollIntoView({ block: "nearest" });
@@ -42,6 +60,7 @@ export function useMentionAutocomplete({ sessionId }: Params) {
     setShowMentions(false);
     setMentionSuggestions([]);
     setMentionQuery("");
+    setMentionHighlight(0);
   }, []);
 
   const onMentionSelected = useCallback(
@@ -72,23 +91,28 @@ export function useMentionAutocomplete({ sessionId }: Params) {
 
   // Returns true if the event was consumed
   const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent, onSelectMention: (filePath: string) => void): boolean => {
-      if (!showMentions || mentionSuggestions.length === 0) return false;
+    (
+      e: React.KeyboardEvent,
+      onSelectMention: (filePath: string) => void,
+      onSelectBot: (bot: Bot) => void,
+    ): boolean => {
+      if (!showMentions || total === 0) return false;
       if (e.key === "ArrowDown") {
         e.preventDefault();
-        setMentionHighlight((i) => (i + 1) % mentionSuggestions.length);
+        setMentionHighlight((i) => (i + 1) % total);
         return true;
       }
       if (e.key === "ArrowUp") {
         e.preventDefault();
-        setMentionHighlight((i) => (i - 1 + mentionSuggestions.length) % mentionSuggestions.length);
+        setMentionHighlight((i) => (i - 1 + total) % total);
         return true;
       }
       if (e.key === "Enter" || e.key === "Tab") {
         e.preventDefault();
-        if (mentionSuggestions[mentionHighlight]) {
-          onSelectMention(mentionSuggestions[mentionHighlight]);
-        }
+        const bot = botSuggestions[mentionHighlight];
+        const file = mentionSuggestions[mentionHighlight - botSuggestions.length];
+        if (bot) onSelectBot(bot);
+        else if (file) onSelectMention(file);
         return true;
       }
       if (e.key === "Escape") {
@@ -98,7 +122,7 @@ export function useMentionAutocomplete({ sessionId }: Params) {
       }
       return false;
     },
-    [showMentions, mentionSuggestions, mentionHighlight, closeMentions],
+    [showMentions, total, botSuggestions, mentionSuggestions, mentionHighlight, closeMentions],
   );
 
   const reset = useCallback(() => {
@@ -110,6 +134,7 @@ export function useMentionAutocomplete({ sessionId }: Params) {
     mentions,
     setMentions,
     showMentions,
+    botSuggestions,
     mentionSuggestions,
     mentionHighlight,
     mentionTriggerOffset,

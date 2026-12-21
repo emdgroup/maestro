@@ -306,6 +306,28 @@ Not built yet, waiting for a go:
 - Open hand-offs addressed to this bot that are still waiting.
 - Suggestions not repeated.
 
+## Phase D: build list
+
+Daemon:
+
+- `HandOffRequest` takes the session the bot was mentioned in and that session's last turns. The
+  turns go into the payload, inside the fence, as data. The session is kept in `from_session` and
+  exposed on `Handoff`. A user's hand-off has no sending bot, so its reply is never delivered to
+  a session as a prompt.
+
+App:
+
+- The composer's `@` popup lists the project's bots above the files (face, name, title), matched
+  on name or title. In a bot's own chat that bot is left out: talking to it is not a mention.
+- On send, each mentioned bot gets the whole message and the session's last six turns. A message
+  that opens with a mention is the bots' alone; otherwise the session's agent gets it too, with
+  the mentions taken out.
+- A card in the transcript for each mention, made from the hand-off rows, so it survives a reload:
+  the bot's face and name, the brief's first line, where it stands, the reply, and **Send to
+  agent**, which sends "Scout replied to ...:" and the reply as the next prompt. A card stands
+  before the first message sent after its mention. A replayed transcript stamps its messages with
+  the replay's time, so after a reload older cards gather above the first message.
+
 ## Open questions
 
 1. **Mention in a session: does the session's agent also get the message?** Proposed: yes, the
