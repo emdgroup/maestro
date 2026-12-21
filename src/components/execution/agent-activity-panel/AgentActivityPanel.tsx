@@ -341,7 +341,11 @@ export function AgentActivityPanel({
   // opens that way: its prompt came from the server rather than from this window, and the request
   // is not a stream item, so the centred composer drew over the card it had to give way to.
   const isCenteredCompose =
-    displayItems.length === 0 && !hasSentFirstMessage && !pendingElicitation && !pendingPermission;
+    displayItems.length === 0 &&
+    notes.length === 0 &&
+    !hasSentFirstMessage &&
+    !pendingElicitation &&
+    !pendingPermission;
 
   const removeAnnotations = useAnnotationStore((s) => s.removeAnnotations);
 
