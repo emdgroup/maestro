@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { Bot, Handoff } from "@/types/bindings";
 import { placeNotes, recentTurns, type BotNote } from "./botNotes";
 import { forwardText } from "./BotNoteCard";
-import { forAgent } from "./compose-bar/ComposeBar";
 import { matchBots } from "./compose-bar/useMentionAutocomplete";
 
 const bot = (name: string, title: string): Bot => ({
@@ -36,14 +35,6 @@ describe("mentioning a bot in a session", () => {
     expect(matchBots([scout, rex], "")).toEqual([scout, rex]);
     expect(matchBots([scout, rex], "pr")).toEqual([rex]);
     expect(matchBots([scout, rex], "sc")).toEqual([scout]);
-  });
-
-  it("gives a message opening with a mention to the bots alone", () => {
-    expect(forAgent("@Scout is CI red?", [scout])).toBe("");
-    expect(forAgent("fix the test, and @Scout check CI", [scout])).toBe(
-      "fix the test, and check CI",
-    );
-    expect(forAgent("no mention here", [])).toBe("no mention here");
   });
 
   it("sends the session's last turns, latest last", () => {

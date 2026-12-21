@@ -96,10 +96,10 @@ clears `bot_id` and puts the project's agent and model back.
 
 - The composer's existing `@` popup gets a **Bots** section above the files: avatar, name, purpose.
   Picking one puts a bot chip in the message.
-- On send, the text **without** the chip goes to the session's agent as usual, and the whole
-  message is also handed off to the bot, `source_kind = session`. A message that is only a mention
-  and a brief (nothing for the session's agent) goes to the bot alone. The rule: if anything is
-  left after the chip, the session's agent gets it too.
+- On send, a message with a bot chip is handed off to the bot, `source_kind = session`, and the
+  session's agent never sees it. (First proposed: the text left after the chip also went to the
+  agent. Changed 2026-12-22 after trying it: "Hi @George" sent "Hi" to the agent, which answered
+  as if asked.)
 - The payload carries the brief and the last few turns of the session as text, fenced as data:
   the bot cannot read another agent's transcript otherwise.
 - The reply comes back as a **note** in the origin session's transcript: a bot card ("Scout
@@ -239,7 +239,8 @@ Protocol: `HandOff`, `ListHandOffs` and `CancelHandOff` requests, `HandOffsChang
 - **Guardrails as proposed**: depth 3, 3 open hand-offs per bot, 6 per pair of bots per hour, and
   Takes work from other bots on by default.
 - Questions 1 and 2 belong to phase D, and were decided before it (2026-12-21) as proposed: the
-  session's agent also gets the text left after the chip, and a bot's reply to a session mention
+  session's agent also gets the text left after the chip (reversed 2026-12-22: a mention is the
+  bots' alone), and a bot's reply to a session mention
   is a note card with Send to agent, never a prompt on its own.
 
 ## Phase A: build list
@@ -320,8 +321,7 @@ App:
 - The composer's `@` popup lists the project's bots above the files (face, name, title), matched
   on name or title. In a bot's own chat that bot is left out: talking to it is not a mention.
 - On send, each mentioned bot gets the whole message and the session's last six turns. A message
-  that opens with a mention is the bots' alone; otherwise the session's agent gets it too, with
-  the mentions taken out.
+  that mentions a bot is the bots' alone; the session's agent never sees it.
 - A card in the transcript for each mention, made from the hand-off rows, so it survives a reload:
   the bot's face and name, the brief's first line, where it stands, the reply, and **Send to
   agent**, which sends "Scout replied to ...:" and the reply as the next prompt. A card stands

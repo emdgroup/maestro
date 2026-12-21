@@ -96,18 +96,10 @@ interface ComposeBarProps {
   /** Bots the `@` popup offers above the files. */
   bots?: Bot[];
   /**
-   * Hands the whole message to each bot mentioned in it. A message that opens with a mention is
-   * the bots' alone; otherwise the session's agent gets it too, without the mentions.
+   * Hands the whole message to each bot mentioned in it. A message that mentions a bot is the
+   * bots' alone: the session's agent never sees it.
    */
   onMentionBots?: (bots: Bot[], brief: string) => void;
-}
-
-/** `text` without the bots' mentions, or `""` when it opens with one and so is theirs alone. */
-export function forAgent(text: string, bots: Bot[]): string {
-  if (bots.some((bot) => text.startsWith(`@${bot.name}`))) return "";
-  let rest = text;
-  for (const bot of bots) rest = rest.split(`@${bot.name}`).join("");
-  return rest.replace(/[ \t]{2,}/g, " ").trim();
 }
 
 export function ComposeBar({
@@ -277,14 +269,11 @@ export function ComposeBar({
   );
 
   const handleSend = useCallback(async () => {
-    const message = value.trim();
-    if (!message || isSending) return;
+    const trimmed = value.trim();
+    if (!trimmed || isSending) return;
 
     if (botMentions.length > 0 && onMentionBots) {
-      onMentionBots(botMentions, message);
-    }
-    const trimmed = onMentionBots ? forAgent(message, botMentions) : message;
-    if (!trimmed) {
+      onMentionBots(botMentions, trimmed);
       resetForm();
       return;
     }
