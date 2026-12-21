@@ -4,7 +4,7 @@ import { useSettings } from "@/services/settings.service";
 import { ComposeBar } from "../activity/compose-bar/ComposeBar";
 import type { ComposeBarHandle } from "../activity/compose-bar/ComposeBar";
 import type { ConfigOption, UsageState, AvailableCommand } from "../activity/types";
-import type { Value } from "@/types/bindings";
+import type { Bot, Value } from "@/types/bindings";
 import type { AcpPromptCapabilities } from "../activity/useAcpSessionLifecycle";
 
 interface AgentBottomBarProps {
@@ -35,6 +35,8 @@ interface AgentBottomBarProps {
   usageState: UsageState | null;
   onConfigChange: (optionId: string, value: string) => Promise<void>;
   promptCapabilities: AcpPromptCapabilities | null;
+  bots?: Bot[];
+  onMentionBots?: (bots: Bot[], brief: string) => void;
 }
 
 export function AgentBottomBar({
@@ -56,6 +58,8 @@ export function AgentBottomBar({
   usageState,
   onConfigChange,
   promptCapabilities,
+  bots,
+  onMentionBots,
 }: AgentBottomBarProps) {
   const { data: appSettings } = useSettings();
   const isCompact = appSettings?.agent_stream_width === "compact";
@@ -118,6 +122,8 @@ export function AgentBottomBar({
             usageState={usageState}
             onConfigChange={onConfigChange}
             promptCapabilities={promptCapabilities}
+            bots={bots}
+            onMentionBots={onMentionBots}
           />
         </div>
       )}
