@@ -191,12 +191,22 @@ fn record_as(
     if trimmed.is_empty() {
         return Ok(());
     }
+    // A bot's task speaks as the bot, so its thread shows who wrote each entry.
+    let author = conn
+        .query_row(
+            "SELECT bot_id FROM tasks WHERE project_path = ?1 AND id = ?2",
+            params![project_path, task_id],
+            |row| row.get::<_, Option<String>>(0),
+        )
+        .ok()
+        .flatten()
+        .map_or("agent".to_string(), |bot| format!("bot:{bot}"));
     append(
         conn,
         project_path,
         task_id,
         kind,
-        "agent",
+        &author,
         Some(trimmed),
         None,
         phase,
@@ -411,6 +421,17 @@ mod tests {
         assert_eq!(thread.len(), 1);
         assert_eq!(thread[0].kind, "outcome");
         assert_eq!(thread[0].body.as_deref(), Some("finished"));
+        assert_eq!(thread[0].author, "agent");
+    }
+
+    #[test]
+    fn a_bots_task_records_its_turns_as_the_bot() {
+        let (conn, task_id) = db_with_task();
+        conn.execute("UPDATE tasks SET bot_id = 'b1' WHERE id = ?1", [task_id])
+            .expect("assign");
+        record_outcome(&conn, PROJECT, task_id, Some("Implementing"), "done").expect("record");
+        let thread = list_comments(&conn, PROJECT, task_id).expect("list");
+        assert_eq!(thread[0].author, "bot:b1");
     }
 
     /// A reviewer killed by a session limit once had the error filed as its verdict.
