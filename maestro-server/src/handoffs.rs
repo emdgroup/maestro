@@ -66,7 +66,10 @@ const MAX_PER_HOUR: i32 = 6;
 const BRIEF_CAP: usize = 8_000;
 
 const COLUMNS: &str = "id, project_path, bot_id, from_bot_id, task_id, brief, status, run_id,
-    reply, depth, created_at, finished_at";
+    reply, depth, created_at, finished_at, from_session";
+
+/// The session's turns sent with a mention are cut to this: enough to say what is going on.
+const CONTEXT_CAP: usize = 6_000;
 
 fn status_str(status: HandoffStatus) -> &'static str {
     match status {
@@ -96,6 +99,7 @@ fn from_row(row: &rusqlite::Row) -> rusqlite::Result<Handoff> {
         depth: row.get("depth")?,
         created_at: row.get("created_at")?,
         finished_at: row.get("finished_at")?,
+        from_session: row.get("from_session")?,
     })
 }
 
@@ -120,8 +124,11 @@ pub struct NewHandoff<'a> {
     pub depth: i32,
     /// The hand-off the sending bot was doing.
     pub parent_id: Option<i32>,
-    /// The sending bot's chat, when it handed this off from one rather than from a run or task.
+    /// The sending bot's chat, when it handed this off from one rather than from a run or task,
+    /// or the user's session the bot was mentioned in.
     pub from_session: Option<&'a str>,
+    /// The last turns of the user's session it was mentioned in, as text.
+    pub context: Option<&'a str>,
 }
 
 /// Record a hand-off, working, before its run starts. `project_path` is canonical.
@@ -212,8 +219,14 @@ pub fn changed(project_path: String) -> ServerResponse {
     ServerResponse::HandOffsChanged(ProjectRef { project_path })
 }
 
-/// The run's payload: the brief, who gave it, and the task it is about, fenced as data.
-fn payload(conn: Option<&Connection>, handoff: &Handoff, from: &str) -> String {
+/// The run's payload: the brief, who gave it, the task it is about and the turns of the session
+/// it was asked in, fenced as data.
+fn payload(
+    conn: Option<&Connection>,
+    handoff: &Handoff,
+    from: &str,
+    context: Option<&str>,
+) -> String {
     let mut text = format!("From: {from}\n");
     let task = handoff.task_id.and_then(|task_id| {
         let conn = conn?;
@@ -255,6 +268,12 @@ fn payload(conn: Option<&Connection>, handoff: &Handoff, from: &str) -> String {
             ));
         }
     }
+    if let Some(context) = context.map(str::trim).filter(|c| !c.is_empty()) {
+        let context: String = context.chars().take(CONTEXT_CAP).collect();
+        text.push_str(&format!(
+            "The session you were mentioned in, latest last:\n{context}\n"
+        ));
+    }
     text.push_str(&format!("Brief:\n{}", handoff.brief));
     format!("<handoff>\n{text}\n</handoff>")
 }
@@ -282,8 +301,8 @@ pub async fn hand_off(
         (create(&conn, &project_path, new)?, from)
     };
     let payload = match spawner.project_store {
-        Some(projects) => payload(Some(&*projects.lock().await), &handoff, &from),
-        None => payload(None, &handoff, &from),
+        Some(projects) => payload(Some(&*projects.lock().await), &handoff, &from, new.context),
+        None => payload(None, &handoff, &from, new.context),
     };
     let stdout = spawner.stdout;
     let started = crate::automation_runner::start(
@@ -651,6 +670,7 @@ async fn from_bot(
         depth,
         parent_id: parent.map(|parent| parent.id),
         from_session: from_session.as_deref(),
+        context: None,
     };
     let handoff = hand_off(store, &sender.project_path, &new, spawner).await?;
     Ok(format!(
@@ -716,11 +736,11 @@ fn reply_note(handoff: &Handoff, to: &str) -> String {
 
 /// The bots' hand-offs that ended without their sender being told, marked told: each with the
 /// receiving bot's name and the chat it was handed off from.
-fn take_owed(conn: &Connection) -> Result<Vec<(Handoff, String, Option<String>)>, String> {
+fn take_owed(conn: &Connection) -> Result<Vec<(Handoff, String)>, String> {
     let owed = "from_bot_id IS NOT NULL AND status != 'working' AND delivered_at IS NULL";
     let mut statement = conn
         .prepare(&format!(
-            "SELECT {COLUMNS}, from_session,
+            "SELECT {COLUMNS},
                     (SELECT name FROM bots WHERE bots.id = handoffs.bot_id) AS to_name
                FROM handoffs WHERE {owed}"
         ))
@@ -731,7 +751,6 @@ fn take_owed(conn: &Connection) -> Result<Vec<(Handoff, String, Option<String>)>
                 from_row(row)?,
                 row.get::<_, Option<String>>("to_name")?
                     .unwrap_or_else(|| "A bot".to_string()),
-                row.get("from_session")?,
             ))
         })
         .and_then(|rows| rows.collect::<rusqlite::Result<Vec<_>>>())
@@ -762,12 +781,16 @@ pub async fn deliver_owed(store: &Store, sessions: &SessionMap, spawner: Spawner
         spawn_result_tx,
         project_store,
     } = spawner;
-    for (handoff, to, from_session) in owed {
+    for (handoff, to) in owed {
         let Some(from) = handoff.from_bot_id.as_deref() else {
             continue;
         };
         let note = reply_note(&handoff, &to);
-        if let Some(session) = from_session.as_deref().and_then(|id| sessions.get(id)) {
+        if let Some(session) = handoff
+            .from_session
+            .as_deref()
+            .and_then(|id| sessions.get(id))
+        {
             if session
                 .cmd_tx
                 .send(SessionCommand::Prompt(note.clone()))
@@ -916,9 +939,13 @@ mod tests {
             ..NewHandoff::default()
         };
         let handoff = create(&conn, "/p", &new).unwrap();
-        let text = payload(None, &handoff, "the user");
+        let text = payload(None, &handoff, "the user", None);
         assert!(text.starts_with("<handoff>\nFrom: the user\n"));
         assert!(text.ends_with("Brief:\ncheck CI\n</handoff>"));
+        let text = payload(None, &handoff, "the user", Some("User: is CI red?\n"));
+        assert!(text.ends_with(
+            "The session you were mentioned in, latest last:\nUser: is CI red?\nBrief:\ncheck CI\n</handoff>"
+        ));
     }
 
     fn bot(id: &str, name: &str) -> Bot {
@@ -1058,18 +1085,21 @@ mod tests {
             ..NewHandoff::default()
         };
         let handoff = create(&conn, "/p", &new).unwrap();
-        create(
+        // A mention in the user's session: its reply is a card there, never a prompt.
+        let mentioned = create(
             &conn,
             "/p",
             &NewHandoff {
                 bot_id: "notes",
                 brief: "from the user",
+                from_session: Some("session-9"),
                 ..NewHandoff::default()
             },
         )
         .unwrap();
         assert!(take_owed(&conn).unwrap().is_empty(), "nothing has ended");
         finish(&conn, handoff.id, HandoffStatus::Replied, "Drafted.").unwrap();
+        finish(&conn, mentioned.id, HandoffStatus::Replied, "Done.").unwrap();
         let owed = take_owed(&conn).unwrap();
         assert_eq!(
             owed.len(),
@@ -1077,7 +1107,7 @@ mod tests {
             "the user's hand-off is not a bot's to be told"
         );
         assert_eq!(
-            (owed[0].1.as_str(), owed[0].2.as_deref()),
+            (owed[0].1.as_str(), owed[0].0.from_session.as_deref()),
             ("Notes", Some("chat-1"))
         );
         let note = reply_note(&owed[0].0, &owed[0].1);

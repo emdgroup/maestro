@@ -304,6 +304,10 @@ pub struct Handoff {
     pub created_at: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub finished_at: Option<String>,
+    /// The session it was handed off from: the sending bot's chat, which gets the reply while it
+    /// is open, or the user's session a bot was mentioned in, which shows the reply as a card.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_session: Option<String>,
 }
 
 /// Give a bot work, from the user.
@@ -314,6 +318,12 @@ pub struct HandOffRequest {
     pub brief: String,
     #[serde(default)]
     pub task_id: Option<i32>,
+    /// The session the bot was mentioned in, whose transcript shows the reply.
+    #[serde(default)]
+    pub session_id: Option<String>,
+    /// That session's last turns as text, since the bot cannot read another agent's transcript.
+    #[serde(default)]
+    pub context: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq)]

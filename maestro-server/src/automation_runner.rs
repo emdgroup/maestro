@@ -69,6 +69,8 @@ pub async fn answer(
                 bot_id: &req.bot_id,
                 task_id: req.task_id,
                 brief: &req.brief,
+                from_session: req.session_id.as_deref(),
+                context: req.context.as_deref(),
                 ..Default::default()
             };
             let handed = crate::handoffs::hand_off(store, &req.project_path, &new, spawner).await;

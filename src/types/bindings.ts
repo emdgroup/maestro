@@ -501,7 +501,7 @@ export const commands = {
 	/** Dismiss one, so the bot's next look-around is told never to suggest it again. */
 	dismissSuggestion: (projectId: number, suggestionId: number, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("dismiss_suggestion", { projectId, suggestionId }, options)),
 	/** Give a bot work: one run of it. With a task, the bot's reply is written into the task's thread. */
-	handOff: (projectId: number, botId: string, brief: string, taskId: number | null, options?: InvokeOptions) => typedError<Handoff, string>(__TAURI_INVOKE("hand_off", { projectId, botId, brief, taskId }, options)),
+	handOff: (projectId: number, botId: string, brief: string, taskId: number | null, sessionId: string | null, context: string | null, options?: InvokeOptions) => typedError<Handoff, string>(__TAURI_INVOKE("hand_off", { projectId, botId, brief, taskId, sessionId, context }, options)),
 	/** The project's hand-offs still working and those finished in the last week, newest first. */
 	listHandOffs: (projectId: number, options?: InvokeOptions) => typedError<Handoff[], string>(__TAURI_INVOKE("list_hand_offs", { projectId }, options)),
 	/** Cancel a hand-off still working, and stop its run. */
@@ -2250,6 +2250,11 @@ export type Handoff = {
 	depth: number,
 	created_at: string,
 	finished_at?: string | null,
+	/**
+	 *  The session it was handed off from: the sending bot's chat, which gets the reply while it
+	 *  is open, or the user's session a bot was mentioned in, which shows the reply as a card.
+	 */
+	from_session?: string | null,
 };
 
 /**  Where a hand-off stands. */

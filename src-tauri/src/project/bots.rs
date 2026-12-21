@@ -128,6 +128,8 @@ pub async fn hand_off(
     bot_id: String,
     brief: String,
     task_id: Option<i32>,
+    session_id: Option<String>,
+    context: Option<String>,
 ) -> Result<maestro_protocol::Handoff, String> {
     let (connection_key, project_path) = target(&app_state, project_id).await?;
     query_via_server(
@@ -138,6 +140,8 @@ pub async fn hand_off(
             bot_id,
             brief,
             task_id,
+            session_id,
+            context,
         }),
         reply!(ServerResponse::HandOffOk(handoff) => handoff),
     )

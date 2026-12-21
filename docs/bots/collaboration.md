@@ -238,7 +238,9 @@ Protocol: `HandOff`, `ListHandOffs` and `CancelHandOff` requests, `HandOffsChang
 - **No team notes.** Sync, when it comes (C), is the colleagues section in the preamble only.
 - **Guardrails as proposed**: depth 3, 3 open hand-offs per bot, 6 per pair of bots per hour, and
   Takes work from other bots on by default.
-- Questions 1 and 2 belong to phase D and stay open.
+- Questions 1 and 2 belong to phase D, and were decided before it (2026-12-21) as proposed: the
+  session's agent also gets the text left after the chip, and a bot's reply to a session mention
+  is a note card with Send to agent, never a prompt on its own.
 
 ## Phase A: build list
 
