@@ -197,7 +197,7 @@ export function ComposeBar({
       const newMention = { id: crypto.randomUUID(), displayName: basename(filePath), filePath };
       const before = value.slice(0, mentionAC.mentionTriggerOffset);
       const after = value.slice(textareaRef.current?.selectionStart ?? value.length);
-      const insertion = `@${basename} `;
+      const insertion = `@${newMention.displayName} `;
       const newValue = `${before}${insertion}${after.trimStart()}`;
       flushSync(() => {
         setValue(newValue);
