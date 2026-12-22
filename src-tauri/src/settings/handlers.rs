@@ -123,6 +123,27 @@ pub async fn save_connection_capacity(
     .await
 }
 
+/// Whether an agent's sessions on this connection are prompted again once a usage limit that
+/// stopped them resets, as its daemon stores it. `enabled` sets it; `None` only reads it.
+#[tauri::command]
+pub async fn agent_auto_resume(
+    app_state: State<'_, Arc<AppState>>,
+    connection: crate::acp::ConnectionKey,
+    agent_id: String,
+    enabled: Option<bool>,
+) -> Result<bool, String> {
+    query_via_server(
+        connection,
+        &app_state,
+        ServerRequest::AgentAutoResume(maestro_protocol::AgentAutoResumeRequest {
+            agent_id,
+            enabled,
+        }),
+        reply!(ServerResponse::AgentAutoResumeOk(enabled) => enabled),
+    )
+    .await
+}
+
 /// Carry this connection's limit from the app's `connection_settings` row, where builds before the
 /// daemon kept it, into a daemon never told one. Once: after it the daemon has a stored setting.
 pub(crate) async fn seed_connection_capacity(

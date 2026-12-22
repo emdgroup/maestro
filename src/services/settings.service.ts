@@ -23,6 +23,8 @@ export const settingsQueryKeys = {
   logDirectory: () => [...settingsQueryKeys.base, "logDirectory"] as const,
   connectionCapacity: (connection: ConnectionKey) =>
     [...settingsQueryKeys.base, "connectionCapacity", connectionKeyStr(connection)] as const,
+  agentAutoResume: (connection: ConnectionKey, agentId: string) =>
+    [...settingsQueryKeys.base, "agentAutoResume", connectionKeyStr(connection), agentId] as const,
   autoMode: (projectId: number | null) =>
     [...settingsQueryKeys.base, "autoMode", projectId] as const,
   loopWaitCap: (projectId: number | null) =>
@@ -97,6 +99,36 @@ export function useSaveConnectionCapacity() {
       });
     },
     onError: createErrorToastHandler("Failed to save the agent limit"),
+  });
+}
+
+/**
+ * Whether an agent's sessions on a connection are prompted again once the usage limit that stopped
+ * them resets. Kept by the connection's daemon, on until turned off.
+ */
+export function useAgentAutoResume(connection: ConnectionKey, agentId: string) {
+  return useQuery({
+    queryKey: settingsQueryKeys.agentAutoResume(connection, agentId),
+    queryFn: () => api.agentAutoResume(connection, agentId, null),
+  });
+}
+
+export function useSetAgentAutoResume() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      connection,
+      agentId,
+      enabled,
+    }: {
+      connection: ConnectionKey;
+      agentId: string;
+      enabled: boolean;
+    }) => api.agentAutoResume(connection, agentId, enabled),
+    onSuccess: (enabled, { connection, agentId }) => {
+      queryClient.setQueryData(settingsQueryKeys.agentAutoResume(connection, agentId), enabled);
+    },
+    onError: createErrorToastHandler("Failed to save auto-resume"),
   });
 }
 

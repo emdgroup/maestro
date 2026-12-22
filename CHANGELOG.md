@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1](https://github.com/emdgroup/maestro/compare/v1.0.0...v1.0.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **execution:** reopen the side panel after the window was resized ([#694](https://github.com/emdgroup/maestro/issues/694)) ([8631795](https://github.com/emdgroup/maestro/commit/8631795af2e875ebf8dbfb3eccc23396cd9d92e1))
+* **integration:** keep Azure DevOps cloud requests on HTTPS ([1cc42f0](https://github.com/emdgroup/maestro/commit/1cc42f03aedf7b5a1b00e255085aacab523f0163))
+
 ## [1.0.0](https://github.com/emdgroup/maestro/compare/v0.49.0...v1.0.0) (2026-12-09)
 
 

@@ -33,9 +33,15 @@ export function useSidePanelState({
   // A brand new session has nothing to show in the panel — start out of the way.
   const [sidePanelCollapsed, setSidePanelCollapsed] = useState(true);
   const sidePanelElementRef = useRef<HTMLDivElement>(null);
+  const streamPanelElementRef = useRef<HTMLDivElement>(null);
   const sidePanelRef = usePanelRef();
   const groupElementRef = useRef<HTMLDivElement>(null);
   const manuallyCollapsedRef = useRef(false);
+  /**
+   * The panel's last expanded size, in percent, for when expand() cannot restore it. Starts at
+   * the panel's `defaultSize` in AgentActivityPanel; only recorded while the group has a width.
+   */
+  const expandedSizeRef = useRef(40);
   const didMountRef = useRef(false);
   const [maximized, setMaximized] = useState(false);
   const [sidePanelPlan, setSidePanelPlan] = useState<{
@@ -56,22 +62,40 @@ export function useSidePanelState({
     const panel = sidePanelRef.current;
     const needsSync = panel != null && panel.isCollapsed() !== sidePanelCollapsed;
 
-    const el = sidePanelElementRef.current;
-    if (el && needsSync && didMountRef.current) el.style.transition = "flex-grow 200ms ease";
+    // Both panels animate: their flex-grow values are fractions of the group, and while one moves
+    // alone they sum to less than 1 on expand, which leaves a gap the side panel visibly fills.
+    const els = [sidePanelElementRef.current, streamPanelElementRef.current];
+    if (needsSync && didMountRef.current) {
+      for (const el of els) if (el) el.style.transition = "flex-grow 200ms ease";
+    }
     didMountRef.current = true;
 
     if (needsSync) {
-      if (sidePanelCollapsed) panel.collapse();
-      else panel.expand();
+      if (sidePanelCollapsed) {
+        if (groupElementRef.current?.clientWidth) {
+          expandedSizeRef.current = panel.getSize().asPercentage;
+        }
+        panel.collapse();
+      } else {
+        panel.expand();
+        // ponytail: react-resizable-panels 4.25.1+ overwrites the size expand() restores when the
+        // group is resized while the panel is collapsed (the collapsed percentage moves, and it
+        // records the old one as the pre-collapse size), so expand() lands back on collapsed.
+        // Drop this fallback once the library compares against the previous constraints.
+        if (panel.isCollapsed()) {
+          panel.resize(`${expandedSizeRef.current}%`);
+        }
+      }
     }
 
-    const cleanup = setTimeout(() => {
-      if (sidePanelElementRef.current) sidePanelElementRef.current.style.transition = "";
-    }, 220);
+    const clearTransitions = () => {
+      for (const el of els) if (el) el.style.transition = "";
+    };
+    const cleanup = setTimeout(clearTransitions, 220);
     setScrollRestoreToken((v) => v + 1);
     return () => {
       clearTimeout(cleanup);
-      if (el) el.style.transition = "";
+      clearTransitions();
     };
   }, [sidePanelCollapsed, sidePanelRef, setScrollRestoreToken]);
 
@@ -135,7 +159,6 @@ export function useSidePanelState({
   // very large, are pinned at the width they end at, so they are laid out once when the sweep
   // starts and every frame after that reuses the layout. Nothing fades: the agent pane and the
   // panel are frosted glass, and opacity below 1 would turn the blur behind them off.
-  const streamPanelElementRef = useRef<HTMLDivElement>(null);
   const sweepNextRef = useRef(false);
 
   function handleMaximizedChange(v: boolean) {

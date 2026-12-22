@@ -57,6 +57,7 @@ pub fn create_builder() -> Builder<tauri::Wry> {
         crate::settings::handlers::save_settings,
         crate::settings::handlers::get_connection_capacity,
         crate::settings::handlers::save_connection_capacity,
+        crate::settings::handlers::agent_auto_resume,
         crate::settings::handlers::get_auto_mode,
         crate::settings::handlers::set_auto_mode,
         crate::settings::handlers::get_loop_wait_cap,

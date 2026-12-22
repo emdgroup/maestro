@@ -448,9 +448,12 @@ function DirContents({
         if (entry.is_dir) {
           const isExpanded = expandedFolders.has(childAbsolute);
           // The target and every folder above it, so the path down to it reads at a glance.
+          // So is every folder above the open file, collapsed or not, and whatever folder was
+          // clicked since: the way back to what is on screen never goes dark.
           const isFolderSelected =
             selectedFolder === childAbsolute ||
-            (selectedFolder?.startsWith(`${childAbsolute}/`) ?? false);
+            (selectedFolder?.startsWith(`${childAbsolute}/`) ?? false) ||
+            (selectedFile?.startsWith(`${childRelative}/`) ?? false);
           return (
             <div key={entry.name}>
               <button

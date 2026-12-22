@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DragDropProvider, PointerSensor } from "@dnd-kit/react";
 import { PointerActivationConstraints } from "@dnd-kit/dom";
-import { PanelLeft, FilePlus, FolderPlus, Eye, EyeOff, FileText, Columns2 } from "lucide-react";
+import {
+  PanelLeft,
+  FilePlus,
+  FolderPlus,
+  Eye,
+  EyeOff,
+  FileText,
+  Columns2,
+  LocateFixed,
+} from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Spinner } from "@/ui/spinner";
@@ -184,6 +193,8 @@ export function WorkspaceFilesPanel({
     deleteTarget,
     setDeleteTarget,
     handleRefresh,
+    canRevealSelected,
+    revealSelected,
     handleTreeAction,
     createInTarget,
     handleNameConfirm,
@@ -322,6 +333,13 @@ export function WorkspaceFilesPanel({
           onClick={() => setShowHidden((v) => !v)}
         >
           {showHidden ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
+        </ToolbarButton>
+        <ToolbarButton
+          label="Reveal open file"
+          disabled={!canRevealSelected}
+          onClick={revealSelected}
+        >
+          <LocateFixed className="size-3.5" />
         </ToolbarButton>
       </div>
       <LazyFileTree

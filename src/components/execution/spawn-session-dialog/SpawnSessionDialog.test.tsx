@@ -7,6 +7,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 
 const loadAcp = vi.hoisted(() => vi.fn());
 const spawnAcp = vi.hoisted(() => vi.fn());
+const spawnTerminal = vi.hoisted(() => vi.fn());
 
 vi.mock("@/services/execution.service", () => ({
   // A real agent, so the dialog does not fall back to a terminal session — which forces the
@@ -16,7 +17,7 @@ vi.mock("@/services/execution.service", () => ({
     isLoading: false,
   }),
   useSpawnAcpSessionMutation: () => ({ mutate: spawnAcp, isPending: false }),
-  useSpawnInteractiveExecutionMutation: () => ({ mutate: vi.fn(), isPending: false }),
+  useSpawnInteractiveExecutionMutation: () => ({ mutate: spawnTerminal, isPending: false }),
   useLoadAcpSessionMutation: () => ({ mutate: loadAcp, isPending: false }),
 }));
 
@@ -138,6 +139,51 @@ describe("SpawnSessionDialog files session", () => {
   it("is not offered when resuming a conversation", () => {
     renderDialog(undefined, { agentId: "claude-acp", acpSessionId: "abc" });
     expect(screen.queryByRole("button", { name: /files/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("SpawnSessionDialog terminal session", () => {
+  /**
+   * The main worktree is matched to the project by path, and git spells that path its own way
+   * (`C:/repo` for a stored `C:\repo`). With no match the button stayed disabled, because the
+   * terminal used to need the main worktree's branch to find where to start.
+   */
+  it("starts in the repository directory when no main worktree matches its path", async () => {
+    spawnTerminal.mockClear();
+    renderDialog();
+
+    fireEvent.click(screen.getByRole("button", { name: /terminal/i }));
+    const start = screen.getByRole("button", { name: /start session/i });
+    expect(start).toBeEnabled();
+    fireEvent.click(start);
+
+    await waitFor(() => expect(spawnTerminal).toHaveBeenCalled());
+    expect(spawnTerminal.mock.calls[0]![0]).toMatchObject({ cwd: "C:/repo" });
+  });
+
+  /**
+   * An untracked worktree on a detached HEAD reports its branch as "unknown", which the backend's
+   * lookup by branch could never find. The path is what the user picked, so it is what is sent.
+   */
+  it("starts in a detached untracked worktree by its path", async () => {
+    spawnTerminal.mockClear();
+    const detached = {
+      ...worktree(),
+      id: null,
+      is_orphan: true,
+      branch_name: "unknown",
+      detached_at: "1a2b3c4",
+      path: "C:/repo/.claude/worktrees/elsewhere",
+    };
+    renderDialog({ workspaceMode: "ReuseWorkspace", worktree: detached }, undefined, [detached]);
+
+    fireEvent.click(screen.getByRole("button", { name: /terminal/i }));
+    fireEvent.click(screen.getByRole("button", { name: /start session/i }));
+
+    await waitFor(() => expect(spawnTerminal).toHaveBeenCalled());
+    expect(spawnTerminal.mock.calls[0]![0]).toMatchObject({
+      cwd: "C:/repo/.claude/worktrees/elsewhere",
+    });
   });
 });
 

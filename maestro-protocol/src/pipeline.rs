@@ -88,6 +88,14 @@ pub struct OpenAgentGateRequest {
     pub agent_id: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AgentAutoResumeRequest {
+    pub agent_id: String,
+    /// The new value, or `None` to read it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
+}
+
 /// Run one stage of a task: claim it, make or reuse its worktree, spawn the role's agent and send
 /// the prompt.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

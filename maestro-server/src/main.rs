@@ -336,6 +336,24 @@ const AUTOMATION_TICK: std::time::Duration = std::time::Duration::from_secs(60);
 /// `session/close` is what leaves the agent holding a transcript that `session/load` can replay.
 /// An agent that does not support `session/load` loses that transcript here; reaping uniformly is
 /// the accepted cost of not keeping an unbounded number of agent processes alive.
+/// Prompt the sessions a usage limit stopped whose agent's gate has opened. Runs on the idle sweep's
+/// minute, so a session resumes within a minute of its limit resetting.
+async fn resume_due_sessions(sessions: &SessionMap, store: &project_store::Store) {
+    let due = agent_gate::take_due(&*store.lock().await, chrono::Utc::now());
+    for session_id in due {
+        let Some(session) = sessions.get(&session_id) else {
+            continue;
+        };
+        let prompt = sessions::SessionCommand::Prompt(agent_gate::RESUME_PROMPT.to_string());
+        if session.cmd_tx.send(prompt).await.is_ok() {
+            send_diag(
+                "info",
+                format!("[gate] resumed session={session_id} after its usage limit"),
+            );
+        }
+    }
+}
+
 async fn reap_idle_sessions(
     sessions: &mut SessionMap,
     agent_connections: &SharedAgentConnections,
@@ -354,7 +372,9 @@ async fn reap_idle_sessions(
                 .turn_active
                 .load(std::sync::atomic::Ordering::SeqCst)
             || subagents::working(session_id) > 0
-            || asks::waiting(session_id);
+            || asks::waiting(session_id)
+            // Waiting for its usage limit to reset, to be prompted again.
+            || agent_gate::is_waiting(session_id);
         if busy {
             session.idle_marked = false;
         } else if session.idle_marked {
@@ -837,6 +857,9 @@ async fn run_server(
             }
 
             _ = reap_interval.tick() => {
+                if let Some(store) = project_store.as_ref() {
+                    resume_due_sessions(&sessions, store).await;
+                }
                 Box::pin(reap_idle_sessions(
                     &mut sessions,
                     &agent_connections,
@@ -949,6 +972,19 @@ async fn run_server(
                         &ended.stop_reason,
                         chrono::Utc::now(),
                     );
+                    // A task waits on the gate through the drain and a run is over; any other
+                    // session is prompted again once the gate opens.
+                    let in_run = match automation_store.as_ref() {
+                        Some(runs) => automations::run_for_session(
+                            &*runs.lock().await,
+                            &ended.session_id,
+                        )
+                        .is_some(),
+                        None => false,
+                    };
+                    if limited_until.is_some() && task.is_none() && !in_run {
+                        agent_gate::wait(&conn, &ended.session_id, &session.agent_id);
+                    }
                 }
                 let task_binding = ending.and_then(task_turn::task_of);
                 let role = ending.and_then(task_turn::role_of);

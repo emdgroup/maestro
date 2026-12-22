@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useWorktreeDiffStatsQuery } from "@/services/worktree.service";
 import { useAcpSessionMeta } from "@/services/execution.service";
+import { useIsGitRepo } from "@/store/projectStore";
 import { fileCountFrom } from "@/components/execution/diff/useReviewItems";
 import type { DiffTarget } from "@/types/bindings";
 
@@ -18,8 +19,14 @@ const UNCOMMITTED_TARGET: DiffTarget = { type: "Head" };
  *
  * `changedFilesCount` is `null` until the first fetch settles, which lets the tab logic
  * treat a resumed session's pre-existing diff as a baseline rather than a new change.
+ *
+ * A non-git project has no diff to ask for: every `git diff` would fail, and the Changes card
+ * would flicker in as "Changes unavailable". Sessions are scoped to the selected project, so its
+ * flag is this session's too. With no `cwd` neither query runs, and nothing polls or refetches.
  */
-export function useSessionDiffStats(sessionId: string, poll: boolean) {
+export function useSessionDiffStats(sessionId: string, onScreen: boolean) {
+  const isGitRepo = useIsGitRepo();
+  const poll = onScreen && isGitRepo;
   // Polled, unlike every other caller of this hook: the answer carries whether the session's start
   // commit is still reachable, and a rebase or amend can orphan it mid-session. 30s rather than the
   // 10s below because that is the only field that moves and re-asking costs a `git cat-file` that
@@ -30,7 +37,7 @@ export function useSessionDiffStats(sessionId: string, poll: boolean) {
 
   const startSha = sessionMeta?.session_start_sha ?? null;
   const projectId = sessionMeta?.project_id ?? null;
-  const cwd = sessionMeta?.cwd ?? null;
+  const cwd = isGitRepo ? (sessionMeta?.cwd ?? null) : null;
 
   // Memoized because it is part of a query key: a fresh object literal each render would be a
   // fresh key each render.
