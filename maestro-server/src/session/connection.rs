@@ -642,24 +642,20 @@ fn push_stderr_line(tail: &mut VecDeque<String>, line: &str) {
     tail.push_back(line.chars().take(STDERR_LINE_CHARS).collect());
 }
 
-/// Why `initialize` failed. An agent that dies first only shows up here as a closed transport, so
-/// the reason is whatever it printed on the way out.
-async fn initialize_error(
-    error: &acp::Error,
-    stderr: Option<(StderrTail, tokio::task::JoinHandle<()>)>,
-) -> String {
-    if acp::is_incoming_transport_closed(error) {
-        if let Some((tail, reader)) = stderr {
-            // stdout can close before the last of stderr is read. Bounded, because a process the
-            // agent left behind can hold the pipe open.
-            let _ = tokio::time::timeout(std::time::Duration::from_secs(1), reader).await;
-            let lines: Vec<String> = tail.lock().unwrap().iter().cloned().collect();
-            if !lines.is_empty() {
-                return format!("the agent exited during startup:\n{}", lines.join("\n"));
-            }
+/// What to report for an agent that went away before it was ready. The transport only knows that it
+/// closed, so the reason is whatever the agent printed on the way out.
+async fn startup_exit_message(stderr: Option<(StderrTail, tokio::task::JoinHandle<()>)>) -> String {
+    let mut message = "the agent exited during startup".to_string();
+    if let Some((tail, reader)) = stderr {
+        // stdout can close before the last of stderr is read. Bounded, because a process the agent
+        // left behind can hold the pipe open.
+        let _ = tokio::time::timeout(std::time::Duration::from_secs(1), reader).await;
+        for (i, line) in tail.lock().unwrap().iter().enumerate() {
+            message.push_str(if i == 0 { ":\n" } else { "\n" });
+            message.push_str(line);
         }
     }
-    format!("ACP initialize failed: {error}")
+    message
 }
 
 /// Spawn an agent process and run `initialize` only — no session created yet.
@@ -764,8 +760,16 @@ pub(crate) async fn pre_initialize_agent(
                     .await;
                 let init_response = match init_result {
                     Ok(resp) => resp,
+                    // Dropping `ready_tx` reports the exit. A write that hits the dead agent's
+                    // stdin drops this whole future instead, so both ends arrive the same way.
+                    Err(e)
+                        if acp::is_incoming_transport_closed(&e)
+                            || acp::is_connection_terminated(&e) =>
+                    {
+                        return Err(e);
+                    }
                     Err(e) => {
-                        let _ = ready_tx.send(Err(initialize_error(&e, stderr).await));
+                        let _ = ready_tx.send(Err(format!("ACP initialize failed: {}", e)));
                         return Ok(());
                     }
                 };
@@ -901,7 +905,7 @@ pub(crate) async fn pre_initialize_agent(
             let _ = send_response(
                 &stdout,
                 &ServerResponse::Error(ErrorResponse {
-                    message: "ACP pre-initialize connection task exited unexpectedly".to_string(),
+                    message: startup_exit_message(stderr).await,
                     session_id: None,
                 }),
             )
