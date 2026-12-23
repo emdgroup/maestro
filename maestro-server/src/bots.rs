@@ -183,7 +183,7 @@ pub fn save(conn: &Connection, project_path: &str, bot: &Bot) -> Result<Bot, Str
         return Err("A bot needs a name".to_string());
     }
     if bot.title.trim().is_empty() {
-        return Err("A bot needs a title".to_string());
+        return Err("A bot needs a role".to_string());
     }
     if bot.agent_id.trim().is_empty() {
         return Err("A bot needs an agent".to_string());

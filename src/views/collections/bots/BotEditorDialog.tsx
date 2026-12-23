@@ -201,15 +201,15 @@ export function BotFields({
       )}
 
       <label className="block space-y-1">
-        <span className="field-label">Title</span>
+        <span className="field-label">Role</span>
         <Input
           value={bot.title}
-          placeholder="PR reviewer"
           onChange={(e) => onChange({ title: e.target.value })}
           className="h-8 text-xs"
         />
         <span className="block text-[11px] text-muted-foreground/70">
-          Its role, shown when its face is hovered. Other bots can hand it work by it.
+          What it does, such as &ldquo;PR reviewer&rdquo;. Shown when its face is hovered, and other
+          bots can hand it work by it.
         </span>
       </label>
 

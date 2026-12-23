@@ -28,6 +28,9 @@ export function moodOfActivity(info: SessionActivityInfo | undefined): BotMood {
   }
 }
 
+/** The mood of a bot the user has selected: idle, but not asleep in front of them. */
+export const awake = (mood: BotMood): BotMood => (mood === "idle" ? "awake" : mood);
+
 /** Which mood wins when a bot has several sessions: the one most worth a look. */
 const PRIORITY: BotMood[] = ["waiting", "working", "thinking", "failed", "done", "idle"];
 

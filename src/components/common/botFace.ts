@@ -12,9 +12,17 @@
  * the face is still, as it is in a conversation.
  */
 
-export type BotMood = "idle" | "working" | "thinking" | "waiting" | "done" | "failed";
+export type BotMood = "idle" | "awake" | "working" | "thinking" | "waiting" | "done" | "failed";
 
-export const BOT_MOODS: BotMood[] = ["idle", "working", "thinking", "waiting", "done", "failed"];
+export const BOT_MOODS: BotMood[] = [
+  "idle",
+  "awake",
+  "working",
+  "thinking",
+  "waiting",
+  "done",
+  "failed",
+];
 
 const INK = "#2a2238";
 /** Ink on what stands off the body (stalks, hats, propeller), so a dark theme can lighten it. */
@@ -364,6 +372,8 @@ function eyesAndBrows(f: Face, b: Body, xs: number[], mood: BotMood | null): str
           ? ""
           : each((x) => `<path d="M${r(x - 1.6)} ${y - 3.7}q1.6-1.2 3.2 0" ${stroke}/>`))
       );
+    case "awake":
+      return visor + blink(each((x) => openEye(f, x, y)));
     case "working":
       return visor + blink(each((x) => openEye(f, x, y + 0.4))) + brows(3.3, 0.5);
     case "thinking":
@@ -392,7 +402,8 @@ function mouthOf(f: Face, m: number, mood: BotMood | null): string {
     );
   switch (f.mouth) {
     case "cat":
-      return `<path d="M14 ${m}q1 1.1 2 0q1 1.1 2 0" ${stroke}/>`;
+      // Wide, deep and thin, or at a row's size its two curves blur into a dash.
+      return `<path d="M13 ${m}q1.5 2.5 3 0q1.5 2.5 3 0" stroke="${INK}" stroke-width=".8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
     case "o":
       return `<ellipse cx="16" cy="${m + 0.2}" rx=".8" ry=".95" fill="${INK}"/>`;
     case "tiny":

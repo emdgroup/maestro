@@ -31,8 +31,9 @@
   }
 }
 
-/* Idle: asleep, breathing, z's drifting up. */
-[data-mood="idle"] .bf-body {
+/* Idle: asleep, breathing, z's drifting up. Awake is idle with its eyes open, while selected. */
+[data-mood="idle"] .bf-body,
+[data-mood="awake"] .bf-body {
   animation: bf-breathe 3.6s ease-in-out infinite;
 }
 @keyframes bf-breathe {

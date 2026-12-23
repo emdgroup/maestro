@@ -55,7 +55,7 @@ import { useAgentProfilesQuery } from "@/services/project.service";
 import { useAutomationRunsQuery } from "@/services/automation.service";
 import { useAsksQuery, useBotsQuery } from "@/services/bot.service";
 import { BotAvatar, LiveBotAvatar } from "@/components/common/BotAvatar";
-import { moodOfActivity } from "@/hooks/useBotMood";
+import { awake, moodOfActivity } from "@/hooks/useBotMood";
 import { ACTIVITY_DOT } from "@/components/execution/shared/activityStatus";
 import { ElapsedTime } from "@/components/execution/shared/ElapsedTime";
 import { useNavigate } from "@/store/navigationStore";
@@ -99,9 +99,17 @@ function getStatusLabelClass(activityInfo: SessionActivityInfo | undefined): str
   }
 }
 
-function getAvatarRingClass(activityInfo: SessionActivityInfo | undefined): string | null {
+/**
+ * The ring around a session's avatar. While an agent is busy it is a filled square that the opaque
+ * icon covers. A bot's face has nothing behind it and plays being busy itself, so it goes without.
+ */
+function getAvatarRingClass(
+  activityInfo: SessionActivityInfo | undefined,
+  isBot = false,
+): string | null {
   if (!activityInfo) return null;
   const { status, seen } = activityInfo;
+  if (isBot && (status === "thinking" || status === "acting" || status === "spawning")) return null;
   switch (status) {
     case "thinking":
       return "av-ring av-ring-thinking";
@@ -205,7 +213,8 @@ const SessionRow = memo(function SessionRow({
   bot,
 }: SessionRowProps) {
   const activityInfo = useSessionActivity(session.session_id);
-  const ringClass = session.execution_mode === "acp" ? getAvatarRingClass(activityInfo) : null;
+  const ringClass =
+    session.execution_mode === "acp" ? getAvatarRingClass(activityInfo, bot != null) : null;
   const fullName =
     session.session_name ?? session.task_name ?? session.branch_name ?? "Interactive session";
   const groupLabel =
@@ -244,11 +253,20 @@ const SessionRow = memo(function SessionRow({
             <div className="pr-avatar-col flex items-center justify-center shrink-0">
               <div className="pr-avatar-wrap relative w-8 h-8 shrink-0">
                 {ringClass && <div className={ringClass} />}
-                <div className="pr-avatar-icon w-8 h-8 rounded-md overflow-hidden relative bg-card">
+                <div
+                  className={cn(
+                    "pr-avatar-icon w-8 h-8 rounded-md overflow-hidden relative",
+                    !bot && "bg-card",
+                  )}
+                >
                   {bot ? (
                     <BotAvatar
                       bot={bot}
-                      mood={moodOfActivity(activityInfo)}
+                      mood={
+                        isSelected
+                          ? awake(moodOfActivity(activityInfo))
+                          : moodOfActivity(activityInfo)
+                      }
                       className="size-8 rounded-md"
                     />
                   ) : session.execution_mode === "acp" && session.agent_id ? (
@@ -405,6 +423,9 @@ function RankSummary({ ranks }: { ranks: number[] }) {
 const DOCK_HEIGHT_KEY = "maestro.agents.botDockHeight";
 /** A bot's row and the dock's header, in pixels: the dock starts four rows tall. */
 const DOCK_ROW = 48;
+/** Room above and below the dock's rows, or the scrolling list cuts off the selected pill's shadow. */
+const DOCK_PAD_TOP = 6;
+const DOCK_PAD = DOCK_PAD_TOP + 10;
 const DOCK_HEADER = 36;
 
 /** What a bot is doing now, in a few words, from its most pressing session. */
@@ -440,7 +461,7 @@ function BotRow({
   onTalk: (bot: Bot) => void;
 }) {
   const navigate = useNavigate();
-  const ringClass = getAvatarRingClass(useSessionActivity(sessions[0]?.session_id));
+  const ringClass = getAvatarRingClass(useSessionActivity(sessions[0]?.session_id), true);
   const waiting = sessions.filter((s) => rankOf(s) === 0).length + asks;
   const busy = sessions.find((s) => rankOf(s) === 1);
   const status =
@@ -472,7 +493,12 @@ function BotRow({
           }}
         >
           {ringClass && <div className={ringClass} />}
-          <LiveBotAvatar bot={bot} projectId={projectId} className="relative size-8 rounded-md" />
+          <LiveBotAvatar
+            bot={bot}
+            projectId={projectId}
+            selected={selected}
+            className="relative size-8 rounded-md"
+          />
         </button>
       </div>
       <div className="session-text-col flex min-w-0 flex-1 items-center gap-1 pr-2">
@@ -527,7 +553,7 @@ function BotDock({
   const dockRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const [height, setHeight] = useState(
-    () => Number(localStorage.getItem(DOCK_HEIGHT_KEY)) || DOCK_ROW * 4,
+    () => Number(localStorage.getItem(DOCK_HEIGHT_KEY)) || DOCK_ROW * 4 + DOCK_PAD,
   );
   const startDrag = (e: React.PointerEvent) => {
     e.preventDefault();
@@ -542,7 +568,9 @@ function BotDock({
     );
     let next = startHeight;
     const move = (ev: PointerEvent) => {
-      next = Math.round(Math.min(Math.max(startHeight - (ev.clientY - startY), DOCK_ROW), room));
+      next = Math.round(
+        Math.min(Math.max(startHeight - (ev.clientY - startY), DOCK_ROW + DOCK_PAD), room),
+      );
       setHeight(next);
     };
     const up = () => {
@@ -584,12 +612,21 @@ function BotDock({
         </ListHeader>
       </ul>
       {open && (
-        <ul ref={listRef} className="relative overflow-y-auto pb-1" style={{ maxHeight: height }}>
+        <ul
+          ref={listRef}
+          className="relative overflow-y-auto"
+          style={{
+            maxHeight: height,
+            paddingTop: DOCK_PAD_TOP,
+            paddingBottom: DOCK_PAD - DOCK_PAD_TOP,
+          }}
+        >
           {/* The same glass pill the session list slides under its selected row. */}
           {selectedIndex >= 0 && (
             <motion.li
               aria-hidden
-              className="glass-pill absolute inset-x-1 top-0 h-12 rounded-xl"
+              className="glass-pill absolute inset-x-1 h-12 rounded-xl border border-accent/25!"
+              style={{ top: DOCK_PAD_TOP }}
               initial={false}
               animate={{ y: selectedIndex * DOCK_ROW }}
               transition={{ type: "spring", stiffness: 400, damping: 35 }}
@@ -922,7 +959,7 @@ export function AgentMonitor({
             // tooltip.
             <BotAvatar
               bot={asBot}
-              mood={moodOfActivity(selectedActivityInfo)}
+              mood={awake(moodOfActivity(selectedActivityInfo))}
               className="size-10 rounded-[11px]"
               hint={`${asBot.title} on ${
                 agentNames?.[session.agent_id ?? ""] ?? session.agent_id ?? "its agent"
@@ -1140,7 +1177,7 @@ export function AgentMonitor({
             {pillY != null && (
               <motion.div
                 aria-hidden
-                className="glass-pill absolute inset-x-1 top-1 h-12 rounded-xl"
+                className="glass-pill absolute inset-x-1 top-1 h-12 rounded-xl border border-accent/25!"
                 initial={false}
                 animate={{ y: pillY }}
                 transition={{ type: "spring", stiffness: 400, damping: 35 }}

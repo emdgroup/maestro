@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { botFaceSvg, botSeed, type BotMood } from "./botFace";
-import { useBotMood } from "@/hooks/useBotMood";
+import { awake, useBotMood } from "@/hooks/useBotMood";
 import "./bot-avatar.css";
 
 /**
@@ -12,6 +12,7 @@ import "./bot-avatar.css";
 const MOOD_TILES: Record<BotMood | "still", string> = {
   still: "text-muted-foreground",
   idle: "text-muted-foreground",
+  awake: "text-muted-foreground",
   working: "text-info",
   thinking: "text-purple",
   waiting: "text-warning",
@@ -69,13 +70,19 @@ export function BotAvatar({
   );
 }
 
-/** A bot's picture playing what the bot is doing now: its sessions, questions and last run. */
+/**
+ * A bot's picture playing what the bot is doing now: its sessions, questions and last run. One the
+ * user has `selected` does not sleep.
+ */
 export function LiveBotAvatar({
   projectId,
+  selected = false,
   ...props
 }: Omit<Parameters<typeof BotAvatar>[0], "mood" | "bot"> & {
   projectId: number | null | undefined;
+  selected?: boolean;
   bot: { id: string; mascot: string };
 }) {
-  return <BotAvatar {...props} mood={useBotMood(projectId, props.bot.id)} />;
+  const mood = useBotMood(projectId, props.bot.id);
+  return <BotAvatar {...props} mood={selected ? awake(mood) : mood} />;
 }
