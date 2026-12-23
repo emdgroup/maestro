@@ -55,6 +55,13 @@ ALTER TABLE handoffs ADD COLUMN from_session TEXT;
 ALTER TABLE handoffs ADD COLUMN delivered_at TEXT;
 ";
 
+/// The conversation behind `from_session`, as the agent names it: a session reloaded from its row
+/// gets a new id, and [`session_moved`] finds its hand-offs by this.
+pub const V10_HANDOFF_CONVERSATION: &str = "
+ALTER TABLE handoffs ADD COLUMN from_agent_id TEXT;
+ALTER TABLE handoffs ADD COLUMN from_acp_session_id TEXT;
+";
+
 /// A chain of hand-offs from bots this deep is refused: the bot is told to ask the user instead.
 const MAX_DEPTH: i32 = 3;
 /// Hand-offs one bot may have waiting at once.
@@ -128,8 +135,45 @@ pub struct NewHandoff<'a> {
     /// The sending bot's chat, when it handed this off from one rather than from a run or task,
     /// or the user's session the bot was mentioned in.
     pub from_session: Option<&'a str>,
+    /// That session's conversation, from [`conversation`].
+    pub from_conversation: Option<(String, String)>,
     /// The last turns of the user's session it was mentioned in, as text.
     pub context: Option<&'a str>,
+}
+
+/// What a live session's agent knows it by, as `(agent_id, acp_session_id)`.
+pub fn conversation(sessions: &SessionMap, session_id: &str) -> Option<(String, String)> {
+    let session = sessions.get(session_id)?;
+    let cleanup = session.cleanup.as_ref()?;
+    Some((session.agent_id.clone(), cleanup.acp_session_id.clone()))
+}
+
+/// A conversation is live as `session_id`: the hand-offs made from it follow it there, so a
+/// reloaded session still shows its mentions and gets their replies. The projects whose hand-offs
+/// moved, whose windows are to be told.
+pub fn session_moved(
+    conn: &Connection,
+    agent_id: &str,
+    acp_session_id: &str,
+    session_id: &str,
+) -> Result<Vec<String>, String> {
+    let fail = |e: rusqlite::Error| format!("cannot move a session's hand-offs: {e}");
+    let mut statement = conn
+        .prepare(
+            "UPDATE handoffs SET from_session = ?3
+              WHERE from_agent_id = ?1 AND from_acp_session_id = ?2 AND from_session != ?3
+              RETURNING project_path",
+        )
+        .map_err(fail)?;
+    let mut projects: Vec<String> = statement
+        .query_map(params![agent_id, acp_session_id, session_id], |row| {
+            row.get(0)
+        })
+        .and_then(|rows| rows.collect())
+        .map_err(fail)?;
+    projects.sort();
+    projects.dedup();
+    Ok(projects)
 }
 
 /// Record a hand-off, working, before its run starts. `project_path` is canonical.
@@ -138,11 +182,13 @@ pub fn create(conn: &Connection, project_path: &str, new: &NewHandoff) -> Result
     if brief.is_empty() {
         return Err("A hand-off needs a brief".to_string());
     }
+    let (from_agent_id, from_acp_session_id) =
+        new.from_conversation.as_ref().map(|(a, b)| (a, b)).unzip();
     let id: i32 = conn
         .query_row(
             "INSERT INTO handoffs (project_path, bot_id, from_bot_id, task_id, brief, depth,
-                created_at, parent_id, from_session)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) RETURNING id",
+                created_at, parent_id, from_session, from_agent_id, from_acp_session_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11) RETURNING id",
             params![
                 project_path,
                 new.bot_id,
@@ -153,6 +199,8 @@ pub fn create(conn: &Connection, project_path: &str, new: &NewHandoff) -> Result
                 Utc::now().to_rfc3339(),
                 new.parent_id,
                 new.from_session,
+                from_agent_id,
+                from_acp_session_id,
             ],
             |row| row.get(0),
         )
@@ -343,33 +391,93 @@ pub async fn hand_off(
     started.map(|_| handoff)
 }
 
-/// A run ended: if it was doing a hand-off, settle it and write the reply where the work came
-/// from. A run waiting on the user's answer has not ended its hand-off.
-pub async fn run_ended(store: &Store, stdout: &crate::ClientOut, run: &AutomationRun) {
-    let (status, reply) = match run.status {
-        AutomationRunStatus::Succeeded => (
+/// How a run's hand-off ends with it, and the reply. `None` for a run that has not ended.
+fn outcome(run: &AutomationRun) -> Option<(HandoffStatus, String)> {
+    match run.status {
+        AutomationRunStatus::Succeeded => Some((
             HandoffStatus::Replied,
             run.result
                 .clone()
                 .filter(|result| !result.trim().is_empty())
                 .unwrap_or_else(|| "Finished without a reply.".to_string()),
-        ),
-        AutomationRunStatus::Failed => (
+        )),
+        AutomationRunStatus::Failed => Some((
             HandoffStatus::Failed,
             run.error
                 .clone()
                 .unwrap_or_else(|| "The run failed.".to_string()),
-        ),
-        _ => return,
+        )),
+        _ => None,
+    }
+}
+
+/// A run ended: if it was doing a hand-off, settle it and write the reply where the work came
+/// from. A run waiting on the user's answer has not ended its hand-off.
+pub async fn run_ended(store: &Store, stdout: &crate::ClientOut, run: &AutomationRun) {
+    let Some((status, reply)) = outcome(run) else {
+        return;
     };
-    let settled = {
-        let conn = store.lock().await;
-        match doing(&conn, &run.id) {
-            Ok(Some(handoff)) => finish(&conn, handoff.id, status, &reply),
-            Ok(None) => return,
-            Err(e) => Err(e),
+    let doing = doing(&*store.lock().await, &run.id);
+    match doing {
+        Ok(Some(handoff)) => settle(store, stdout, handoff.id, status, reply).await,
+        Ok(None) => {}
+        Err(e) => crate::helpers::send_diag("warn", format!("[handoff] {e}")),
+    }
+}
+
+/// Settle the hand-offs left working by a daemon that died, whose runs have ended or are gone.
+/// Nothing else would: their senders would never hear, and each would count as waiting for ever.
+/// Called once at startup, after `fail_interrupted_runs`.
+pub async fn settle_interrupted(store: &Store, stdout: &crate::ClientOut) {
+    let stranded = stranded(&*store.lock().await);
+    match stranded {
+        Ok(stranded) => {
+            for (id, status, reply) in stranded {
+                settle(store, stdout, id, status, reply).await;
+            }
         }
-    };
+        Err(e) => crate::helpers::send_diag("warn", format!("[handoff] {e}")),
+    }
+}
+
+/// The working hand-offs with no run still to come, and how each ends.
+fn stranded(conn: &Connection) -> Result<Vec<(i32, HandoffStatus, String)>, String> {
+    let fail = |e: rusqlite::Error| format!("cannot read the hand-offs left working: {e}");
+    let mut statement = conn
+        .prepare("SELECT id, run_id FROM handoffs WHERE status = 'working' ORDER BY id")
+        .map_err(fail)?;
+    let working: Vec<(i32, Option<String>)> = statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .and_then(|rows| rows.collect())
+        .map_err(fail)?;
+    let mut stranded = Vec::new();
+    for (id, run_id) in working {
+        let run = match run_id {
+            Some(run_id) => crate::automations::get_run(conn, &run_id)?,
+            None => None,
+        };
+        let ended = match &run {
+            Some(run) => outcome(run),
+            None => Some((
+                HandoffStatus::Failed,
+                "The run doing this is gone.".to_string(),
+            )),
+        };
+        stranded.extend(ended.map(|(status, reply)| (id, status, reply)));
+    }
+    Ok(stranded)
+}
+
+/// End a working hand-off, once: tell the windows and its sender, and write the reply in its
+/// task's thread.
+async fn settle(
+    store: &Store,
+    stdout: &crate::ClientOut,
+    id: i32,
+    status: HandoffStatus,
+    reply: String,
+) {
+    let settled = finish(&*store.lock().await, id, status, &reply);
     let handoff = match settled {
         Ok(Some(handoff)) => handoff,
         Ok(None) => return,
@@ -670,6 +778,9 @@ async fn from_bot(
         brief: &brief,
         depth,
         parent_id: parent.map(|parent| parent.id),
+        from_conversation: from_session
+            .as_deref()
+            .and_then(|id| conversation(sessions, id)),
         from_session: from_session.as_deref(),
         context: None,
     };
@@ -945,7 +1056,93 @@ mod tests {
         .unwrap();
         conn.execute_batch(V7_HANDOFFS).unwrap();
         conn.execute_batch(V8_HANDOFF_GUARDS).unwrap();
+        conn.execute_batch(V10_HANDOFF_CONVERSATION).unwrap();
         conn
+    }
+
+    #[test]
+    fn a_reloaded_session_keeps_its_mentions() {
+        let conn = conn();
+        let mention = NewHandoff {
+            bot_id: "notes",
+            brief: "what changed?",
+            from_session: Some("live-1"),
+            from_conversation: Some(("claude".to_string(), "acp-1".to_string())),
+            ..NewHandoff::default()
+        };
+        let handoff = create(&conn, "/p", &mention).unwrap();
+        finish(&conn, handoff.id, HandoffStatus::Replied, "Nothing.").unwrap();
+
+        let moved = |agent, id| session_moved(&conn, agent, "acp-1", id).unwrap();
+        assert!(moved("claude", "live-1").is_empty(), "still where it was");
+        assert!(
+            moved("codex", "live-2").is_empty(),
+            "another agent's session"
+        );
+        assert_eq!(moved("claude", "live-2"), ["/p"]);
+        assert_eq!(take_mentions(&conn, "live-1"), Ok(None));
+        let (_, context) = take_mentions(&conn, "live-2").unwrap().unwrap();
+        assert!(context.contains("<reply>\nNothing.\n</reply>"));
+    }
+
+    #[tokio::test]
+    async fn a_restart_ends_the_hand_offs_whose_runs_died_with_the_daemon() {
+        let dir = tempfile::tempdir().unwrap();
+        let conn = crate::automations::open(dir.path()).unwrap();
+        let project = dir.path().to_string_lossy().into_owned();
+        for id in ["scout", "notes"] {
+            crate::bots::save(
+                &conn,
+                &project,
+                &Bot {
+                    title: "Bot".to_string(),
+                    ..bot(id, id)
+                },
+            )
+            .unwrap();
+        }
+        let wake = crate::automations::get(&conn, "wake-notes")
+            .unwrap()
+            .unwrap();
+        let new = NewHandoff {
+            bot_id: "notes",
+            from_bot_id: Some("scout"),
+            brief: "draft notes",
+            ..NewHandoff::default()
+        };
+        let hand_off = |run_id: &str| {
+            let handoff = create(&conn, &project, &new).unwrap();
+            set_run(&conn, handoff.id, run_id).unwrap();
+            handoff.id
+        };
+        let start = || crate::automations::start_run(&conn, &wake, RunTrigger::Handoff).unwrap();
+        let running = hand_off(&start().id);
+        let gated = crate::automations::gate_run(
+            &conn,
+            &wake,
+            RunTrigger::Handoff,
+            None,
+            "claude",
+            Utc::now(),
+        )
+        .unwrap();
+        let gated = hand_off(&gated.id);
+        let gone = hand_off("deleted");
+
+        crate::automations::fail_interrupted_runs(&conn).unwrap();
+        let store: Store = std::sync::Arc::new(tokio::sync::Mutex::new(conn));
+        settle_interrupted(&store, &crate::client_sink::ClientSink::detached()).await;
+
+        let conn = store.lock().await;
+        let status = |id| get(&conn, id).unwrap().unwrap().status;
+        assert_eq!(status(running), HandoffStatus::Failed);
+        assert_eq!(status(gone), HandoffStatus::Failed);
+        assert_eq!(status(gated), HandoffStatus::Working, "its run is to come");
+        assert_eq!(
+            take_owed(&conn).unwrap().len(),
+            2,
+            "the sender hears of both"
+        );
     }
 
     #[test]

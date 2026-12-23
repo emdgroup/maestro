@@ -144,6 +144,60 @@ pub fn read_only_command(command: &str) -> bool {
     READ_COMMANDS
         .iter()
         .any(|prefix| words.len() >= prefix.len() && words[..prefix.len()] == **prefix)
+        && (words[0] != "git" || git_only_reads(&words[1..]))
+}
+
+/// Whether an allowed git subcommand keeps to reading: `--output` writes a file, and `git branch`
+/// makes, moves and deletes branches unless it is told to list them.
+fn git_only_reads(words: &[&str]) -> bool {
+    /// What `git branch` may be told without a name after it.
+    const FLAGS: [&str; 10] = [
+        "-a",
+        "--all",
+        "-r",
+        "--remotes",
+        "-v",
+        "-vv",
+        "--verbose",
+        "--show-current",
+        "--sort",
+        "--format",
+    ];
+    /// With one of these a bare word is a pattern or a commit. Without, it names a new branch.
+    const LISTS: [&str; 6] = [
+        "--list",
+        "--contains",
+        "--no-contains",
+        "--merged",
+        "--no-merged",
+        "--points-at",
+    ];
+    // As git gets them: the shell takes quotes and escapes out of a word.
+    let words: Vec<String> = words
+        .iter()
+        .map(|word| word.replace(['"', '\'', '\\', '^'], ""))
+        .collect();
+    let names: Vec<&str> = words
+        .iter()
+        .map(|word| word.split('=').next().unwrap_or_default())
+        .collect();
+    // Git takes a long option cut short, and the shell can spell one with braces.
+    if names.iter().any(|name| {
+        name.starts_with("--ou") || (name.starts_with(['-', '{']) && name.contains('{'))
+    }) {
+        return false;
+    }
+    if names[0] != "branch" {
+        return true;
+    }
+    let listing = names.iter().any(|name| LISTS.contains(name));
+    names[1..].iter().all(|name| {
+        if name.starts_with('-') {
+            FLAGS.contains(name) || LISTS.contains(name)
+        } else {
+            listing
+        }
+    })
 }
 
 /// The option to answer a look-around's permission request with: an allow for a read, a search, a
@@ -556,6 +610,45 @@ mod tests {
         assert!(read_only_command("rtk git diff --stat"));
         assert!(read_only_command("rtk proxy gh run list --limit 5"));
         assert!(!read_only_command("rtk git push"));
+    }
+
+    #[test]
+    fn a_git_command_that_reads_by_name_may_not_write_by_its_options() {
+        for command in [
+            "git branch",
+            "git branch -a -vv",
+            "git branch --show-current",
+            "git branch --list release/*",
+            "git branch -r --contains HEAD~3",
+            "git branch --sort=-committerdate",
+            "git log --oneline -5 HEAD@{1}",
+            "git log --pretty=%h{%an}",
+            "git show --stat HEAD^",
+        ] {
+            assert!(read_only_command(command), "{command}");
+        }
+        for command in [
+            "git branch -D main",
+            "git branch -a -D main",
+            "git branch --list -D main",
+            "git branch new",
+            "git branch -v new",
+            "git branch --sort=x new",
+            "git branch -f main HEAD~5",
+            "git branch -m old new",
+            "git branch --edit-description",
+            "git diff --output=x",
+            "git diff --output x",
+            "git log -p --outp=x",
+            r#"git show "--output=x""#,
+            r#"git show --out"put"=x"#,
+            r"git show --o\utput=x",
+            "git diff --{output,stat}=x",
+            "git diff {--output=x,HEAD}",
+            "rtk git branch -D main",
+        ] {
+            assert!(!read_only_command(command), "{command}");
+        }
     }
 
     #[test]

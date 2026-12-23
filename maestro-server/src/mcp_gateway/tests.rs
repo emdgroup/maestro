@@ -809,6 +809,44 @@ async fn memory_tools_write_the_bot_s_memory_and_refuse_a_plain_session() {
 
     ok(answer(session(), "forget", json!({ "text": "flakes" })).await);
     assert_eq!(std::fs::read_to_string(&memory).unwrap(), "");
+
+    // What it writes in a task's thread is signed as the bot, not as any agent.
+    let tasks: Store = Arc::new(tokio::sync::Mutex::new(
+        crate::project_store::open(dir.path()).expect("project store"),
+    ));
+    let write = |name: &'static str, arguments: Value| {
+        let (tasks, automations, sessions) = (&tasks, &automations, session());
+        async move {
+            let (reply_tx, reply_rx) = oneshot::channel();
+            let call = HostToolCall {
+                session_id: "session".to_string(),
+                request_id: "request".to_string(),
+                name: name.to_string(),
+                arguments,
+            };
+            let sink = crate::client_sink::ClientSink::detached();
+            let mut pending = PendingHostTools::new();
+            handle_host_tool_call(
+                call,
+                reply_tx,
+                &sessions,
+                Some(tasks),
+                Some(automations),
+                &mut pending,
+                &sink,
+            )
+            .await;
+            ok(reply_rx.await.expect("an answer"))
+        }
+    };
+    let task = write("create_task", json!({ "title": "Fix the flake" })).await;
+    write(
+        "comment_task",
+        json!({ "id": task["id"], "body": "Found it" }),
+    )
+    .await;
+    let task = write("get_task", json!({ "id": task["id"] })).await;
+    assert_eq!(task["thread"][0]["author"], "bot:bot");
 }
 
 #[test]

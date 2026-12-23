@@ -20,9 +20,11 @@ export function splitBotPreamble(text: string): BotPreamble | null {
   const end = text.indexOf(PREAMBLE_END);
   if (end < 0) return null;
   const preamble = text.slice(0, end).trim();
-  const name = /^You are (.+?), a bot in Maestro/.exec(preamble)?.[1];
+  // The bot's title stands between the two: "You are Scout, the CI watcher bot in Maestro".
+  const name = /^You are (.+?), (?:a|the .+) bot in Maestro/.exec(preamble)?.[1];
   if (!name) return null;
-  const memory = /## MEMORY\.md\n([\s\S]*?)\n## Rules/.exec(preamble)?.[1] ?? "";
+  // Only the quoted memory: the skills and colleagues listed after it are bullets too.
+  const memory = /## MEMORY\.md\n[\s\S]*?\n(`{3,})text\n([\s\S]*?)\n\1/.exec(preamble)?.[2] ?? "";
   return {
     name,
     memoryLines: memory.split("\n").filter((line) => line.startsWith("- ")).length,

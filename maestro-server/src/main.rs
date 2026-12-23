@@ -484,6 +484,22 @@ pub(crate) async fn register_started_session(
         }
         Err(e) => project_store::report(Err(e)),
     }
+    if let (Some(store), Some(cleanup)) = (automation_store, session.cleanup.as_ref()) {
+        let moved = handoffs::session_moved(
+            &*store.lock().await,
+            &session.agent_id,
+            &cleanup.acp_session_id,
+            &session_id,
+        );
+        match moved {
+            Ok(projects) => {
+                for project_path in projects {
+                    helpers::broadcast(stdout, handoffs::changed(project_path)).await;
+                }
+            }
+            Err(e) => send_diag("warn", format!("[handoff] {e}")),
+        }
+    }
     sessions.insert(session_id.clone(), session);
     // Only now can a client adopt it: `ListProjectSessions` reports a row as live when this map
     // holds its routing id. An automation's run is announced again here and nowhere earlier, after
@@ -563,6 +579,11 @@ async fn run_server(
     if let Some(store) = &project_store {
         let _ = project_store::SHARED.set(Arc::clone(store));
         bot_wake::seed(&*store.lock().await);
+    }
+    // Once both stores are shared, since a reply goes into its task's thread, and before retention
+    // deletes any run.
+    if let Some(store) = &automation_store {
+        Box::pin(handoffs::settle_interrupted(store, &stdout)).await;
     }
 
     // After the runs above are closed out, so a workspace left by a server that died mid-run is

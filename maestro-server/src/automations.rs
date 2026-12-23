@@ -151,6 +151,7 @@ const MIGRATIONS: &[&str] = &[
     crate::handoffs::V7_HANDOFFS,
     crate::handoffs::V8_HANDOFF_GUARDS,
     crate::bots::V9_BOT_TITLE,
+    crate::handoffs::V10_HANDOFF_CONVERSATION,
 ];
 
 /// A run can wait on its agent's usage-limit gate: `payload` is what it starts with when the gate

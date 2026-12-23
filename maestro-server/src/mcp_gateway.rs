@@ -339,11 +339,11 @@ pub(crate) async fn handle_host_tool_call(
             .as_ref()
             .and_then(|project| project.meta.bot_id.clone());
         tokio::spawn(async move {
-            // A task an automation's agent creates says which run it came from, and one a bot
-            // creates is the bot's.
+            // A task an automation's agent creates says which run it came from. One a bot creates
+            // is the bot's, and so is a comment it writes.
             let (draft, bot) =
                 match (&automations, call.name.as_str()) {
-                    (Some(automations), "create_task") => {
+                    (Some(automations), "create_task" | "comment_task") => {
                         let conn = automations.lock().await;
                         let draft = crate::automations::run_for_session(&conn, &call.session_id)
                             .map(|run| maestro_protocol::TaskDraft {

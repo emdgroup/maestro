@@ -438,7 +438,8 @@ takes the bot's agent, model and effort, runs in the repository, and is asked a 
 from the bot's open, started and dismissed suggestion titles. Read-only is held twice: the session
 gets a mode that asks first (`default`, else `readonly` or `plan`; an agent with none of those
 keeps its own mode), and `handle_permission` settles every request itself, allowing
-reads, searches and an allowlist of `gh`, `glab` and `git` read commands, refusing the rest. The
+reads, searches and an allowlist of `gh`, `glab` and `git` read commands, refusing the rest. A git
+command that writes through its options is refused too (`--output`, a `git branch` not listing). The
 gateway refuses every Maestro tool but `suggest` and the read-only ones, and `suggest` outside a
 look-around. Suggestions are a table in `automations.db`; a look-around that succeeds retires
 the bot's open suggestions it did not repeat, one that fails retires nothing. `StartSuggestion`
@@ -453,7 +454,8 @@ payload. `bot_wake::as_run` gives each trigger its own rules. When the run ends,
 `handoffs::run_ended` settles the row, once, and writes the run's last message into the task's
 thread as a note authored `bot:<id>`; `comment_task` from a bot's session is authored the same way.
 A run the usage gate starts again, or a run answering a question the first one left, carries the
-hand-off with `handoffs::follow`; a run that only waits on the user's answer has not ended it.
+hand-off with `handoffs::follow`; a run that only waits on the user's answer has not ended it. One
+whose run died with the daemon is ended at the next start by `handoffs::settle_interrupted`.
 `SetTaskBot` assigns a task to a bot: it sets `tasks.bot_id` and the bot's agent and model, and
 hands nothing off. The bot hears of the task when its run reaches Review or Done, as any task it
 owns; taking it back puts the project's agent and model back. **A bot's pipeline task is one
@@ -475,7 +477,8 @@ and none to a bot with `refuses_handoffs`; a look-around and a tidy-up are refus
 bot's hand-off ends, replied, failed or cancelled, `handoffs::OWED` is rung and the loop tells the
 sender once (`delivered_at`): as a prompt into the chat it handed off from while that is open
 (`from_session`, set only for a chat with no run or task), otherwise as a run of its wake with the
-trigger `reply`. The clock's tick rings it too, which covers a restart in between. `CancelHandOff`
+trigger `reply`. `from_session` is a live session's id, and a reload mints a new one, so the row also
+keeps the agent's own ids and `handoffs::session_moved` re-points it when the session registers. The clock's tick rings it too, which covers a restart in between. `CancelHandOff`
 settles the row and stops its run: a cancelled turn when it is running, closed when it is gated or
 waiting.
 

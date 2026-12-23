@@ -665,7 +665,8 @@ async fn run(
         &workspace.cwd,
         &[],
         system_prompt.as_deref(),
-        None,
+        // Lists the bot's own tools, which its preamble tells it to use.
+        bot_prompt.as_ref().and(task.bot_id.as_deref()),
         Arc::clone(everyone),
     )
     .await

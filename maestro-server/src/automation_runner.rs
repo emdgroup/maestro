@@ -70,6 +70,10 @@ pub async fn answer(
                 task_id: req.task_id,
                 brief: &req.brief,
                 from_session: req.session_id.as_deref(),
+                from_conversation: req
+                    .session_id
+                    .as_deref()
+                    .and_then(|id| crate::handoffs::conversation(sessions, id)),
                 context: req.context.as_deref(),
                 ..Default::default()
             };

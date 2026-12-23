@@ -440,7 +440,7 @@ pub(super) async fn task_tool(
             }
             task_summary(&task)
         }
-        // Always a `note`, and always authored `agent`: the typed kinds are the pipeline's own
+        // Always a `note`, authored `agent` or as the session's bot: the typed kinds are the pipeline's own
         // record of what a phase concluded, and a gate pointing at "the plan that was approved"
         // must not be something a tool call can forge afterwards.
         "comment_task" => {

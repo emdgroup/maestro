@@ -319,7 +319,7 @@ async fn resume(
             bot.as_ref().map(|(_, preamble)| preamble.as_str()),
         )
         .as_deref(),
-        None,
+        bot.as_ref().map(|(bot, _)| bot.id.as_str()),
         Arc::clone(everyone),
     )
     .await;
