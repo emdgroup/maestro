@@ -809,7 +809,7 @@ export const commands = {
 	 * here — a local-only repository would otherwise report a failure on every refresh.
 	 */
 	fetchProjectRemote: (projectId: number, force: boolean, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("fetch_project_remote", { projectId, force }, options)),
-	spawnAcpSession: (agentId: string, cwd: string, sessionName: string | null, projectId: number, connection: ConnectionKey, worktreeBranch: string | null, taskId: number | null, taskName: string | null, role: SessionRole | null, botId: string | null, options?: InvokeOptions) => typedError<SpawnSessionResult, string>(__TAURI_INVOKE("spawn_acp_session", { agentId, cwd, sessionName, projectId, connection, worktreeBranch, taskId, taskName, role, botId }, options)),
+	spawnAcpSession: (agentId: string, cwd: string, sessionName: string | null, nameChosen: boolean, projectId: number, connection: ConnectionKey, worktreeBranch: string | null, taskId: number | null, taskName: string | null, role: SessionRole | null, botId: string | null, options?: InvokeOptions) => typedError<SpawnSessionResult, string>(__TAURI_INVOKE("spawn_acp_session", { agentId, cwd, sessionName, nameChosen, projectId, connection, worktreeBranch, taskId, taskName, role, botId }, options)),
 	sendAcpPrompt: (sessionId: string, content: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("send_acp_prompt", { sessionId, content }, options)),
 	sendAcpPromptStructured: (sessionId: string, contentBlocks: Value, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("send_acp_prompt_structured", { sessionId, contentBlocks }, options)),
 	respondAcpPermission: (sessionId: string, requestId: string, optionId: string | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("respond_acp_permission", { sessionId, requestId, optionId }, options)),
@@ -848,7 +848,7 @@ export const commands = {
 	getActiveSessions: (projectId: number, options?: InvokeOptions) => typedError<ActiveSessionInfo[], string>(__TAURI_INVOKE("get_active_sessions", { projectId }, options)),
 	listAcpSessions: (projectId: number, agentId: string, cwd: string, connection: ConnectionKey, cursor: string | null, options?: InvokeOptions) => typedError<SessionListResult, string>(__TAURI_INVOKE("list_acp_sessions", { projectId, agentId, cwd, connection, cursor }, options)),
 	/** Load an existing ACP session — spawns a full session that resumes from a stored agent session. */
-	loadAcpSession: (agentId: string, acpSessionId: string, cwd: string, connection: ConnectionKey, sessionName: string | null, projectId: number | null, worktreeBranch: string | null, options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("load_acp_session", { agentId, acpSessionId, cwd, connection, sessionName, projectId, worktreeBranch }, options)),
+	loadAcpSession: (agentId: string, acpSessionId: string, cwd: string, connection: ConnectionKey, sessionName: string | null, nameChosen: boolean, projectId: number | null, worktreeBranch: string | null, options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("load_acp_session", { agentId, acpSessionId, cwd, connection, sessionName, nameChosen, projectId, worktreeBranch }, options)),
 	drainAcpReplay: (sessionId: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("drain_acp_replay", { sessionId }, options)),
 	prepareExternalAttachments: (sessionId: string, files: ExternalFileRequest[], embeddedContext: boolean, options?: InvokeOptions) => typedError<PreparedAttachment[], string>(__TAURI_INVOKE("prepare_external_attachments", { sessionId, files, embeddedContext }, options)),
 	/**
@@ -876,6 +876,16 @@ export const commands = {
 	reloadAcpSession: (sessionId: string, options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("reload_acp_session", { sessionId }, options)),
 	deleteAcpSession: (agentId: string, sessionId: string, cwd: string, connection: ConnectionKey, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("delete_acp_session", { agentId, sessionId, cwd, connection }, options)),
 	renameAcpSession: (projectId: number, agentId: string, acpSessionId: string, displayName: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("rename_acp_session", { projectId, agentId, acpSessionId, displayName }, options)),
+	/**
+	 * Keep a session's name over the title its agent offered. Taking the title is a rename. The
+	 * daemon withdraws the offer from every window, this one included.
+	 */
+	rejectSessionTitle: (connection: ConnectionKey, agentId: string, acpSessionId: string, title: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("reject_session_title", { connection, agentId, acpSessionId, title }, options)),
+	/**
+	 * What a new session with this agent could be set to, without opening one. `None` when the agent
+	 * cannot say.
+	 */
+	getAgentOptions: (agentId: string, cwd: string, connection: ConnectionKey, options?: InvokeOptions) => typedError<AgentOptions | null, string>(__TAURI_INVOKE("get_agent_options", { agentId, cwd, connection }, options)),
 	/**
 	 * Write one surface as a self-contained `.html` file.
 	 * 
@@ -1205,6 +1215,8 @@ export type AcpSessionMeta = {
 export type ActiveSessionInfo = {
 	session_id: string,
 	session_name?: string | null,
+	/**  A title the agent offers in place of the name, waiting on the user. */
+	suggested_title?: string | null,
 	agent_id?: string | null,
 	execution_mode: ExecutionMode,
 	started_at: string,
@@ -1294,6 +1306,12 @@ export type AgentGateState = {
 	window?: string | null,
 	/**  No reset time was known: the gate backs off and tries again at `resume_at`. */
 	backoff: boolean,
+};
+
+export type AgentOptions = {
+	models?: SessionModelState | null,
+	modes?: SessionModeState | null,
+	config_options: Value[],
 };
 
 export type AgentProfile = {
@@ -2669,6 +2687,18 @@ export type MergeResult = {
 	pull_request_url?: string | null,
 };
 
+export type ModeInfo = {
+	mode_id: string,
+	name: string,
+	description?: string | null,
+};
+
+export type ModelInfo = {
+	model_id: string,
+	name: string,
+	description?: string | null,
+};
+
 /**  What colour a project that has never chosen one gets on first open. */
 export type NewProjectColor = 
 /**  Pick one of the preset hues at random and persist it to the project. */
@@ -3040,6 +3070,16 @@ export type SessionListEntryDto = {
 export type SessionListResult = {
 	sessions: SessionListEntryDto[],
 	supports_session_delete: boolean,
+};
+
+export type SessionModeState = {
+	current_mode_id: string,
+	available_modes: ModeInfo[],
+};
+
+export type SessionModelState = {
+	current_model_id: string,
+	available_models: ModelInfo[],
 };
 
 /**

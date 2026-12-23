@@ -271,7 +271,7 @@ Answers locked on 2026-12-12:
 
 What 2a settled (built on 2026-12-12):
 
-- Asks are rows in `projects.db` (`V16_BOTS`), read with `ListAsks` and settled with `AnswerAsk`,
+- Asks are rows in `projects.db` (`V17_BOTS`), read with `ListAsks` and settled with `AnswerAsk`,
   and `AsksChanged` is pushed on every change. `PROTOCOL_VERSION` was 23 then; 24 after merging main, which shipped 23 in 1.0.1.
 - The waiting mark is in memory, keyed by the session's routing id. It dies with the daemon, as the
   session does, so an answer after a restart takes the closed-session path. A waiting run is a
@@ -350,7 +350,7 @@ Settled without a question (2026-12-13):
 What 3a settled (built on 2026-12-13):
 
 - `automations.kind` and the `suggestions` table are part of `automations.db`'s `V2_BOTS`, and
-  `tasks.bot_id` of `projects.db`'s `V16_BOTS`: one step each for the whole branch. Requests
+  `tasks.bot_id` of `projects.db`'s `V17_BOTS`: one step each for the whole branch. Requests
   `ListSuggestions`, `StartSuggestion` and `DismissSuggestion`, and the `SuggestionsChanged` push,
   sent once when a look-around ends. `PROTOCOL_VERSION` stays 23 (24 after merging main).
 - The read-only mode is `default`, else `readonly`, else `plan`. An agent with none of them keeps

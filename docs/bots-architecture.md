@@ -77,7 +77,7 @@ flowchart LR
   suggestions), `V3_GATED_RUNS`, `V4_RUN_CHECKS` (`check_command`, `check_last`) and `V5_RUN_BOTS`
   (`runs.bot_id`).
 - **`projects.db`** holds the `asks`, `tasks.bot_id`, the session rows (whose meta carries
-  `bot_id`), `agent_gates` and `usage_turns`. Migration: `V16_BOTS`.
+  `bot_id`), `agent_gates` and `usage_turns`. Migration: `V17_BOTS`.
 - **The bot's home** is `.maestro/bots/<slug>/` in the project, on whatever host the project lives
   on: `SOUL.md` (who it is, written by the user), `MEMORY.md` (what it learned, opened every
   session), `memory/<topic>.md` (details, read when needed), `skills/<name>/SKILL.md` (playbooks

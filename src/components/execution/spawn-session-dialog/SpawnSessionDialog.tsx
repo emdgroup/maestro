@@ -272,6 +272,8 @@ export function SpawnSessionDialog({
           cwd: worktree.path,
           connection,
           sessionName: resolvedName,
+          // Left as it was listed, it may be the agent's title or a generated name.
+          nameChosen: !!sessionName.trim() && sessionName.trim() !== seed?.sessionName?.trim(),
           projectId,
           worktreeBranch: worktree.branchName,
         },
@@ -289,6 +291,7 @@ export function SpawnSessionDialog({
           agentId: sessionType,
           cwd: worktree.path,
           sessionName: resolvedName,
+          nameChosen: !!sessionName.trim(),
           projectId,
           connection,
           worktreeBranch: worktree.branchName,

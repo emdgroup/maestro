@@ -1,14 +1,15 @@
 //! What each turn used, kept for usage charts.
 //!
 //! One row per prompt turn in `usage_turns`, with the models the agent says it used in
-//! `usage_turn_models`. Turns older than [`TURN_RETENTION_DAYS`] are merged into hourly totals
+//! `usage_turn_models`. A model call that belongs to no turn, a subagent's or one made between
+//! turns, has a row of its own there (see [`OUTSIDE_TURN`]). Turns older than [`TURN_RETENTION_DAYS`] are merged into hourly totals
 //! rather than deleted: history stays for charts and the turn table stays small. Hours are UTC, so a
 //! chart can show them in whatever timezone it is read in.
 //!
 //! The daemon records turns, not the app: an automation's or a task's turns happen with no window
 //! open.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{LazyLock, Mutex};
 
@@ -107,6 +108,10 @@ CREATE TABLE IF NOT EXISTS usage_meta (
 INSERT OR IGNORE INTO usage_meta (id, store_id) VALUES (1, lower(hex(randomblob(16))));
 ";
 
+/// The `stop_reason` of a row that is no turn: what a subagent used, or the session between turns.
+/// It counts as usage of the conversation, but never as one of its turns.
+const OUTSIDE_TURN: &str = "outside_turn";
+
 /// How long a turn is kept whole before it is merged into its hour.
 const TURN_RETENTION_DAYS: i64 = 90;
 
@@ -122,6 +127,75 @@ struct Meter {
     cost: Option<(f64, String)>,
     /// The latest context window reading, `(used, size)`.
     context: Option<(u64, u64)>,
+    /// What the running turn's `token_usage` updates add up to.
+    tokens: Option<Tokens>,
+}
+
+/// What `token_usage` updates add up to: every one of them, and those naming a model by model.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Tokens {
+    all: TurnUsage,
+    models: BTreeMap<String, TurnUsage>,
+}
+
+impl Tokens {
+    /// The new usage a `token_usage` update reports. `None` for any other update.
+    fn reported(payload: &Value) -> Option<Self> {
+        if payload.get("sessionUpdate")?.as_str()? != "token_usage" {
+            return None;
+        }
+        let all = without_overlap(payload.get("usage")?)?;
+        let model = payload.get("model").and_then(Value::as_str);
+        Some(Tokens {
+            models: model
+                .map(|m| (m.to_string(), all.clone()))
+                .into_iter()
+                .collect(),
+            all,
+        })
+    }
+
+    fn add(&mut self, more: Tokens) {
+        add_usage(&mut self.all, &more.all);
+        for (model, usage) in more.models {
+            match self.models.get_mut(&model) {
+                Some(sum) => add_usage(sum, &usage),
+                None => drop(self.models.insert(model, usage)),
+            }
+        }
+    }
+}
+
+/// An ACP `Usage` as the rows hold one. ACP counts the cached tokens in the input and the thinking
+/// in the output. Here each count stands alone, so that the charts can stack them.
+fn without_overlap(usage: &Value) -> Option<TurnUsage> {
+    let count = |key: &str| usage.get(key).and_then(Value::as_u64);
+    let (read, write) = (count("cachedReadTokens"), count("cachedWriteTokens"));
+    let thought = count("thoughtTokens");
+    let cached = read.unwrap_or(0).saturating_add(write.unwrap_or(0));
+    Some(TurnUsage {
+        total_tokens: count("totalTokens")?,
+        input_tokens: count("inputTokens").map(|n| n.saturating_sub(cached)),
+        output_tokens: count("outputTokens").map(|n| n.saturating_sub(thought.unwrap_or(0))),
+        thought_tokens: thought,
+        cached_read_tokens: read,
+        cached_write_tokens: write,
+    })
+}
+
+/// A count neither side reported stays unreported.
+fn add_usage(sum: &mut TurnUsage, more: &TurnUsage) {
+    let add = |a: &mut Option<u64>, b: Option<u64>| {
+        if let Some(b) = b {
+            *a = Some(a.unwrap_or(0).saturating_add(b));
+        }
+    };
+    sum.total_tokens = sum.total_tokens.saturating_add(more.total_tokens);
+    add(&mut sum.input_tokens, more.input_tokens);
+    add(&mut sum.output_tokens, more.output_tokens);
+    add(&mut sum.thought_tokens, more.thought_tokens);
+    add(&mut sum.cached_read_tokens, more.cached_read_tokens);
+    add(&mut sum.cached_write_tokens, more.cached_write_tokens);
 }
 
 /// What a turn's row takes from its session's meter.
@@ -132,6 +206,8 @@ pub(crate) struct TurnMeter {
     /// What this turn spent, not the session's total.
     pub cost: Option<(f64, String)>,
     pub context: Option<(u64, u64)>,
+    /// What the turn's `token_usage` updates add up to, `None` when there were none.
+    pub tokens: Option<Tokens>,
 }
 
 static METERS: LazyLock<Mutex<HashMap<String, Meter>>> = LazyLock::new(Default::default);
@@ -198,6 +274,47 @@ pub(crate) fn note_update(session_id: &str, payload: &Value) {
     }
 }
 
+/// Follow the agent's `token_usage`, each of which reports new usage.
+///
+/// The session's own calls while a turn runs are that turn's. A subagent's never are: it can
+/// outlive the turn, and it has its own place in the window. Those, and calls made between turns,
+/// are recorded by themselves at once.
+///
+/// ponytail: one row per such call. Add them up per subagent run if the table grows too fast.
+pub(crate) async fn note_tokens(session_id: &str, is_child: bool, payload: &Value) {
+    let Some(tokens) = Tokens::reported(payload) else {
+        return;
+    };
+    let Some(tokens) = add_to_turn(session_id, is_child, tokens) else {
+        return;
+    };
+    if let Some(store) = crate::project_store::SHARED.get() {
+        crate::project_store::report(record_outside_turn(
+            &*store.lock().await,
+            session_id,
+            &tokens,
+            Utc::now(),
+        ));
+    }
+}
+
+/// Add a call to the running turn it belongs to, or give it back when it belongs to none.
+fn add_to_turn(session_id: &str, is_child: bool, tokens: Tokens) -> Option<Tokens> {
+    if is_child {
+        return Some(tokens);
+    }
+    let mut left = Some(tokens);
+    with_meter(session_id, |m| {
+        if m.started_at.is_some() {
+            match (&mut m.tokens, left.take()) {
+                (Some(sum), Some(more)) => sum.add(more),
+                (none, first) => *none = first,
+            }
+        }
+    });
+    left
+}
+
 /// Read what the session's meter says about the turn that just ended, and start the next one.
 pub(crate) fn take_turn(session_id: &str) -> TurnMeter {
     let Ok(mut meters) = METERS.lock() else {
@@ -220,6 +337,7 @@ pub(crate) fn take_turn(session_id: &str) -> TurnMeter {
         started_at: m.started_at.take(),
         cost,
         context: m.context,
+        tokens: m.tokens.take(),
     }
 }
 
@@ -263,7 +381,14 @@ impl<'a> Turn<'a> {
             role: project.and_then(|p| p.meta.role.as_deref()),
             stop_reason: &ended.stop_reason,
             meter: &ended.meter,
-            usage: ended.usage.as_ref(),
+            // `token_usage` has one meaning across agents, and the `usage` it replaces has not.
+            // Never both: an agent may send the same tokens in each.
+            usage: ended
+                .meter
+                .tokens
+                .as_ref()
+                .map(|t| &t.all)
+                .or(ended.usage.as_ref()),
             model_usage: ended.model_usage.as_ref(),
         }
     }
@@ -277,11 +402,9 @@ fn stamp(time: DateTime<Utc>) -> String {
 /// the only thing that adds rows, and a daemon on a server may never restart.
 pub(crate) fn record(conn: &Connection, turn: &Turn, now: DateTime<Utc>) -> Result<(), String> {
     let fail = |e: rusqlite::Error| format!("cannot record a turn's usage: {e}");
-    let usage = turn.usage;
     let (cost_amount, cost_currency) = turn.meter.cost.clone().unzip();
     let (context_used, context_size) = turn.meter.context.unzip();
-    // Token counts fit SQLite's signed integers many times over.
-    let int = |n: Option<u64>| n.map(|n| n as i64);
+    let [total, input, output, thought, read, write] = columns(turn.usage);
     let tx = conn.unchecked_transaction().map_err(fail)?;
     tx.execute(
         "INSERT INTO usage_turns (agent_id, acp_session_id, project_path, role, model_id,
@@ -299,22 +422,93 @@ pub(crate) fn record(conn: &Connection, turn: &Turn, now: DateTime<Utc>) -> Resu
             stamp(turn.meter.started_at.unwrap_or(now)),
             stamp(now),
             turn.stop_reason,
-            int(usage.map(|u| u.total_tokens)),
-            int(usage.map(|u| u.input_tokens)),
-            int(usage.map(|u| u.output_tokens)),
-            int(usage.and_then(|u| u.thought_tokens)),
-            int(usage.and_then(|u| u.cached_read_tokens)),
-            int(usage.and_then(|u| u.cached_write_tokens)),
+            total,
+            input,
+            output,
+            thought,
+            read,
+            write,
             cost_amount,
             cost_currency,
-            int(context_used),
-            int(context_size),
+            context_used.map(|n| n as i64),
+            context_size.map(|n| n as i64),
         ],
     )
     .map_err(fail)?;
-    let turn_id = tx.last_insert_rowid();
-    for row in model_rows(turn.model_usage) {
-        tx.execute(
+    // Updates that name no model leave the split to what else the agent says about it.
+    let named = turn.meter.tokens.as_ref().map(named_models);
+    let models = named
+        .filter(|rows| !rows.is_empty())
+        .unwrap_or_else(|| model_rows(turn.model_usage));
+    insert_models(&tx, tx.last_insert_rowid(), models).map_err(fail)?;
+    tx.commit().map_err(fail)?;
+
+    static LAST_MERGE_DAY: AtomicI64 = AtomicI64::new(i64::MIN);
+    let today = now.timestamp().div_euclid(86_400);
+    if LAST_MERGE_DAY.swap(today, Ordering::Relaxed) != today {
+        merge_old(conn, now)?;
+    }
+    Ok(())
+}
+
+/// Record tokens that belong to no turn, under the conversation they were spent for. Its row in
+/// `sessions` says which that is. A session with no project has none, and is not recorded.
+///
+/// The row names no selected model: a subagent and an internal call pick their own, and the app
+/// learns which model a selected id stands for from the rows that carry both.
+fn record_outside_turn(
+    conn: &Connection,
+    session_id: &str,
+    tokens: &Tokens,
+    now: DateTime<Utc>,
+) -> Result<(), String> {
+    let fail = |e: rusqlite::Error| format!("cannot record usage outside a turn: {e}");
+    let [total, input, output, thought, read, write] = columns(Some(&tokens.all));
+    let tx = conn.unchecked_transaction().map_err(fail)?;
+    let added = tx
+        .execute(
+            "INSERT INTO usage_turns (agent_id, acp_session_id, project_path, role, started_at,
+                                      ended_at, stop_reason, total_tokens, input_tokens,
+                                      output_tokens, thought_tokens, cached_read_tokens,
+                                      cached_write_tokens)
+             SELECT agent_id, acp_session_id, project_path, role, ?2, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9
+             FROM sessions WHERE session_id = ?1",
+            params![
+                session_id,
+                stamp(now),
+                OUTSIDE_TURN,
+                total,
+                input,
+                output,
+                thought,
+                read,
+                write
+            ],
+        )
+        .map_err(fail)?;
+    if added > 0 {
+        insert_models(&tx, tx.last_insert_rowid(), named_models(tokens)).map_err(fail)?;
+    }
+    tx.commit().map_err(fail)
+}
+
+/// The six token columns, in the order of [`TOKENS`]. Token counts fit SQLite's signed integers
+/// many times over.
+fn columns(usage: Option<&TurnUsage>) -> [Option<i64>; 6] {
+    [
+        usage.map(|u| u.total_tokens),
+        usage.and_then(|u| u.input_tokens),
+        usage.and_then(|u| u.output_tokens),
+        usage.and_then(|u| u.thought_tokens),
+        usage.and_then(|u| u.cached_read_tokens),
+        usage.and_then(|u| u.cached_write_tokens),
+    ]
+    .map(|n| n.map(|n| n as i64))
+}
+
+fn insert_models(conn: &Connection, turn_id: i64, models: Vec<ModelRow>) -> rusqlite::Result<()> {
+    for row in models {
+        conn.execute(
             "INSERT OR IGNORE INTO usage_turn_models VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             params![
                 turn_id,
@@ -325,17 +519,24 @@ pub(crate) fn record(conn: &Connection, turn: &Turn, now: DateTime<Utc>) -> Resu
                 row.cached_read,
                 row.cached_write
             ],
-        )
-        .map_err(fail)?;
-    }
-    tx.commit().map_err(fail)?;
-
-    static LAST_MERGE_DAY: AtomicI64 = AtomicI64::new(i64::MIN);
-    let today = now.timestamp().div_euclid(86_400);
-    if LAST_MERGE_DAY.swap(today, Ordering::Relaxed) != today {
-        merge_old(conn, now)?;
+        )?;
     }
     Ok(())
+}
+
+fn named_models(tokens: &Tokens) -> Vec<ModelRow> {
+    let row = |(model, usage): (&String, &TurnUsage)| {
+        let [_, input, output, thought, cached_read, cached_write] = columns(Some(usage));
+        ModelRow {
+            model: model.clone(),
+            input,
+            output,
+            thought,
+            cached_read,
+            cached_write,
+        }
+    };
+    tokens.models.iter().map(row).collect()
 }
 
 struct ModelRow {
@@ -418,7 +619,8 @@ pub(crate) fn merge_old(conn: &Connection, now: DateTime<Utc>) -> Result<(), Str
             "INSERT INTO usage_hourly (hour, agent_id, project_path, model_id, cost_currency,
                                        turns, sessions, active_seconds, {tokens}, cost_amount)
              SELECT {hour}, agent_id, project_path, COALESCE(model_id, ''),
-                    COALESCE(cost_currency, ''), COUNT(*), COUNT(DISTINCT acp_session_id),
+                    COALESCE(cost_currency, ''), SUM(stop_reason <> '{OUTSIDE_TURN}'),
+                    COUNT(DISTINCT acp_session_id),
                     SUM(unixepoch(ended_at) - unixepoch(started_at)), {sums}, SUM(cost_amount)
              FROM usage_turns WHERE started_at < ?1
              GROUP BY 1, 2, 3, 4, 5
@@ -461,7 +663,8 @@ pub(crate) fn merge_old(conn: &Connection, now: DateTime<Utc>) -> Result<(), Str
     tx.commit().map_err(fail)
 }
 
-/// A conversation's recorded turns, oldest first, across every load of it. Turns merged into their
+/// A conversation's recorded turns, oldest first, across every load of it. Usage outside a turn is
+/// left out. Turns merged into their
 /// hour no longer name their session, so a conversation older than [`TURN_RETENTION_DAYS`] shows
 /// only its recent turns.
 pub(crate) fn session_turns(
@@ -474,18 +677,18 @@ pub(crate) fn session_turns(
         .prepare(
             "SELECT model_id, started_at, ended_at, total_tokens, input_tokens, output_tokens,
                     thought_tokens, cached_read_tokens, cached_write_tokens
-             FROM usage_turns WHERE agent_id = ?1 AND acp_session_id = ?2
+             FROM usage_turns WHERE agent_id = ?1 AND acp_session_id = ?2 AND stop_reason <> ?3
              ORDER BY started_at, id",
         )
         .map_err(fail)?;
     let count = |r: &rusqlite::Row, i| r.get::<_, Option<i64>>(i).map(|n| n.map(|n| n as u64));
-    stmt.query_map(params![agent_id, acp_session_id], |r| {
+    stmt.query_map(params![agent_id, acp_session_id, OUTSIDE_TURN], |r| {
         // A turn with no total is one the agent reported nothing for.
         let usage = match (count(r, 3)?, count(r, 4)?, count(r, 5)?) {
             (Some(total_tokens), input, output) => Some(TurnUsage {
                 total_tokens,
-                input_tokens: input.unwrap_or(0),
-                output_tokens: output.unwrap_or(0),
+                input_tokens: input,
+                output_tokens: output,
                 thought_tokens: count(r, 6)?,
                 cached_read_tokens: count(r, 7)?,
                 cached_write_tokens: count(r, 8)?,
@@ -686,8 +889,8 @@ mod tests {
     fn usage(total: u64) -> TurnUsage {
         TurnUsage {
             total_tokens: total,
-            input_tokens: total / 2,
-            output_tokens: total / 2,
+            input_tokens: Some(total / 2),
+            output_tokens: Some(total / 2),
             thought_tokens: None,
             cached_read_tokens: Some(7),
             cached_write_tokens: None,
@@ -706,6 +909,7 @@ mod tests {
             started_at: Some(started_at),
             cost: Some((cost, "USD".into())),
             context: Some((10, 100)),
+            tokens: None,
         };
         let usage = usage(tokens);
         let models = json!([{ "model": "claude-opus", "token_count": { "inputTokens": tokens } }]);
@@ -793,6 +997,138 @@ mod tests {
         note_update(sid, &cost_update(0.25));
         assert_eq!(take_turn(sid).cost, Some((0.25, "USD".into())));
         forget(sid);
+    }
+
+    fn call(model: Option<&str>, usage: Value) -> Tokens {
+        Tokens::reported(&json!({
+            "sessionUpdate": "token_usage", "model": model, "usage": usage
+        }))
+        .expect("a token_usage update")
+    }
+
+    #[test]
+    fn a_turn_adds_up_its_own_calls_and_no_others() {
+        let sid = "meter-tokens";
+        note_session(sid, false, None);
+        let small = || call(None, json!({ "totalTokens": 5 }));
+        assert!(add_to_turn(sid, false, small()).is_some(), "between turns");
+
+        note_turn_started(sid);
+        // ACP counts the cache in the input and the thinking in the output.
+        let first = json!({ "totalTokens": 21000, "inputTokens": 18000, "outputTokens": 3000,
+                            "cachedReadTokens": 12000, "cachedWriteTokens": 1000,
+                            "thoughtTokens": 500 });
+        assert!(add_to_turn(sid, false, call(Some("big"), first)).is_none());
+        let second = json!({ "totalTokens": 100, "inputTokens": 90, "outputTokens": 10 });
+        assert!(add_to_turn(sid, false, call(Some("small"), second.clone())).is_none());
+        assert!(add_to_turn(sid, false, call(Some("small"), second)).is_none());
+        assert!(add_to_turn(sid, false, small()).is_none());
+        assert!(add_to_turn(sid, true, small()).is_some(), "a subagent's");
+
+        let tokens = take_turn(sid).tokens.expect("tokens");
+        assert_eq!(
+            tokens.all,
+            TurnUsage {
+                total_tokens: 21205,
+                input_tokens: Some(5180),
+                output_tokens: Some(2520),
+                thought_tokens: Some(500),
+                cached_read_tokens: Some(12000),
+                cached_write_tokens: Some(1000),
+            }
+        );
+        assert_eq!(tokens.models["small"].total_tokens, 200);
+        assert_eq!(
+            tokens.models.len(),
+            2,
+            "a call naming no model is in the total only"
+        );
+
+        note_turn_started(sid);
+        assert_eq!(
+            take_turn(sid).tokens,
+            None,
+            "the next turn starts from nothing"
+        );
+        forget(sid);
+    }
+
+    #[test]
+    fn only_a_token_usage_update_with_a_total_reports_tokens() {
+        for payload in [
+            json!({ "sessionUpdate": "usage_update", "used": 1, "size": 2,
+                    "cumulativeUsage": { "totalTokens": 9 } }),
+            json!({ "sessionUpdate": "token_usage", "usage": { "inputTokens": 9 } }),
+        ] {
+            assert_eq!(Tokens::reported(&payload), None);
+        }
+    }
+
+    #[test]
+    fn usage_outside_a_turn_is_the_conversations_but_not_a_turn() {
+        let conn = crate::project_store::open_in_memory();
+        let now = Utc::now();
+        let started = crate::project_store::Started {
+            agent_id: "claude-acp",
+            acp_session_id: "a",
+            project_path: "/p",
+            cwd: "/p",
+            meta: &Default::default(),
+            can_reload: true,
+            session_id: "live",
+            requested_at: now,
+        };
+        crate::project_store::upsert(&conn, &started, now).expect("session");
+        let old = now - Duration::days(100);
+        turn_at(&conn, "a", old, 100, 1.0);
+        let subagent = call(
+            Some("haiku"),
+            json!({ "totalTokens": 40, "inputTokens": 40 }),
+        );
+        record_outside_turn(&conn, "live", &subagent, old).expect("record");
+        record_outside_turn(&conn, "no-such-session", &subagent, old).expect("nothing to do");
+
+        assert_eq!(session_turns(&conn, "claude-acp", "a").unwrap().len(), 1);
+        let page = turns_page(&conn, 0, 10).unwrap();
+        assert_eq!(page.turns.len(), 2);
+        assert_eq!(page.turns[1].tokens.total_tokens, Some(40));
+        assert_eq!(page.turns[1].model_id, None);
+        assert_eq!(page.models[1].model, "haiku");
+
+        merge_old(&conn, now).expect("merge");
+        let hours = hours_page(&conn, "", 10).unwrap().hours;
+        let turns: i64 = hours.iter().map(|h| h.turns).sum();
+        let tokens: i64 = hours.iter().filter_map(|h| h.tokens.total_tokens).sum();
+        assert_eq!((turns, tokens), (1, 140));
+    }
+
+    #[test]
+    fn token_usage_updates_win_over_the_prompt_responses_usage() {
+        let conn = crate::project_store::open_in_memory();
+        let now = Utc::now();
+        let legacy_models = json!([{ "model": "old", "token_count": { "inputTokens": 1 } }]);
+        let write = |tokens: Tokens| {
+            let meter = TurnMeter {
+                tokens: Some(tokens),
+                ..Default::default()
+            };
+            let turn = Turn {
+                agent_id: "claude-acp",
+                acp_session_id: "a",
+                project_path: "/p".into(),
+                role: None,
+                stop_reason: "end_turn",
+                usage: meter.tokens.as_ref().map(|t| &t.all),
+                meter: &meter,
+                model_usage: Some(&legacy_models),
+            };
+            record(&conn, &turn, now).expect("record");
+        };
+        write(call(Some("new"), json!({ "totalTokens": 7 })));
+        write(call(None, json!({ "totalTokens": 7 })));
+        let models = turns_page(&conn, 0, 10).unwrap().models;
+        let named: Vec<_> = models.iter().map(|m| m.model.as_str()).collect();
+        assert_eq!(named, ["new", "old"]);
     }
 
     #[test]

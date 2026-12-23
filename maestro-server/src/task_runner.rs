@@ -667,6 +667,7 @@ async fn run(
         system_prompt.as_deref(),
         // Lists the bot's own tools, which its preamble tells it to use.
         bot_prompt.as_ref().and(task.bot_id.as_deref()),
+        &profiles::initial_settings(&project_path, &task, role),
         Arc::clone(everyone),
     )
     .await
@@ -710,6 +711,7 @@ async fn run(
         role,
         &capabilities,
         result.config_options.as_ref(),
+        &result.applied,
         &result.session,
         system_prompt.is_none(),
         feedback.as_deref(),
@@ -786,6 +788,8 @@ async fn run(
             role: Some(role_json),
             // A bot's task runs as the bot: its tools, its mood, and its soul again on a reload.
             bot_id: task.bot_id.clone(),
+            name_origin: Some(maestro_protocol::NameOrigin::Maestro),
+            suggested_title: None,
         },
         can_reload: result.supports_session_load,
         requested_at,
@@ -858,6 +862,7 @@ async fn prepare(
     role: AgentRole,
     capabilities: &profiles::AgentCapabilities,
     config_options: Option<&Vec<serde_json::Value>>,
+    applied: &[String],
     session: &ActiveSession,
     inline_instructions: bool,
     feedback: Option<&str>,
@@ -938,6 +943,7 @@ async fn prepare(
         settings.effort.clone(),
         settings.permission_mode.clone(),
         config_options,
+        applied,
     );
     commands.push(SessionCommand::PromptStructured(composed.blocks));
     for command in commands {

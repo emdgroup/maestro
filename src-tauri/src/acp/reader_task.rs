@@ -758,6 +758,20 @@ pub(crate) async fn handle_shared_server_message(
                 &serde_json::json!({ "collection": "project", "project_id": project_id }),
             );
         }
+        ServerResponse::SessionTitleSuggested(suggested) => {
+            let mut sessions = app_state.acp.sessions.lock().await;
+            let session = sessions.values_mut().find(|session| {
+                session
+                    .acp_session_id
+                    .lock()
+                    .is_ok_and(|id| id.as_deref() == Some(suggested.acp_session_id.as_str()))
+            });
+            if let Some(session) = session {
+                session.suggested_title = suggested.title;
+                drop(sessions);
+                crate::core::emit_or_log(app_handle, "sessions-changed", ());
+            }
+        }
         // Only the window holding the project takes the session over. Adopting asks the daemon
         // for its row, and a reply comes back through this reader, so it runs on a task of its own.
         ServerResponse::TaskSessionStarted(started) => {

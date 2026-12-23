@@ -603,12 +603,45 @@ open requests answered `cancelled`. `InterruptTurn` with `subagent_session_id` s
 `session/cancel` to that child alone, the only request a client may send a child. The design is
 `docs/subagents/design.md`.
 
+## Session names and agent titles
+
+`session_title.rs` owns both. `sessions.name_origin` says who chose the name: `user`, `maestro` (a
+task or an automation), or NULL for a generated placeholder and for any name from before it was
+recorded. Only the first two are sent to the agent, with `session/set_title`, which makes it stop
+titling the session itself. A name it could not take yet is sent again at the next turn end, by
+comparing `sent_name` with the name.
+
+A title from `session_info_update` never replaces a name. It is stored as `suggested_title` and
+pushed as `SessionTitleSuggested`, and the window offers it in the session's header. Accepting it
+is `RenameSession`; `RejectSessionTitle` stores it as `rejected_title`. Nothing is offered over a
+`maestro` name, for the current name or the last title turned down, or, after one refusal, by an
+agent that takes no titles. Agents repeat their title on every load, so without the stored refusal
+each resume would ask again.
+
 ## Usage is recorded per turn
 
 `usage_store.rs` writes one `usage_turns` row per prompt turn into `projects.db`, with the models
 the agent says it used in `usage_turn_models`. The row is written where the main loop receives a
-`TurnEnd`, so automation and task turns are recorded with no app attached. Tokens are
-`PromptResponse.usage` as the agent sent it, which every agent checked reports per turn. Cost is
+`TurnEnd`, so automation and task turns are recorded with no app attached.
+
+Tokens come from ACP's unstable `token_usage` updates, one per model call, which the server asks for
+with `session.tokenUsage` (the `unstable_token_usage` crate feature). The rules are the
+[Token Usage RFD](https://agentclientprotocol.com/rfds/token-usage)'s:
+
+- Each update is new usage. A turn's tokens are the session's own updates between the prompt and its
+  answer. A subagent's calls arrive under its own session id and are never added to the parent's turn.
+- Those, and calls made between turns, get a `usage_turns` row of their own with `stop_reason`
+  `outside_turn`. The Usage view counts them. `SessionUsage` and the hourly `turns` do not.
+- ACP counts cached tokens in the input and thinking in the output. The columns do not overlap, since
+  the charts stack them, so `without_overlap` converts.
+- `cumulativeUsage` on `usage_update` is the session's total, subagents included, and the agent keeps
+  it. It is only shown, never stored, summed, or subtracted to get a turn. The header falls back to
+  the sum of the recorded turns when an agent sends none.
+
+An agent that sends no `token_usage` (Claude 0.119 and Codex 2.17 do not yet) is read from `usage` in
+the raw prompt response, the field the update replaces. A turn uses one or the other, never both.
+
+Cost is
 different: `usage_update.cost` is a running total, so a turn records what it added since the last
 turn ended. A loaded session's first turn records no cost, because Claude never reports its cost on
 a load and its first total may include what was spent before it. The model is the one selected in

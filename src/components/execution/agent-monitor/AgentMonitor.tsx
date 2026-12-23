@@ -31,6 +31,7 @@ import { TerminalComponent } from "@/components/execution/terminal/Terminal";
 import { AgentActivityPanel } from "@/components/execution/agent-activity-panel/AgentActivityPanel";
 import { FileSessionPanel } from "./FileSessionPanel";
 import { SessionUsageMeters } from "./SessionUsageMeters";
+import { SuggestedTitle } from "./SuggestedTitle";
 import type { AutomationRun, Bot, ConnectionKey } from "@/types/bindings";
 import type { FileSession, MonitorSession } from "@/store/fileSessionStore";
 import {
@@ -270,15 +271,20 @@ const SessionRow = memo(function SessionRow({
 
             {/* Text column */}
             <div className="session-text-col flex-1 min-w-0 -ml-1 pr-3 flex flex-col justify-center gap-0.75">
-              <div className="flex items-baseline justify-between gap-2 min-w-0">
+              <div
+                className={cn(
+                  "flex items-baseline justify-between gap-2 min-w-0",
+                  // Clear of the close button, which only shows on hover.
+                  onClose && "group-hover/menu-item:pr-8",
+                )}
+              >
                 <span ref={nameRef} className="session-item-name text-sm font-medium truncate">
                   {name}
                 </span>
-                {groupLabel == null && (
-                  <span className="text-xs font-mono text-muted-foreground/40 shrink-0 transition-opacity group-hover/menu-item:opacity-0">
-                    {/* An automation's run number matches its entry in run history. Any other
-                        daemon-started session is keyed by a uuid, which would push the name out. */}
-                    #{runOrdinal ?? session.session_id.slice(0, 8)}
+                {/* An automation's run number, which matches its entry in run history. */}
+                {groupLabel == null && runOrdinal != null && (
+                  <span className="text-xs font-mono text-muted-foreground/40 shrink-0 group-hover/menu-item:hidden">
+                    #{runOrdinal}
                   </span>
                 )}
               </div>
@@ -309,7 +315,7 @@ const SessionRow = memo(function SessionRow({
       </Tooltip>
       {onClose && (
         // right-3 matches the text column's pr-3 so the X lands exactly where
-        // #N and the elapsed time were. Opacity lives on the wrapper so the
+        // the elapsed time was. Opacity lives on the wrapper so the
         // Button's own disabled:opacity-50 stays unambiguous.
         <span className="absolute right-3 top-1/2 -translate-y-1/2 opacity-0 transition-opacity group-hover/menu-item:opacity-100">
           <Button
@@ -894,6 +900,12 @@ export function AgentMonitor({
     const asBot = botOf(session);
     const isHomeChat = homeChats.has(session.session_id);
     const botActions = bot && projectId != null && projectPath != null;
+    // Out of the way while the user types a name of their own. Never for a bot's session, which
+    // keeps its name.
+    const suggestedTitle =
+      session.execution_mode === "acp" && !asBot && renamingSessionId !== session.session_id
+        ? session.suggested_title
+        : null;
     return (
       <div className="px-4 py-3 border-b border-accent/10 shrink-0">
         <div className="flex items-center justify-between gap-2">
@@ -954,7 +966,12 @@ export function AgentMonitor({
                     render={
                       <input
                         ref={renameInputRef}
-                        className="text-sm font-semibold bg-transparent border border-transparent rounded px-1 -mx-1 outline-none hover:border-border/50 focus:border-border/70 focus:bg-foreground/7 transition-colors cursor-default focus:cursor-text min-w-0 flex-1 overflow-hidden whitespace-nowrap mask-[linear-gradient(to_right,black_calc(100%-3rem),transparent)]"
+                        className={cn(
+                          "text-sm font-semibold bg-transparent border border-transparent rounded px-1 -mx-1 outline-none hover:border-border/50 focus:border-border/70 focus:bg-foreground/7 transition-colors cursor-default focus:cursor-text min-w-0 overflow-hidden whitespace-nowrap",
+                          suggestedTitle
+                            ? "field-sizing-content max-w-[45%] shrink-0 text-ellipsis"
+                            : "flex-1 mask-[linear-gradient(to_right,black_calc(100%-3rem),transparent)]",
+                        )}
                         value={
                           renamingSessionId === session.session_id
                             ? renameValue
@@ -992,6 +1009,18 @@ export function AgentMonitor({
                     "Interactive session"}
                 </h3>
               )}
+              {suggestedTitle &&
+                session.agent_id &&
+                session.acp_session_id &&
+                projectId != null && (
+                  <SuggestedTitle
+                    title={suggestedTitle}
+                    projectId={projectId}
+                    agentId={session.agent_id}
+                    acpSessionId={session.acp_session_id}
+                    connection={connection}
+                  />
+                )}
             </div>
             <div className="flex items-center gap-2 mt-0.5">
               <RoleChip session={session} profileNames={profileNames} />

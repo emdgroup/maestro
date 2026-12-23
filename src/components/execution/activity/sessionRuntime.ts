@@ -13,6 +13,7 @@ import type {
   AvailableCommand,
   CanvasSurface,
   ConfigOption,
+  CumulativeUsage,
   SessionUpdatePayload,
   UsageState,
 } from "./types";
@@ -190,6 +191,7 @@ function applySessionUpdate(sessionId: string, rt: Runtime, raw: Record<string, 
     used?: number;
     size?: number;
     cost?: { amount: number; currency: string };
+    cumulativeUsage?: CumulativeUsage | null;
     availableCommands?: AvailableCommand[];
     configOptions?: ConfigOption[];
     modelId?: string;
@@ -230,6 +232,8 @@ function applySessionUpdate(sessionId: string, rt: Runtime, raw: Record<string, 
         used: p.used,
         size: p.size,
         cost: p.cost ?? l.usageState?.cost ?? null,
+        // `null` clears it, so only an absent one keeps the last.
+        cumulative: p.cumulativeUsage === undefined ? l.usageState?.cumulative : p.cumulativeUsage,
       };
       rt.lifecycle = { ...l, usageState };
       rt.handlers.onUsageChange?.(usageState);

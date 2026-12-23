@@ -1,6 +1,6 @@
 {
   "name": "maestro",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
@@ -122,15 +122,15 @@
     "vitest": "5.1.2"
   },
   "overrides": {
-    "@codemirror/language": "^6.13.1",
-    "@codemirror/state": "^6.7.6",
-    "@codemirror/view": "6.44.2",
+    "@codemirror/language": "$@codemirror/language",
+    "@codemirror/state": "$@codemirror/state",
+    "@codemirror/view": "$@codemirror/view",
     "@lezer/common": "^1.5.3",
-    "@lezer/highlight": "^1.2.5",
+    "@lezer/highlight": "$@lezer/highlight",
     "fast-uri": "^3.1.8",
     "ip-address": "^10.7.4",
     "js-yaml": "^4.3.2",
-    "katex": "^0.19.1",
+    "katex": "$katex",
     "lightningcss": "^1.33.0"
   }
 }

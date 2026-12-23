@@ -25,7 +25,7 @@ use crate::task_store::requests;
 /// Version 16 of `projects.db`: the bot a session runs as, so a reload is still the bot's, the bot
 /// a task belongs to, set when a bot's suggestion is started, and the asks. Frozen: a later change
 /// is a new migration.
-pub const V16_BOTS: &str = "
+pub const V17_BOTS: &str = "
 ALTER TABLE sessions ADD COLUMN bot_id TEXT;
 ALTER TABLE tasks ADD COLUMN bot_id TEXT;
 CREATE TABLE IF NOT EXISTS asks (
@@ -378,7 +378,7 @@ mod tests {
         let conn = Connection::open_in_memory().unwrap();
         conn.execute_batch("CREATE TABLE sessions (id TEXT); CREATE TABLE tasks (id INTEGER);")
             .unwrap();
-        conn.execute_batch(V16_BOTS).unwrap();
+        conn.execute_batch(V17_BOTS).unwrap();
         conn
     }
 

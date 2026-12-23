@@ -189,6 +189,7 @@ pub(crate) async fn load(
             &req.additional_directories,
             instructions.as_deref(),
             bot.as_ref().map(|bot| bot.id.as_str()),
+            &[],
             Arc::clone(&stdout_task),
         )
         .await;
@@ -203,7 +204,7 @@ pub(crate) async fn load(
                 .await
             }
             Ok(None) => {}
-            Ok(Some((mut session, models, modes, prompt_caps, config_options))) => {
+            Ok(Some((mut session, models, modes, prompt_caps, config_options, _))) => {
                 // A load starts on the agent's defaults, so a bot's session gets its settings
                 // again, as at spawn.
                 if let Some(bot) = &bot {
@@ -212,6 +213,7 @@ pub(crate) async fn load(
                         bot.effort.clone(),
                         bot.permission_mode.clone(),
                         config_options.as_ref(),
+                        &[],
                     ) {
                         let _ = session.cmd_tx.send(command).await;
                     }

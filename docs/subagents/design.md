@@ -55,7 +55,8 @@ shows three bare `spawnAgent`, `wait`, `closeAgent` rows.
   terminal requests on a child id go to the root's Maestro session with the child id kept in the
   payload, instead of today's `session_not_found`.
 - Child `usage_update` and config updates are forwarded for the card but kept out of
-  `usage_store` and the turn tracker.
+  `usage_store` and the turn tracker. A child's `token_usage` is recorded, as usage outside a turn,
+  because no update of the parent's repeats it.
 - A cancel command takes an optional child session id and sends `session/cancel` to it.
 
 ## Busy while subagents work
@@ -100,8 +101,8 @@ header reads `Working · 1 subagent` and the composer's send button is enabled.
   has a plan, typing dots otherwise.
 - **Stats once ended.** `1m 12s · 6 tool calls`, and under it the breakdown by kind
   (`3 reads · 2 searches · 1 bash · 1 edit`). The elapsed time is shown only when Maestro saw the
-  run start and end live. No tokens: Claude sends none per subagent, and Codex's context figure is
-  not shown.
+  run start and end live. `21K tokens` follows when the agent reported the child's model calls with
+  `token_usage`. Codex's context figure is not shown.
 - **Sections.** Prompt, Checklist, Tool Calls (the child's), Report.
 - **Nesting.** A subagent started by a subagent is a card inside its parent's card, below the
   sections.

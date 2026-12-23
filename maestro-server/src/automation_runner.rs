@@ -644,6 +644,7 @@ async fn launch(
         let inline_preamble = preamble
             .clone()
             .filter(|_| !connection.capabilities.supports_system_prompt);
+        let initial = opening_settings(&automation);
         let result = create_session_on_connection(
             &connection,
             session_id.clone(),
@@ -652,6 +653,7 @@ async fn launch(
             &[],
             preamble.as_deref(),
             bot.as_ref().map(|bot| bot.id.as_str()),
+            &initial,
             Arc::clone(&stdout),
         )
         .await;
@@ -697,6 +699,7 @@ async fn launch(
             automation.effort.clone(),
             permission_mode,
             result.config_options.as_ref(),
+            &result.applied,
         );
         for command in automation_settings {
             if result.session.cmd_tx.send(command).await.is_err() {
@@ -746,6 +749,7 @@ async fn launch(
             meta: maestro_protocol::SessionMeta {
                 session_name: Some(automation.name.clone()),
                 bot_id: bot.map(|bot| bot.id),
+                name_origin: Some(maestro_protocol::NameOrigin::Maestro),
                 ..Default::default()
             },
             can_reload: result.supports_session_load,
@@ -767,6 +771,18 @@ async fn launch(
     });
 
     Ok(run)
+}
+
+/// What the run's session opens with. A look around and a tidy-up get their mode only once the agent
+/// has said what it offers: opened in the automation's own they would keep it, since a setting the
+/// session opened with is not sent again.
+fn opening_settings(automation: &Automation) -> Vec<(&'static str, String)> {
+    use maestro_protocol::AutomationKind::{LookAround, MemoryTidy};
+    let mode = automation
+        .permission_mode
+        .clone()
+        .filter(|_| !matches!(automation.kind, LookAround | MemoryTidy));
+    crate::sessions::initial_settings(automation.model.clone(), mode)
 }
 
 /// Close out the run a finished turn belongs to, if it belongs to one.
@@ -1143,6 +1159,32 @@ mod tests {
             kind: Default::default(),
             check: None,
         }
+    }
+
+    #[test]
+    fn a_read_only_run_never_opens_in_the_automations_own_mode() {
+        use maestro_protocol::AutomationKind;
+        let opening = |kind| {
+            opening_settings(&Automation {
+                model: Some("opus".to_string()),
+                permission_mode: Some("bypassPermissions".to_string()),
+                kind,
+                ..automation(AutomationWorkspace::Repository)
+            })
+        };
+        let model = ("model", "opus".to_string());
+        assert_eq!(
+            opening(AutomationKind::LookAround),
+            std::slice::from_ref(&model)
+        );
+        assert_eq!(
+            opening(AutomationKind::MemoryTidy),
+            std::slice::from_ref(&model)
+        );
+        assert_eq!(
+            opening(AutomationKind::default()),
+            [model, ("mode", "bypassPermissions".to_string())]
+        );
     }
 
     fn empty_store() -> Store {

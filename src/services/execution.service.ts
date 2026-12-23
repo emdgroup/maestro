@@ -112,11 +112,52 @@ export interface AgentConfig {
   effort: AgentEffort | null;
 }
 
+function effortOf(options: ConfigOption[]): AgentEffort | null {
+  const option = findEffortOption(options);
+  return option
+    ? {
+        option_id: option.id,
+        values: option.options.map((o) => ({ value: o.value, name: o.name })),
+      }
+    : null;
+}
+
 /**
- * The models, permission modes and effort levels an agent offers, found by opening a session and
- * closing it again.
+ * The models, permission modes and effort levels an agent offers for `modelId`.
  *
- * An agent only declares them once a session exists — they all arrive on the answer to
+ * Asked of the agent directly where it can answer without a session. That answer is for the model
+ * a new session opens on, so another model's effort levels still take a session to find out.
+ */
+async function readAgentConfig(
+  agentId: string,
+  cwd: string,
+  projectId: number,
+  connection: ConnectionKey,
+  modelId: string | null,
+): Promise<AgentConfig> {
+  // An agent that fails here gets to say why through the session below.
+  const options = await api.getAgentOptions(agentId, cwd, connection).catch(() => null);
+  if (options) {
+    const models = options.models?.available_models ?? [];
+    const answersForModel =
+      !modelId ||
+      modelId === options.models?.current_model_id ||
+      (models.length > 0 && !models.some((m) => m.model_id === modelId));
+    if (answersForModel) {
+      return {
+        models,
+        modes: options.modes?.available_modes ?? [],
+        effort: effortOf(options.config_options as unknown as ConfigOption[]),
+      };
+    }
+  }
+  return probeAgentConfig(agentId, cwd, projectId, connection, modelId);
+}
+
+/**
+ * The same, found by opening a session and closing it again.
+ *
+ * Most agents only declare them once a session exists: they all arrive on the answer to
  * `session/new`, and nothing before that knows them. A settings page has no session by definition,
  * which is why these were free-text boxes you could typo into a spawn failure. So it makes one:
  * spawn, take the lists off the events the reader already emits, close.
@@ -145,6 +186,7 @@ async function probeAgentConfig(
     agentId,
     cwd,
     null,
+    false,
     projectId,
     connection,
     null,
@@ -208,13 +250,7 @@ async function probeAgentConfig(
       void listen<{ configOptions?: ConfigOption[] }>(
         `acp://config-state-updated/${sessionId}`,
         (event) => {
-          const option = findEffortOption(event.payload.configOptions ?? []);
-          config.effort = option
-            ? {
-                option_id: option.id,
-                values: option.options.map((o) => ({ value: o.value, name: o.name })),
-              }
-            : null;
+          config.effort = effortOf(event.payload.configOptions ?? []);
           // The reader emits the initial one from `spawn_ok.config_options` *before* spawn-ok, so
           // the first to arrive after the model switch is unambiguously its answer.
           if (awaitingModel) finish(() => resolve(config));
@@ -297,7 +333,7 @@ export function useAgentConfigQuery(
 ) {
   return useQuery({
     queryKey: executionQueryKeys.agentConfig(agentId, cwd, connection, modelId),
-    queryFn: () => probeAgentConfig(agentId!, cwd!, projectId!, connection, modelId),
+    queryFn: () => readAgentConfig(agentId!, cwd!, projectId!, connection, modelId),
     enabled: enabled && !!agentId && !!cwd && projectId != null,
     staleTime: Infinity,
     gcTime: Infinity,
@@ -383,6 +419,7 @@ export function useLoadAcpSessionMutation() {
       cwd,
       connection,
       sessionName,
+      nameChosen,
       projectId,
       worktreeBranch,
     }: {
@@ -391,6 +428,8 @@ export function useLoadAcpSessionMutation() {
       cwd: string;
       connection: ConnectionKey;
       sessionName?: string | null;
+      /** Whether the user changed the name the session was listed under. */
+      nameChosen?: boolean;
       projectId?: number | null;
       worktreeBranch?: string | null;
     }) => {
@@ -400,6 +439,7 @@ export function useLoadAcpSessionMutation() {
         cwd,
         connection,
         sessionName ?? null,
+        nameChosen ?? false,
         projectId ?? null,
         worktreeBranch ?? null,
       );
@@ -489,6 +529,7 @@ export function useSpawnAcpSessionMutation() {
       agentId,
       cwd,
       sessionName,
+      nameChosen,
       projectId,
       connection,
       worktreeBranch,
@@ -500,6 +541,8 @@ export function useSpawnAcpSessionMutation() {
       agentId: string;
       cwd: string;
       sessionName: string | null;
+      /** Whether the user chose the name, rather than leaving it to be generated. */
+      nameChosen?: boolean;
       projectId: number;
       connection: ConnectionKey;
       worktreeBranch?: string | null;
@@ -513,6 +556,7 @@ export function useSpawnAcpSessionMutation() {
         agentId,
         cwd,
         sessionName,
+        nameChosen ?? false,
         projectId,
         connection,
         worktreeBranch ?? null,
@@ -560,6 +604,24 @@ export function useRenameAcpSessionMutation() {
       });
     },
     onError: createErrorToastHandler("Failed to rename session"),
+  });
+}
+
+/** Keep a session's name over the title its agent suggested. Accepting one is a rename. */
+export function useRejectSessionTitleMutation() {
+  return useMutation({
+    mutationFn: ({
+      connection,
+      agentId,
+      acpSessionId,
+      title,
+    }: {
+      connection: ConnectionKey;
+      agentId: string;
+      acpSessionId: string;
+      title: string;
+    }) => api.rejectSessionTitle(connection, agentId, acpSessionId, title),
+    onError: createErrorToastHandler("Failed to keep the session name"),
   });
 }
 

@@ -56,6 +56,8 @@ export type SubagentFacts = {
   /** Set only when the run was watched live from start to end. */
   startedAt?: number;
   endedAt?: number;
+  /** What its own model calls used, added up as they were reported. Its subagents' are theirs. */
+  tokens?: number;
   /** The id of the message carrying its prompt, which Claude also names its checklist after. */
   promptMessageId?: string;
 };

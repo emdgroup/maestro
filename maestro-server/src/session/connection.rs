@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 
 use acp::schema::ProtocolVersion;
@@ -6,17 +6,19 @@ use acp::v1::schema::{
     AuthCapabilities, AuthMethod, BooleanConfigOptionCapabilities, ClientCapabilities,
     ClientSessionCapabilities, CloseSessionRequest, CompactionCapabilities, ContentBlock,
     CreateTerminalRequest, CreateTerminalResponse, DeleteSessionRequest, ElicitationCapabilities,
-    ElicitationFormCapabilities, EnvVariable, Implementation, InitializeRequest,
-    KillTerminalRequest, KillTerminalResponse, ListSessionsRequest, LoadSessionRequest, McpServer,
-    McpServerStdio, NewSessionRequest, NoticeCapabilities, PlanCapabilities,
-    ReleaseTerminalRequest, ReleaseTerminalResponse, RequestPermissionRequest,
-    RequestPermissionResponse, SessionConfigOptionsCapabilities, SessionNotification,
-    SubagentCapabilities, SystemPrompt, TerminalExitStatus, TerminalOutputRequest,
-    TerminalOutputResponse, WaitForTerminalExitRequest, WaitForTerminalExitResponse,
+    ElicitationFormCapabilities, EnvVariable, Implementation, InitialSessionConfigOption,
+    InitializeRequest, KillTerminalRequest, KillTerminalResponse, ListSessionsRequest,
+    LoadSessionRequest, McpServer, McpServerStdio, NewSessionRequest, NoticeCapabilities,
+    PlanCapabilities, ReleaseTerminalRequest, ReleaseTerminalResponse, RequestPermissionRequest,
+    RequestPermissionResponse, SessionConfigOptionsCapabilities, SessionConfigValueId,
+    SessionNotification, SessionOptionsRequest, SubagentCapabilities, SystemPrompt,
+    TerminalExitStatus, TerminalOutputRequest, TerminalOutputResponse, TokenUsageCapabilities,
+    WaitForTerminalExitRequest, WaitForTerminalExitResponse,
 };
 use agent_client_protocol as acp;
 use maestro_protocol::{
-    AuthMethodInfo, ErrorResponse, PromptCapabilitiesInfo, ServerResponse, SessionListEntry,
+    AgentOptions, AuthMethodInfo, ConfigOptionUpdatedResponse, ErrorResponse,
+    PromptCapabilitiesInfo, ServerResponse, SessionListEntry,
     SessionModeState as ProtocolSessionModeState, SessionModelState as ProtocolSessionModelState,
     AUTH_REQUIRED_ERROR, SESSION_GONE_ERROR, SESSION_LOAD_FAILED_ERROR,
 };
@@ -47,6 +49,72 @@ pub(crate) struct SpawnResult {
     pub(crate) supports_session_delete: bool,
     pub(crate) acp_session_id: String,
     pub(crate) config_options: Option<Vec<serde_json::Value>>,
+    /// The initial settings the session opened with, see [`crate::sessions::applied_settings`].
+    pub(crate) applied: Vec<String>,
+}
+
+/// `initial` as `session/new` and `session/load` carry it. Only for an agent that advertises
+/// `sessionCapabilities.options`, as the spec requires.
+fn initial_options_for(
+    initial: &[(&'static str, String)],
+    supported: bool,
+) -> Vec<InitialSessionConfigOption> {
+    initial
+        .iter()
+        .filter(|_| supported)
+        .map(|(id, value)| {
+            InitialSessionConfigOption::new(*id, SessionConfigValueId::new(value.clone()))
+        })
+        .collect()
+}
+
+/// Which initial settings took, each announced as setting it afterwards would have been: a window
+/// adopting a session the daemon started learns its options from nothing else.
+async fn announce_applied(
+    stdout: &crate::ClientOut,
+    maestro_session_id: &str,
+    initial: &[(&'static str, String)],
+    supported: bool,
+    config_options: Option<&Vec<serde_json::Value>>,
+) -> Vec<String> {
+    if !supported {
+        return Vec::new();
+    }
+    let applied = crate::sessions::applied_settings(initial, config_options);
+    for (id, value) in &initial[..applied.len()] {
+        let updated = ServerResponse::ConfigOptionUpdated(ConfigOptionUpdatedResponse {
+            session_id: maestro_session_id.to_string(),
+            config_id: id.to_string(),
+            value: value.clone(),
+            config_options: config_options.cloned().unwrap_or_default(),
+        });
+        let _ = send_response(stdout, &updated).await;
+    }
+    applied
+}
+
+/// What a new session in `cwd` could be set to, without opening one. `None` when the agent cannot
+/// say.
+pub(crate) async fn agent_options(
+    conn: &AgentConnectionHandle,
+    cwd: &str,
+) -> Result<Option<AgentOptions>, String> {
+    if !conn.capabilities.supports_options {
+        return Ok(None);
+    }
+    let answer = conn
+        .connection
+        .send_request(SessionOptionsRequest::new(std::path::PathBuf::from(cwd)))
+        .block_task()
+        .await
+        .map_err(|e| format!("session/options failed: {e}"))?;
+    let options = answer.config_options.as_deref().unwrap_or_default();
+    Ok(Some(AgentOptions {
+        models: models_from_config_options(options),
+        modes: modes_from_config_options(options)
+            .or_else(|| convert_acp_modes(answer.modes.as_ref())),
+        config_options: serialize_config_options(options),
+    }))
 }
 
 /// Load `.mcp.json` for `cwd`, then the servers the user manages for `agent_id` on this machine,
@@ -287,6 +355,7 @@ pub(crate) async fn create_session_on_connection(
     additional_directories: &[String],
     system_prompt: Option<&str>,
     bot_id: Option<&str>,
+    initial: &[(&'static str, String)],
     stdout: crate::ClientOut,
 ) -> Result<SpawnResult, String> {
     let cx = conn.connection.clone();
@@ -319,6 +388,10 @@ pub(crate) async fn create_session_on_connection(
                 .system_prompt(system_prompt_for(
                     system_prompt,
                     conn.capabilities.supports_system_prompt,
+                ))
+                .config_options(initial_options_for(
+                    initial,
+                    conn.capabilities.supports_options,
                 )),
         )
         .block_task()
@@ -393,6 +466,14 @@ pub(crate) async fn create_session_on_connection(
         false,
         models.as_ref().map(|m| m.current_model_id.clone()),
     );
+    let applied = announce_applied(
+        &stdout,
+        &maestro_session_id,
+        initial,
+        conn.capabilities.supports_options,
+        config_options.as_ref(),
+    )
+    .await;
 
     let so = Arc::clone(&stdout);
     let sid = maestro_session_id.clone();
@@ -449,6 +530,7 @@ pub(crate) async fn create_session_on_connection(
         supports_session_delete,
         acp_session_id: acp_session_id_str,
         config_options,
+        applied,
     })
 }
 
@@ -468,6 +550,7 @@ pub(crate) async fn load_session_on_connection(
     additional_directories: &[String],
     system_prompt: Option<&str>,
     bot_id: Option<&str>,
+    initial: &[(&'static str, String)],
     stdout: crate::ClientOut,
 ) -> Result<
     Option<(
@@ -476,6 +559,7 @@ pub(crate) async fn load_session_on_connection(
         Option<ProtocolSessionModeState>,
         PromptCapabilitiesInfo,
         Option<Vec<serde_json::Value>>,
+        Vec<String>,
     )>,
     (),
 > {
@@ -524,6 +608,10 @@ pub(crate) async fn load_session_on_connection(
             .system_prompt(system_prompt_for(
                 system_prompt,
                 conn.capabilities.supports_system_prompt,
+            ))
+            .config_options(initial_options_for(
+                initial,
+                conn.capabilities.supports_options,
             ));
     let load_response = match cx.send_request(load_req).block_task().await {
         Ok(r) => r,
@@ -598,6 +686,14 @@ pub(crate) async fn load_session_on_connection(
         true,
         models.as_ref().map(|m| m.current_model_id.clone()),
     );
+    let applied = announce_applied(
+        &stdout,
+        &maestro_session_id,
+        initial,
+        conn.capabilities.supports_options,
+        config_options.as_ref(),
+    )
+    .await;
 
     let so = Arc::clone(&stdout);
     let sid = maestro_session_id;
@@ -635,7 +731,43 @@ pub(crate) async fn load_session_on_connection(
         modes,
         prompt_capabilities,
         config_options,
+        applied,
     )))
+}
+
+/// How much of an agent's stderr a startup failure quotes.
+const STDERR_TAIL_LINES: usize = 6;
+const STDERR_LINE_CHARS: usize = 300;
+
+type StderrTail = Arc<std::sync::Mutex<VecDeque<String>>>;
+
+/// Keep `line` if it helps explain a crash. Blank lines and stack frames are dropped, or a Node
+/// stack trace would push the error message itself out of the tail.
+fn push_stderr_line(tail: &mut VecDeque<String>, line: &str) {
+    let line = line.trim();
+    if line.is_empty() || line.starts_with("at ") {
+        return;
+    }
+    if tail.len() == STDERR_TAIL_LINES {
+        tail.pop_front();
+    }
+    tail.push_back(line.chars().take(STDERR_LINE_CHARS).collect());
+}
+
+/// What to report for an agent that went away before it was ready. The transport only knows that it
+/// closed, so the reason is whatever the agent printed on the way out.
+async fn startup_exit_message(stderr: Option<(StderrTail, tokio::task::JoinHandle<()>)>) -> String {
+    let mut message = "the agent exited during startup".to_string();
+    if let Some((tail, reader)) = stderr {
+        // stdout can close before the last of stderr is read. Bounded, because a process the agent
+        // left behind can hold the pipe open.
+        let _ = tokio::time::timeout(std::time::Duration::from_secs(1), reader).await;
+        for (i, line) in tail.lock().unwrap().iter().enumerate() {
+            message.push_str(if i == 0 { ":\n" } else { "\n" });
+            message.push_str(line);
+        }
+    }
+    message
 }
 
 /// Spawn an agent process and run `initialize` only — no session created yet.
@@ -669,15 +801,19 @@ pub(crate) async fn pre_initialize_agent(
     let child_stdout = child.stdout.take().expect("child stdout must be piped");
     // Drain agent stderr so the subprocess never blocks on a full pipe buffer,
     // and forward each line as a diagnostic for cross-platform debugging.
-    if let Some(stderr_pipe) = child.stderr.take() {
-        tokio::spawn(async move {
+    let stderr = child.stderr.take().map(|stderr_pipe| {
+        let tail = StderrTail::default();
+        let tail_task = Arc::clone(&tail);
+        let reader = tokio::spawn(async move {
             use tokio::io::{AsyncBufReadExt, BufReader};
             let mut lines = BufReader::new(stderr_pipe).lines();
             while let Ok(Some(line)) = lines.next_line().await {
+                push_stderr_line(&mut tail_task.lock().unwrap(), &line);
                 crate::send_diag("warn", format!("[agent stderr] {line}"));
             }
         });
-    }
+        (tail, reader)
+    });
     let outgoing = child_stdin.compat_write();
     let incoming = child_stdout.compat();
     let transport = acp::ByteStreams::new(outgoing, incoming);
@@ -686,6 +822,7 @@ pub(crate) async fn pre_initialize_agent(
     let terms = Arc::clone(&handlers.terminals);
     let auth_status = Arc::clone(&handlers.auth_status);
     let auth_status_task = Arc::clone(&auth_status);
+    let router_task = Arc::clone(&router);
     let stdout_task = Arc::clone(&stdout);
 
     // Channels: ready signal carries capabilities + cloned connection handle
@@ -716,6 +853,8 @@ pub(crate) async fn pre_initialize_agent(
                                         ClientSessionCapabilities::new()
                                             .compaction(CompactionCapabilities::new())
                                             .notices(NoticeCapabilities::new())
+                                            // Tokens per model call. See `usage_store`.
+                                            .token_usage(TokenUsageCapabilities::new())
                                             // Boolean options as such (Claude's Fast mode), not as
                                             // an off/on select. The compose bar draws a switch.
                                             .config_options(
@@ -736,6 +875,14 @@ pub(crate) async fn pre_initialize_agent(
                     .await;
                 let init_response = match init_result {
                     Ok(resp) => resp,
+                    // Dropping `ready_tx` reports the exit. A write that hits the dead agent's
+                    // stdin drops this whole future instead, so both ends arrive the same way.
+                    Err(e)
+                        if acp::is_incoming_transport_closed(&e)
+                            || acp::is_connection_terminated(&e) =>
+                    {
+                        return Err(e);
+                    }
                     Err(e) => {
                         let _ = ready_tx.send(Err(format!("ACP initialize failed: {}", e)));
                         return Ok(());
@@ -808,12 +955,26 @@ pub(crate) async fn pre_initialize_agent(
                         .session_capabilities
                         .system_prompt
                         .is_some(),
+                    supports_options: init_response
+                        .agent_capabilities
+                        .session_capabilities
+                        .options
+                        .is_some(),
                 };
+                let takes_titles = init_response
+                    .agent_capabilities
+                    .session_capabilities
+                    .title
+                    .is_some();
+                router_task
+                    .takes_titles
+                    .store(takes_titles, std::sync::atomic::Ordering::Relaxed);
                 crate::send_diag("info", format!(
-                    "[agent] initialize ok session_list={} session_load={} session_close={} session_delete={} auth_methods={} auth_logout={} auth_status={} mcp_http={} mcp_sse={} system_prompt={}",
+                    "[agent] initialize ok session_list={} session_load={} session_close={} session_delete={} auth_methods={} auth_logout={} auth_status={} mcp_http={} mcp_sse={} system_prompt={} options={} title={}",
                     caps.supports_session_list, caps.supports_session_load, caps.supports_session_close, caps.supports_session_delete,
                     caps.auth_methods.len(), caps.supports_auth_logout, caps.supports_auth_status,
-                    caps.mcp_transports.http, caps.mcp_transports.sse, caps.supports_system_prompt
+                    caps.mcp_transports.http, caps.mcp_transports.sse, caps.supports_system_prompt,
+                    caps.supports_options, takes_titles
                 ));
                 // Before the handle goes out, so the `PreInitializeOk` it answers already says
                 // whether the user has to sign in.
@@ -873,7 +1034,7 @@ pub(crate) async fn pre_initialize_agent(
             let _ = send_response(
                 &stdout,
                 &ServerResponse::Error(ErrorResponse {
-                    message: "ACP pre-initialize connection task exited unexpectedly".to_string(),
+                    message: startup_exit_message(stderr).await,
                     session_id: None,
                 }),
             )
@@ -885,7 +1046,55 @@ pub(crate) async fn pre_initialize_agent(
 
 #[cfg(test)]
 mod tests {
-    use super::{system_prompt_for, NewSessionRequest};
+    use super::{pre_initialize_agent, push_stderr_line, system_prompt_for, NewSessionRequest};
+    use crate::client_sink::ClientSink;
+    use std::collections::{HashMap, VecDeque};
+
+    #[tokio::test]
+    async fn an_agent_that_dies_on_startup_reports_what_it_printed() {
+        let (ours, mut theirs) = tokio::io::duplex(64 * 1024);
+        let sink = ClientSink::detached();
+        sink.lock().await.attach(Box::new(ours)).await;
+        let (shell, flag) = if cfg!(windows) {
+            ("cmd", "/c")
+        } else {
+            ("sh", "-c")
+        };
+        let args = [
+            flag.to_string(),
+            "echo npm error code EOVERRIDE>&2".to_string(),
+        ];
+        let dir = tempfile::tempdir().unwrap();
+        let cwd = dir.path().to_string_lossy();
+        let everyone = ClientSink::everyone(&sink).await;
+        let connection =
+            pre_initialize_agent("test", shell, &args, &HashMap::new(), &cwd, everyone).await;
+        assert!(connection.is_none());
+
+        let mut buf = vec![0u8; 64 * 1024];
+        let read = tokio::io::AsyncReadExt::read(&mut theirs, &mut buf);
+        let n = tokio::time::timeout(std::time::Duration::from_secs(5), read)
+            .await
+            .expect("an error is sent")
+            .unwrap();
+        let sent = String::from_utf8_lossy(&buf[..n]);
+        assert!(
+            sent.contains("the agent exited during startup:\\nnpm error code EOVERRIDE"),
+            "{sent}"
+        );
+    }
+
+    #[test]
+    fn a_stack_trace_does_not_push_the_error_out_of_the_tail() {
+        let mut tail = VecDeque::new();
+        push_stderr_line(&mut tail, "Error: Cannot find module 'x'");
+        for _ in 0..20 {
+            push_stderr_line(&mut tail, "    at Module._load (node:internal:1:1)");
+        }
+        push_stderr_line(&mut tail, "");
+        push_stderr_line(&mut tail, "Node.js v22.22.2");
+        assert_eq!(tail, ["Error: Cannot find module 'x'", "Node.js v22.22.2"]);
+    }
 
     #[test]
     fn system_prompt_is_appended_text_and_only_where_advertised() {

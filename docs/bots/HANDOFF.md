@@ -53,7 +53,7 @@ Decided while trying it live on 2026-12-22, which reversed two earlier proposals
 
 ## Working on this branch
 
-- `PROTOCOL_VERSION` is 24 (main shipped 23 in 1.0.1, so the branch bumps past it); `projects.db` gains `V16_BOTS`, after main's `V15_AGENT_SETTINGS`.
+- `PROTOCOL_VERSION` is 25 (main is at 24, so the branch bumps past it); `projects.db` gains `V17_BOTS`, after main's `V16_SESSION_TITLES`.
 - Server tests: `cargo test -p maestro-server --bin maestro-server`. Bindings:
   `cargo test -p maestro --lib generate_typescript_bindings`. Frontend: `bun run test`,
   `bunx tsc --noEmit`, `bun run lint`, `bun run format`, `bun run format:rust`.

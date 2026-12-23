@@ -223,6 +223,8 @@ pub fn create_builder() -> Builder<tauri::Wry> {
         crate::acp::session_handlers::reload_acp_session,
         crate::acp::meta_handlers::delete_acp_session,
         crate::acp::meta_handlers::rename_acp_session,
+        crate::acp::meta_handlers::reject_session_title,
+        crate::acp::meta_handlers::get_agent_options,
         crate::acp::canvas_handlers::save_canvas_surface,
         crate::acp::canvas_handlers::delete_canvas_surface,
         crate::acp::canvas_handlers::load_saved_canvases,
