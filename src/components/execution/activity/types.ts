@@ -97,17 +97,45 @@ export type PlanRemoved = {
   planId: string;
 };
 
+/**
+ * ACP token counts. Cached tokens are part of the input, thinking is part of the output, and the
+ * total is input plus output. A count that is absent or `null` is one the agent does not report.
+ */
+export type TokenCounts = {
+  totalTokens: number;
+  inputTokens?: number | null;
+  outputTokens?: number | null;
+  cachedReadTokens?: number | null;
+  cachedWriteTokens?: number | null;
+  thoughtTokens?: number | null;
+};
+
+/** What the session and its subagents have used so far. The agent keeps it; never add to it. */
+export type CumulativeUsage = TokenCounts & {
+  models?: { model: string; usage: TokenCounts }[] | null;
+};
+
 export type UsageUpdatePayload = {
   sessionUpdate: "usage_update";
   used: number;
   size: number;
   cost?: { amount: number; currency: string };
+  /** Absent leaves the last value, `null` clears it, and a value replaces it whole. */
+  cumulativeUsage?: CumulativeUsage | null;
+};
+
+/** The tokens of one completed model call. Each update is new usage. Agents never replay these. */
+export type TokenUsagePayload = {
+  sessionUpdate: "token_usage";
+  usage: TokenCounts;
+  model?: string | null;
 };
 
 export type UsageState = {
   used: number;
   size: number;
   cost: { amount: number; currency: string } | null;
+  cumulative?: CumulativeUsage | null;
 };
 
 export type UserMessagePayload = {
@@ -221,6 +249,7 @@ export type SessionUpdatePayload =
   | UserMessagePayload
   | UserMessageChunkPayload
   | UsageUpdatePayload
+  | TokenUsagePayload
   | ConfigOptionUpdatePayload
   | CanvasCreatePayload
   | CanvasUpdatePayload

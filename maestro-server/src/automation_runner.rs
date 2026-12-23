@@ -517,6 +517,10 @@ pub async fn start(
             &cwd,
             &[],
             None,
+            &crate::sessions::initial_settings(
+                automation.model.clone(),
+                automation.permission_mode.clone(),
+            ),
             Arc::clone(&stdout),
         )
         .await;
@@ -550,6 +554,7 @@ pub async fn start(
             automation.effort.clone(),
             automation.permission_mode.clone(),
             result.config_options.as_ref(),
+            &result.applied,
         );
         for command in automation_settings {
             if result.session.cmd_tx.send(command).await.is_err() {
@@ -595,6 +600,7 @@ pub async fn start(
             project_path: automation.project_path.clone(),
             meta: maestro_protocol::SessionMeta {
                 session_name: Some(automation.name.clone()),
+                name_origin: Some(maestro_protocol::NameOrigin::Maestro),
                 ..Default::default()
             },
             can_reload: result.supports_session_load,

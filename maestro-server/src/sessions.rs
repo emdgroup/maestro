@@ -45,6 +45,8 @@ pub enum SessionCommand {
         /// A boolean option's value, sent typed rather than as a value id.
         boolean: Option<bool>,
     },
+    /// `session/set_title`, for an agent that takes one.
+    SetTitle(String),
     CancelTurn,
     /// `session/cancel` to one subagent, leaving the turn and the other subagents running.
     CancelSubagent(String),
@@ -76,13 +78,18 @@ pub(crate) fn effort_option_id(config_options: Option<&Vec<serde_json::Value>>) 
 /// run alike, sent ahead of a prompt. Each is a request the agent answers in order, and the prompt
 /// behind them cannot overtake them on one command channel, so none is waited on. The model goes
 /// first, so the effort and the mode are set on the model the session ends up on. Effort is
-/// dropped when the agent has no option for it.
+/// dropped when the agent has no option for it. `applied` names the options the session already
+/// opened with, see [`initial_settings`].
 pub(crate) fn settings_commands(
     model: Option<String>,
     effort: Option<String>,
     permission_mode: Option<String>,
     config_options: Option<&Vec<serde_json::Value>>,
+    applied: &[String],
 ) -> Vec<SessionCommand> {
+    let unset = |id: &str| !applied.iter().any(|done| done == id);
+    let model = model.filter(|_| unset(MODEL_OPTION));
+    let permission_mode = permission_mode.filter(|_| unset(MODE_OPTION));
     let effort = effort
         .zip(effort_option_id(config_options))
         .map(|(value, config_id)| SessionCommand::SetConfigOption {
@@ -98,6 +105,46 @@ pub(crate) fn settings_commands(
     .into_iter()
     .flatten()
     .collect()
+}
+
+pub(crate) const MODEL_OPTION: &str = "model";
+pub(crate) const MODE_OPTION: &str = "mode";
+
+/// The settings a session can be opened with, as `(option id, value)` in the order they apply.
+/// Effort is not among them: its option id is only known once the session is open.
+pub(crate) fn initial_settings(
+    model: Option<String>,
+    permission_mode: Option<String>,
+) -> Vec<(&'static str, String)> {
+    [
+        model.map(|value| (MODEL_OPTION, value)),
+        permission_mode.map(|value| (MODE_OPTION, value)),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/// Which of `initial` the session really opened with. An agent ignores a value it does not take
+/// without saying so. Stops at the first one missing, since setting that one afterwards may undo
+/// those behind it.
+pub(crate) fn applied_settings(
+    initial: &[(&'static str, String)],
+    config_options: Option<&Vec<serde_json::Value>>,
+) -> Vec<String> {
+    let holds = |id: &str, value: &str| {
+        config_options.is_some_and(|options| {
+            options.iter().any(|option| {
+                option.get("id").and_then(|v| v.as_str()) == Some(id)
+                    && option.get("currentValue").and_then(|v| v.as_str()) == Some(value)
+            })
+        })
+    };
+    initial
+        .iter()
+        .take_while(|(id, value)| holds(id, value))
+        .map(|(id, _)| id.to_string())
+        .collect()
 }
 
 pub struct TerminalHandle {
@@ -144,6 +191,9 @@ pub struct SessionRouter {
     /// so its traffic can be told from the parent's: a subagent's model, mode and usage describe
     /// it alone. Nested subagents map to the same maestro session as their parent.
     children: RwLock<HashMap<String, String>>,
+    /// Whether the agent takes `session/set_title`. Here because the notification handlers need it
+    /// and are built before `initialize` says so.
+    pub takes_titles: AtomicBool,
 }
 
 impl SessionRouter {
@@ -228,6 +278,9 @@ pub struct AgentCapabilities {
     pub supports_additional_directories: bool,
     /// Whether `session/new` and `session/load` may carry a `systemPrompt` (unstable in ACP).
     pub supports_system_prompt: bool,
+    /// Whether the agent answers `session/options` and takes `configOptions` on `session/new` and
+    /// `session/load`: one capability covers all three.
+    pub supports_options: bool,
 }
 
 /// Cloneable subset of `AgentConnection` used by spawned tasks that need to call ACP methods
@@ -360,6 +413,7 @@ mod tests {
             Some("high".to_string()),
             Some("plan".to_string()),
             Some(&options),
+            &[],
         );
         assert!(matches!(
             commands.as_slice(),
@@ -374,8 +428,34 @@ mod tests {
     }
 
     #[test]
+    fn a_setting_the_session_did_not_open_with_is_sent_with_all_behind_it() {
+        let initial = initial_settings(Some("opus".to_string()), Some("plan".to_string()));
+        let options = |model: &str| {
+            vec![
+                serde_json::json!({"id": "mode", "currentValue": "plan"}),
+                serde_json::json!({"id": "model", "currentValue": model}),
+            ]
+        };
+        assert_eq!(
+            applied_settings(&initial, Some(&options("opus"))),
+            ["model", "mode"]
+        );
+        assert!(applied_settings(&initial, Some(&options("sonnet"))).is_empty());
+        assert!(applied_settings(&initial, None).is_empty());
+
+        let left = settings_commands(
+            Some("opus".to_string()),
+            None,
+            Some("plan".to_string()),
+            None,
+            &["model".to_string()],
+        );
+        assert!(matches!(left.as_slice(), [SessionCommand::SetMode(mode)] if mode == "plan"));
+    }
+
+    #[test]
     fn effort_is_dropped_when_the_agent_offers_no_option_for_it() {
-        let commands = settings_commands(None, Some("high".to_string()), None, None);
+        let commands = settings_commands(None, Some("high".to_string()), None, None, &[]);
         assert!(commands.is_empty());
     }
 }

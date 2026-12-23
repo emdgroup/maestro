@@ -41,6 +41,15 @@ function renderCard(item: ToolCallItem, value?: SubagentControls, map = new Map(
 }
 
 describe("SubagentCard", () => {
+  it("says what a finished subagent used, when its agent reported it", () => {
+    const { rerender } = renderCard(subagent({ state: "idle", outcome: "done", tokens: 21000 }));
+    expect(screen.getByText("0 tool calls · 21K tokens")).toBeInTheDocument();
+    rerender(
+      <SubagentCard item={subagent({ state: "idle", outcome: "done" })} toolCallMap={new Map()} />,
+    );
+    expect(screen.getByText("0 tool calls")).toBeInTheDocument();
+  });
+
   it("stops the subagent itself, and says so until it reports back", () => {
     const value = controls();
     renderCard(subagent(), value);

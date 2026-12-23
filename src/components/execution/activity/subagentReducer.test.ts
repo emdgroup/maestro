@@ -254,6 +254,18 @@ describe("subagentReducer", () => {
     expect(state.items).toHaveLength(1);
   });
 
+  it("adds up a subagent's own model calls on its card, and the session's on none", () => {
+    const call = (totalTokens: number) => ({
+      sessionUpdate: "token_usage",
+      usage: { totalTokens },
+    });
+    const state = run(claudeSubagent(), event(call(1000), CHILD), event(call(500), CHILD));
+    expect(state.toolCallMap.get(CARD)?.meta?.subagent?.tokens).toBe(1500);
+
+    const after = activityReducer(state, event(call(70)));
+    expect(after).toBe(state);
+  });
+
   it("no longer files a call under another by Claude's parentToolUseId", () => {
     const state = activityReducer(
       makeState(),

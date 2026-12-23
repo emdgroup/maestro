@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { UsageTurn } from "@/types/bindings";
-import { tokensOf } from "./SessionUsageMeters";
+import { tokensOf, tokensOfCumulative } from "./SessionUsageMeters";
 
 const turn = (t: Partial<UsageTurn>): UsageTurn => ({
   model_id: null,
@@ -44,5 +44,26 @@ describe("tokensOf", () => {
       cached_read_tokens: 48128,
     });
     expect(tokensOf(t).input).toBe(52410 - 48128);
+  });
+});
+
+describe("tokensOfCumulative", () => {
+  it("takes the cache out of the input and thinking out of the output", () => {
+    const kinds = tokensOfCumulative({
+      totalTokens: 480_000,
+      inputTokens: 430_000,
+      outputTokens: 50_000,
+      cachedReadTokens: 390_000,
+      cachedWriteTokens: 10_000,
+      thoughtTokens: 8_000,
+    });
+    expect(kinds).toEqual({
+      cacheRead: 390_000,
+      cacheWrite: 10_000,
+      input: 30_000,
+      thought: 8_000,
+      output: 42_000,
+    });
+    expect(Object.values(kinds).reduce((a, b) => a + b)).toBe(480_000);
   });
 });

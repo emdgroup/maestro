@@ -189,8 +189,8 @@ fn session_messages() -> Vec<AnyMessage> {
             stop_reason: "end_turn".to_string(),
             usage: Some(TurnUsage {
                 total_tokens: 30,
-                input_tokens: 10,
-                output_tokens: 20,
+                input_tokens: Some(10),
+                output_tokens: Some(20),
                 thought_tokens: None,
                 cached_read_tokens: Some(5),
                 cached_write_tokens: None,
@@ -916,6 +916,8 @@ fn sample_meta() -> SessionMeta {
         branch_name: Some("maestro/login".to_string()),
         session_start_sha: Some("abc123".to_string()),
         role: Some("Coder".to_string()),
+        name_origin: Some(NameOrigin::User),
+        suggested_title: Some("Fix the login loop".to_string()),
     }
 }
 
@@ -976,6 +978,14 @@ fn project_session_messages() -> Vec<AnyMessage> {
             },
         )),
         AnyMessage::Response(ServerResponse::RenameSessionOk),
+        AnyMessage::Request(ServerRequest::RejectSessionTitle(
+            RejectSessionTitleRequest {
+                agent_id: "claude-acp".to_string(),
+                acp_session_id: "conversation-1".to_string(),
+                title: "Fix the login loop".to_string(),
+            },
+        )),
+        AnyMessage::Response(ServerResponse::RejectSessionTitleOk),
         AnyMessage::Request(ServerRequest::CloseProjectSession(
             CloseProjectSessionRequest {
                 agent_id: "claude-acp".to_string(),
@@ -1056,6 +1066,7 @@ fn project_session_requests_are_not_session_routed_and_responses_are_replies() {
             AnyMessage::Request(
                 ServerRequest::ListProjectSessions(_)
                 | ServerRequest::RenameSession(_)
+                | ServerRequest::RejectSessionTitle(_)
                 | ServerRequest::CloseProjectSession(_),
             ) => assert_eq!(message.session_id(), None),
             AnyMessage::Response(response) => {

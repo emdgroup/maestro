@@ -717,6 +717,7 @@ fn sessions_from_state(
                     branch_name: snapshot.branch_name,
                     session_start_sha: None,
                     role: None,
+                    ..SessionMeta::default()
                 },
                 agent_id: snapshot.agent_id,
                 acp_session_id: snapshot.acp_session_id,

@@ -301,6 +301,9 @@ async fn resume(
     .ok_or_else(|| format!("the agent {} could not be started", row.agent_id))?;
     let session_id = uuid::Uuid::new_v4().to_string();
     let requested_at = chrono::Utc::now();
+    // A reloaded session comes up in the agent's defaults, so the stage's settings go with it.
+    let task = crate::task_store::get(&*driver.store.lock().await, path, task_id)?
+        .ok_or_else(|| "the task is gone".to_string())?;
     let loaded = crate::session::load_session_on_connection(
         &connection,
         session_id.clone(),
@@ -309,12 +312,13 @@ async fn resume(
         &row.cwd,
         &[],
         crate::task_prompt::session_instructions(path, row.meta.role.as_deref()).as_deref(),
+        &crate::profiles::initial_settings(path, &task, role),
         Arc::clone(everyone),
     )
     .await;
-    let (mut session, models, modes, config_options) = match loaded {
-        Ok(Some((session, models, modes, _, config_options))) => {
-            (session, models, modes, config_options)
+    let (mut session, models, modes, config_options, applied) = match loaded {
+        Ok(Some((session, models, modes, _, config_options, applied))) => {
+            (session, models, modes, config_options, applied)
         }
         Ok(None) => return Err("the agent could not reload its session".to_string()),
         Err(()) => {
@@ -333,10 +337,8 @@ async fn resume(
     if unblock {
         crate::session::task_gate::unblock(&Some((path.to_string(), task_id)), everyone).await;
     }
-    // A reloaded session comes up in the agent's defaults, so the stage's settings go first.
-    let commands = async {
-        let task = crate::task_store::get(&*driver.store.lock().await, path, task_id)?
-            .ok_or_else(|| "the task is gone".to_string())?;
+    // Whatever it did not come up with goes ahead of the prompt.
+    let commands = (|| {
         let capabilities = crate::task_runner::capabilities(
             models.as_ref(),
             modes.as_ref(),
@@ -351,11 +353,11 @@ async fn resume(
             settings.effort.clone(),
             settings.permission_mode.clone(),
             config_options.as_ref(),
+            &applied,
         );
         commands.push(SessionCommand::Prompt(RESUME.to_string()));
         Ok::<_, String>(commands)
-    }
-    .await;
+    })();
     let sent = match commands {
         Ok(commands) => {
             crate::task_runner::expect_turn_ends(&session_id);

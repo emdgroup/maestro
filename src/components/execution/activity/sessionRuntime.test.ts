@@ -72,6 +72,30 @@ describe("sessionRuntime", () => {
     expect(lifecycle.configValues.fast).toBe("true");
   });
 
+  it("keeps the agent's running total until it is replaced or cleared", async () => {
+    const sid = "cumulative";
+    subscribeSession(sid, () => {});
+    await vi.advanceTimersByTimeAsync(0);
+    const total = async (more: object) => {
+      emit(`acp://session-update/${sid}`, {
+        sessionUpdate: "usage_update",
+        used: 1,
+        size: 2,
+        ...more,
+      });
+      await vi.advanceTimersByTimeAsync(60);
+      return getLifecycle(sid).usageState?.cumulative;
+    };
+    expect(await total({ cumulativeUsage: { totalTokens: 90, inputTokens: 80 } })).toEqual({
+      totalTokens: 90,
+      inputTokens: 80,
+    });
+    expect((await total({}))?.totalTokens).toBe(90);
+    // Replaced whole, and a lower value is the agent starting its count again.
+    expect(await total({ cumulativeUsage: { totalTokens: 5 } })).toEqual({ totalTokens: 5 });
+    expect(await total({ cumulativeUsage: null })).toBeNull();
+  });
+
   it("keeps a subagent's config off the session", async () => {
     const sid = "child-config";
     subscribeSession(sid, () => {});

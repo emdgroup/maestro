@@ -22,6 +22,7 @@ import { TerminalComponent } from "@/components/execution/terminal/Terminal";
 import { AgentActivityPanel } from "@/components/execution/agent-activity-panel/AgentActivityPanel";
 import { FileSessionPanel } from "./FileSessionPanel";
 import { SessionUsageMeters } from "./SessionUsageMeters";
+import { SuggestedTitle } from "./SuggestedTitle";
 import type { ConnectionKey } from "@/types/bindings";
 import type { FileSession, MonitorSession } from "@/store/fileSessionStore";
 import {
@@ -247,15 +248,20 @@ const SessionRow = memo(function SessionRow({
 
             {/* Text column */}
             <div className="session-text-col flex-1 min-w-0 -ml-1 pr-3 flex flex-col justify-center gap-0.75">
-              <div className="flex items-baseline justify-between gap-2 min-w-0">
+              <div
+                className={cn(
+                  "flex items-baseline justify-between gap-2 min-w-0",
+                  // Clear of the close button, which only shows on hover.
+                  onClose && "group-hover/menu-item:pr-8",
+                )}
+              >
                 <span ref={nameRef} className="session-item-name text-sm font-medium truncate">
                   {name}
                 </span>
-                {groupLabel == null && (
-                  <span className="text-xs font-mono text-muted-foreground/40 shrink-0 transition-opacity group-hover/menu-item:opacity-0">
-                    {/* An automation's run number matches its entry in run history. Any other
-                        daemon-started session is keyed by a uuid, which would push the name out. */}
-                    #{runOrdinal ?? session.session_id.slice(0, 8)}
+                {/* An automation's run number, which matches its entry in run history. */}
+                {groupLabel == null && runOrdinal != null && (
+                  <span className="text-xs font-mono text-muted-foreground/40 shrink-0 group-hover/menu-item:hidden">
+                    #{runOrdinal}
                   </span>
                 )}
               </div>
@@ -286,7 +292,7 @@ const SessionRow = memo(function SessionRow({
       </Tooltip>
       {onClose && (
         // right-3 matches the text column's pr-3 so the X lands exactly where
-        // #N and the elapsed time were. Opacity lives on the wrapper so the
+        // the elapsed time was. Opacity lives on the wrapper so the
         // Button's own disabled:opacity-50 stays unambiguous.
         <span className="absolute right-3 top-1/2 -translate-y-1/2 opacity-0 transition-opacity group-hover/menu-item:opacity-100">
           <Button
@@ -588,165 +594,189 @@ export function AgentMonitor({
 
   const selectedSession = sessions.find((s) => s.session_id === selectedSessionId);
 
-  const renderSessionHeader = (session: MonitorSession) => (
-    <div className="px-4 py-3 border-b border-accent/10 shrink-0">
-      <div className="flex items-center justify-between gap-2">
-        {session.execution_mode === "acp" && session.agent_id ? (
-          <Tooltip>
-            <TooltipTrigger render={<span className="shrink-0 inline-flex" />}>
-              <AgentIcon
-                agent={{ id: session.agent_id, icon: agentIcons?.[session.agent_id] }}
-                className="size-10 rounded-sm"
-              />
-            </TooltipTrigger>
-            <TooltipContent>{agentNames?.[session.agent_id] ?? session.agent_id}</TooltipContent>
-          </Tooltip>
-        ) : (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <span className="w-10 h-10 rounded-sm shrink-0 bg-muted/40 border border-border flex items-center justify-center" />
-              }
-            >
-              {session.execution_mode === "files" ? (
-                <FolderOpen className="w-5 h-5 text-accent" />
-              ) : (
-                <Terminal className="w-5 h-5 text-accent" />
-              )}
-            </TooltipTrigger>
-            <TooltipContent>
-              {session.execution_mode === "files" ? "Files session" : "Terminal session"}
-            </TooltipContent>
-          </Tooltip>
-        )}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 min-w-0">
-            {session.execution_mode === "acp" && session.acp_session_id ? (
-              <Tooltip disabled={renamingSessionId === session.session_id} trackCursorAxis="x">
-                <TooltipTrigger
-                  render={
-                    <input
-                      ref={renameInputRef}
-                      className="text-sm font-semibold bg-transparent border border-transparent rounded px-1 -mx-1 outline-none hover:border-border/50 focus:border-border/70 focus:bg-foreground/7 transition-colors cursor-default focus:cursor-text min-w-0 flex-1 overflow-hidden whitespace-nowrap mask-[linear-gradient(to_right,black_calc(100%-3rem),transparent)]"
-                      value={
-                        renamingSessionId === session.session_id
-                          ? renameValue
-                          : (session.session_name ??
-                            session.task_name ??
-                            session.branch_name ??
-                            "Interactive session")
-                      }
-                      onFocus={() => {
-                        setRenamingSessionId(session.session_id);
-                        setRenameValue(
-                          session.session_name ?? session.task_name ?? session.branch_name ?? "",
-                        );
-                        requestAnimationFrame(() => renameInputRef.current?.select());
-                      }}
-                      onChange={(e) => setRenameValue(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") renameInputRef.current?.blur();
-                        if (e.key === "Escape") {
-                          renameCanceledRef.current = true;
-                          renameInputRef.current?.blur();
-                        }
-                      }}
-                      onBlur={() => commitRename(session)}
-                    />
-                  }
+  const renderSessionHeader = (session: MonitorSession) => {
+    // Out of the way while the user types a name of their own.
+    const suggestedTitle =
+      session.execution_mode === "acp" && renamingSessionId !== session.session_id
+        ? session.suggested_title
+        : null;
+    return (
+      <div className="px-4 py-3 border-b border-accent/10 shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          {session.execution_mode === "acp" && session.agent_id ? (
+            <Tooltip>
+              <TooltipTrigger render={<span className="shrink-0 inline-flex" />}>
+                <AgentIcon
+                  agent={{ id: session.agent_id, icon: agentIcons?.[session.agent_id] }}
+                  className="size-10 rounded-sm"
                 />
-                <TooltipContent>Click to rename</TooltipContent>
-              </Tooltip>
-            ) : (
-              <h3 className="text-sm font-semibold flex-1 overflow-hidden whitespace-nowrap mask-[linear-gradient(to_right,black_calc(100%-3rem),transparent)]">
-                {session.session_name ??
-                  session.task_name ??
-                  session.branch_name ??
-                  "Interactive session"}
-              </h3>
-            )}
-          </div>
-          <div className="flex items-center gap-2 mt-0.5">
-            <RoleChip session={session} profileNames={profileNames} />
-            {session.execution_mode !== "files" && selectedActivityInfo?.status === "stale" ? (
-              <>
-                <span className="text-xs text-destructive truncate">
-                  Connection lost, agent may be stuck
-                </span>
-                <button
-                  onClick={() =>
-                    cancelSession.mutate({
-                      sessionId: session.session_id,
-                      executionMode: session.execution_mode,
-                    })
-                  }
-                  disabled={cancelSession.isPending}
-                  className="shrink-0 rounded px-2 py-0.5 text-xs font-medium border border-destructive/40 text-destructive hover:bg-destructive/20 transition-colors disabled:opacity-50"
-                >
-                  Force end session
-                </button>
-              </>
-            ) : (
-              <>
-                {session.execution_mode === "acp" && (
-                  <>
-                    <span
-                      className={cn(
-                        "inline-block w-2 h-2 rounded-full shrink-0",
-                        getStatusDot(session, selectedActivityInfo),
-                      )}
-                    />
-                    <span className="text-xs text-muted-foreground shrink-0">
-                      {selectedActivityInfo ? getStatusLabel(selectedActivityInfo) : "Starting…"}
-                    </span>
-                    {selectedActivityInfo && (
-                      <ElapsedTime
-                        status={selectedActivityInfo.status}
-                        stateChangedAt={selectedActivityInfo.stateChangedAt}
+              </TooltipTrigger>
+              <TooltipContent>{agentNames?.[session.agent_id] ?? session.agent_id}</TooltipContent>
+            </Tooltip>
+          ) : (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <span className="w-10 h-10 rounded-sm shrink-0 bg-muted/40 border border-border flex items-center justify-center" />
+                }
+              >
+                {session.execution_mode === "files" ? (
+                  <FolderOpen className="w-5 h-5 text-accent" />
+                ) : (
+                  <Terminal className="w-5 h-5 text-accent" />
+                )}
+              </TooltipTrigger>
+              <TooltipContent>
+                {session.execution_mode === "files" ? "Files session" : "Terminal session"}
+              </TooltipContent>
+            </Tooltip>
+          )}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
+              {session.execution_mode === "acp" && session.acp_session_id ? (
+                <Tooltip disabled={renamingSessionId === session.session_id} trackCursorAxis="x">
+                  <TooltipTrigger
+                    render={
+                      <input
+                        ref={renameInputRef}
+                        className={cn(
+                          "text-sm font-semibold bg-transparent border border-transparent rounded px-1 -mx-1 outline-none hover:border-border/50 focus:border-border/70 focus:bg-foreground/7 transition-colors cursor-default focus:cursor-text min-w-0 overflow-hidden whitespace-nowrap",
+                          suggestedTitle
+                            ? "field-sizing-content max-w-[45%] shrink-0 text-ellipsis"
+                            : "flex-1 mask-[linear-gradient(to_right,black_calc(100%-3rem),transparent)]",
+                        )}
+                        value={
+                          renamingSessionId === session.session_id
+                            ? renameValue
+                            : (session.session_name ??
+                              session.task_name ??
+                              session.branch_name ??
+                              "Interactive session")
+                        }
+                        onFocus={() => {
+                          setRenamingSessionId(session.session_id);
+                          setRenameValue(
+                            session.session_name ?? session.task_name ?? session.branch_name ?? "",
+                          );
+                          requestAnimationFrame(() => renameInputRef.current?.select());
+                        }}
+                        onChange={(e) => setRenameValue(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") renameInputRef.current?.blur();
+                          if (e.key === "Escape") {
+                            renameCanceledRef.current = true;
+                            renameInputRef.current?.blur();
+                          }
+                        }}
+                        onBlur={() => commitRename(session)}
                       />
-                    )}
-                  </>
+                    }
+                  />
+                  <TooltipContent>Click to rename</TooltipContent>
+                </Tooltip>
+              ) : (
+                <h3 className="text-sm font-semibold flex-1 overflow-hidden whitespace-nowrap mask-[linear-gradient(to_right,black_calc(100%-3rem),transparent)]">
+                  {session.session_name ??
+                    session.task_name ??
+                    session.branch_name ??
+                    "Interactive session"}
+                </h3>
+              )}
+              {suggestedTitle &&
+                session.agent_id &&
+                session.acp_session_id &&
+                projectId != null && (
+                  <SuggestedTitle
+                    title={suggestedTitle}
+                    projectId={projectId}
+                    agentId={session.agent_id}
+                    acpSessionId={session.acp_session_id}
+                    connection={connection}
+                  />
                 )}
-                {session.branch_name && (
-                  <span className="flex items-center gap-1 min-w-0 text-xs text-muted-foreground">
-                    <GitBranch className="w-3 h-3 shrink-0" />
-                    <span className="font-mono truncate">{session.branch_name}</span>
+            </div>
+            <div className="flex items-center gap-2 mt-0.5">
+              <RoleChip session={session} profileNames={profileNames} />
+              {session.execution_mode !== "files" && selectedActivityInfo?.status === "stale" ? (
+                <>
+                  <span className="text-xs text-destructive truncate">
+                    Connection lost, agent may be stuck
                   </span>
-                )}
-              </>
+                  <button
+                    onClick={() =>
+                      cancelSession.mutate({
+                        sessionId: session.session_id,
+                        executionMode: session.execution_mode,
+                      })
+                    }
+                    disabled={cancelSession.isPending}
+                    className="shrink-0 rounded px-2 py-0.5 text-xs font-medium border border-destructive/40 text-destructive hover:bg-destructive/20 transition-colors disabled:opacity-50"
+                  >
+                    Force end session
+                  </button>
+                </>
+              ) : (
+                <>
+                  {session.execution_mode === "acp" && (
+                    <>
+                      <span
+                        className={cn(
+                          "inline-block w-2 h-2 rounded-full shrink-0",
+                          getStatusDot(session, selectedActivityInfo),
+                        )}
+                      />
+                      <span className="text-xs text-muted-foreground shrink-0">
+                        {selectedActivityInfo ? getStatusLabel(selectedActivityInfo) : "Starting…"}
+                      </span>
+                      {selectedActivityInfo && (
+                        <ElapsedTime
+                          status={selectedActivityInfo.status}
+                          stateChangedAt={selectedActivityInfo.stateChangedAt}
+                        />
+                      )}
+                    </>
+                  )}
+                  {session.branch_name && (
+                    <span className="flex items-center gap-1 min-w-0 text-xs text-muted-foreground">
+                      <GitBranch className="w-3 h-3 shrink-0" />
+                      <span className="font-mono truncate">{session.branch_name}</span>
+                    </span>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {session.execution_mode === "acp" && session.acp_session_id && projectId != null && (
+              <ReloadSessionButton
+                sessionId={session.session_id}
+                projectId={projectId}
+                onReloaded={onSelect}
+              />
+            )}
+            {session.execution_mode === "acp" && (
+              <SessionUsageMeters
+                sessionId={session.session_id}
+                agentId={session.agent_id ?? null}
+                acpSessionId={session.acp_session_id ?? null}
+                connection={connection}
+              />
+            )}
+            {onClose && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
+                onClick={() => onClose(session)}
+              >
+                <X className="w-4 h-4" />
+              </Button>
             )}
           </div>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          {session.execution_mode === "acp" && session.acp_session_id && projectId != null && (
-            <ReloadSessionButton
-              sessionId={session.session_id}
-              projectId={projectId}
-              onReloaded={onSelect}
-            />
-          )}
-          {session.execution_mode === "acp" && (
-            <SessionUsageMeters
-              sessionId={session.session_id}
-              agentId={session.agent_id ?? null}
-              acpSessionId={session.acp_session_id ?? null}
-              connection={connection}
-            />
-          )}
-          {onClose && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
-              onClick={() => onClose(session)}
-            >
-              <X className="w-4 h-4" />
-            </Button>
-          )}
         </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className="flex h-full">

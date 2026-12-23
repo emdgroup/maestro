@@ -5,11 +5,15 @@ import { SidebarProvider } from "@/ui/sidebar";
 import { AgentMonitor } from "./AgentMonitor";
 
 vi.mock("../agent-activity-panel/AgentActivityPanel", () => ({
-  AgentActivityPanel: () => null,
+  AgentActivityPanel: ({ headerSlot }: { headerSlot?: React.ReactNode }) => headerSlot ?? null,
 }));
 
+vi.mock("./SessionUsageMeters", () => ({ SessionUsageMeters: () => null }));
+
+const titleActions = vi.hoisted(() => ({ rename: vi.fn(), reject: vi.fn() }));
 vi.mock("@/services/execution.service", () => ({
-  useRenameAcpSessionMutation: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
+  useRenameAcpSessionMutation: vi.fn(() => ({ mutate: titleActions.rename, isPending: false })),
+  useRejectSessionTitleMutation: vi.fn(() => ({ mutate: titleActions.reject, isPending: false })),
   useCancelActiveSessionMutation: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
   useReloadAcpSessionMutation: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
 }));
@@ -59,6 +63,59 @@ function renderMonitor(props: Parameters<typeof AgentMonitor>[0], open = true) {
   );
 }
 
+describe("AgentMonitor suggested title", () => {
+  const session = {
+    ...baseSession,
+    execution_mode: "acp" as const,
+    agent_id: "claude-acp",
+    acp_session_id: "acp-1",
+    suggested_title: "Fix login redirect loop",
+  };
+  const show = (over: { suggested_title?: string | null; session_name?: string } = {}) =>
+    renderMonitor({
+      ...defaultProps,
+      projectId: 1,
+      selectedSessionId: "1",
+      sessions: [{ ...session, ...over }],
+    });
+
+  it("renames the session to the title when it is accepted", () => {
+    const { getByRole, getByText } = show();
+    expect(getByText("Fix login redirect loop")).toBeInTheDocument();
+    fireEvent.click(getByRole("button", { name: "Use title" }));
+    expect(titleActions.rename).toHaveBeenCalledWith({
+      projectId: 1,
+      agentId: "claude-acp",
+      acpSessionId: "acp-1",
+      displayName: "Fix login redirect loop",
+    });
+  });
+
+  it("turns down the very title it shows", () => {
+    const { getByRole } = show();
+    fireEvent.click(getByRole("button", { name: "Keep current" }));
+    expect(titleActions.reject).toHaveBeenCalledWith({
+      connection: { type: "local" },
+      agentId: "claude-acp",
+      acpSessionId: "acp-1",
+      title: "Fix login redirect loop",
+    });
+  });
+
+  it("steps aside while the user types a name", () => {
+    const { getByDisplayValue, queryByRole } = show({ session_name: "full-birch" });
+    fireEvent.focus(getByDisplayValue("full-birch"));
+    expect(queryByRole("button", { name: "Use title" })).not.toBeInTheDocument();
+    fireEvent.blur(getByDisplayValue("full-birch"));
+    expect(queryByRole("button", { name: "Use title" })).toBeInTheDocument();
+  });
+
+  it("shows nothing without a suggestion", () => {
+    const { queryByRole } = show({ suggested_title: null });
+    expect(queryByRole("button", { name: "Keep current" })).not.toBeInTheDocument();
+  });
+});
+
 describe("AgentMonitor session-type icon (SPAWN-03)", () => {
   it("renders brand icon for execution_mode 'acp' with known agent_id", () => {
     renderMonitor({
@@ -74,6 +131,15 @@ describe("AgentMonitor session-type icon (SPAWN-03)", () => {
       sessions: [{ ...baseSession, execution_mode: "pty" }],
     });
     expect(document.querySelector(".pr-avatar-icon svg")).toBeInTheDocument();
+  });
+
+  it("leaves the session's ID out of its row", () => {
+    const { getByText, queryByText } = renderMonitor({
+      ...defaultProps,
+      sessions: [{ ...baseSession, session_id: "42", execution_mode: "pty" as const }],
+    });
+    expect(getByText("test-session")).toBeInTheDocument();
+    expect(queryByText("#42")).not.toBeInTheDocument();
   });
 
   it("hides the close button while the sidebar rail is collapsed", () => {

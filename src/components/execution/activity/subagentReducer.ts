@@ -206,6 +206,11 @@ function applyChildUpdate(
       return replaceCard(next, { ...card, plan: undefined });
     case "config_option_update":
       return replaceCard(next, withConfig(card, payload.configOptions));
+    case "token_usage": {
+      const facts = card.meta!.subagent!;
+      const tokens = (facts.tokens ?? 0) + payload.usage.totalTokens;
+      return replaceCard(next, withFacts(card, { ...facts, tokens }));
+    }
     default:
       return next;
   }

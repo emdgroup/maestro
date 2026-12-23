@@ -106,7 +106,15 @@ pub(crate) fn running_project_sessions(
 /// Whether a session is running under this conversation's key. An entry whose command loop has
 /// ended is running nothing and only waits for the host to cancel it.
 pub(crate) fn runs_under_key(sessions: &SessionMap, agent_id: &str, acp_session_id: &str) -> bool {
-    sessions.values().any(|session| {
+    session_under_key(sessions, agent_id, acp_session_id).is_some()
+}
+
+fn session_under_key<'a>(
+    sessions: &'a SessionMap,
+    agent_id: &str,
+    acp_session_id: &str,
+) -> Option<(&'a String, &'a ActiveSession)> {
+    sessions.iter().find(|(_, session)| {
         !session.task.is_finished()
             && session.agent_id == agent_id
             && session
@@ -679,6 +687,7 @@ pub(crate) async fn dispatch_message(
                     &req.cwd,
                     &req.additional_directories,
                     None,
+                    &[],
                     Arc::clone(&stdout_task),
                 )
                 .await;
@@ -1000,6 +1009,38 @@ pub(crate) async fn dispatch_message(
             });
         }
 
+        // Offloaded like a spawn, which this saves: the agent process may have to start first.
+        ServerRequest::AgentOptions(req) => {
+            let Some((cmd, args, env)) =
+                resolve_agent_spawn_params(&req.agent_id, agents_with_spawn, stdout).await
+            else {
+                return true;
+            };
+            let agent_connections = Arc::clone(agent_connections);
+            let stdout = Arc::clone(stdout);
+            tokio::spawn(async move {
+                // `None`: the error was already sent by pre_initialize_agent.
+                let Some(handle) = ensure_and_get_connection(
+                    &req.agent_id,
+                    &agent_connections,
+                    &cmd,
+                    &args,
+                    &env,
+                    &req.cwd,
+                    &stdout,
+                )
+                .await
+                else {
+                    return;
+                };
+                let response = match session::agent_options(&handle, &req.cwd).await {
+                    Ok(options) => ServerResponse::AgentOptionsOk(options),
+                    Err(e) => error_response(e),
+                };
+                reply(&stdout, &response).await;
+            });
+        }
+
         ServerRequest::Authenticate(req) => {
             return auth::authenticate(req, agent_connections, agents_with_spawn, stdout).await;
         }
@@ -1232,6 +1273,7 @@ pub(crate) async fn dispatch_message(
         // Fast SQLite, so answered on the loop. The reply goes first, then the pushes to
         // everybody, the requester included: its own refetch rides on them too.
         request @ (ServerRequest::RenameSession(_)
+        | ServerRequest::RejectSessionTitle(_)
         | ServerRequest::CloseProjectSession(_)
         | ServerRequest::ListTasks(_)
         | ServerRequest::GetTask(_)
@@ -1297,9 +1339,22 @@ pub(crate) async fn dispatch_message(
                 .await;
                 return true;
             }
+            // Either leaves a name the agent may have to be told.
+            let named = match &request {
+                ServerRequest::RenameSession(r) => {
+                    session_under_key(sessions, &r.agent_id, &r.acp_session_id)
+                }
+                ServerRequest::RejectSessionTitle(r) => {
+                    session_under_key(sessions, &r.agent_id, &r.acp_session_id)
+                }
+                _ => None,
+            };
             match Box::pin(crate::project_store::answer(store, request, sessions)).await {
                 Ok((response, pushes)) => {
                     reply(stdout, &response).await;
+                    if let Some((session_id, session)) = named {
+                        crate::session_title::send_name(store, session_id, session).await;
+                    }
                     for push in pushes {
                         crate::helpers::broadcast(stdout, push).await;
                     }
