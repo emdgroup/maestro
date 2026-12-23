@@ -655,6 +655,7 @@ async fn run(
         &workspace.cwd,
         &[],
         system_prompt.as_deref(),
+        &profiles::initial_settings(&project_path, &task, role),
         Arc::clone(everyone),
     )
     .await
@@ -698,6 +699,7 @@ async fn run(
         role,
         &capabilities,
         result.config_options.as_ref(),
+        &result.applied,
         &result.session,
         system_prompt.is_none(),
         feedback.as_deref(),
@@ -772,6 +774,8 @@ async fn run(
             branch_name: workspace.branch,
             session_start_sha: workspace.start_sha,
             role: Some(role_json),
+            name_origin: Some(maestro_protocol::NameOrigin::Maestro),
+            suggested_title: None,
         },
         can_reload: result.supports_session_load,
         requested_at,
@@ -834,6 +838,7 @@ async fn prepare(
     role: AgentRole,
     capabilities: &profiles::AgentCapabilities,
     config_options: Option<&Vec<serde_json::Value>>,
+    applied: &[String],
     session: &ActiveSession,
     inline_instructions: bool,
     feedback: Option<&str>,
@@ -913,6 +918,7 @@ async fn prepare(
         settings.effort.clone(),
         settings.permission_mode.clone(),
         config_options,
+        applied,
     );
     commands.push(SessionCommand::PromptStructured(composed.blocks));
     for command in commands {

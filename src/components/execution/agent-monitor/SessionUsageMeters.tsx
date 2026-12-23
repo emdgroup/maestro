@@ -25,6 +25,7 @@ import {
 import { useSessionUsageQuery } from "@/services/execution.service";
 import { accountLabel, useAgentAuthInfoQuery } from "@/services/acp-auth.service";
 import { useAgentAutoResume, useSetAgentAutoResume } from "@/services/settings.service";
+import type { CumulativeUsage, TokenCounts } from "@/components/execution/activity/types";
 import type { ConnectionKey, UsageTurn } from "@/types/bindings";
 
 /** The context window popover's colours, so both popups speak one language. */
@@ -48,12 +49,43 @@ const OVERAGE_REASON: Record<string, string> = {
 const CARD = "flex w-64 flex-col gap-3 p-3.5 text-[11px]";
 
 type TokenKind = "cacheRead" | "cacheWrite" | "input" | "thought" | "output";
-const TOKEN_KINDS: { kind: TokenKind; label: string; color: string; field: keyof UsageTurn }[] = [
-  { kind: "cacheRead", label: "Cache read", color: "bg-chart-2", field: "cached_read_tokens" },
-  { kind: "cacheWrite", label: "Cache write", color: "bg-chart-4", field: "cached_write_tokens" },
-  { kind: "input", label: "Input", color: "bg-chart-1", field: "input_tokens" },
-  { kind: "thought", label: "Thinking", color: "bg-chart-5", field: "thought_tokens" },
-  { kind: "output", label: "Output", color: "bg-chart-3", field: "output_tokens" },
+const TOKEN_KINDS: {
+  kind: TokenKind;
+  label: string;
+  color: string;
+  /** Its name in a recorded turn, and in the agent's own total. */
+  field: keyof UsageTurn;
+  acp: keyof TokenCounts;
+}[] = [
+  {
+    kind: "cacheRead",
+    label: "Cache read",
+    color: "bg-chart-2",
+    field: "cached_read_tokens",
+    acp: "cachedReadTokens",
+  },
+  {
+    kind: "cacheWrite",
+    label: "Cache write",
+    color: "bg-chart-4",
+    field: "cached_write_tokens",
+    acp: "cachedWriteTokens",
+  },
+  { kind: "input", label: "Input", color: "bg-chart-1", field: "input_tokens", acp: "inputTokens" },
+  {
+    kind: "thought",
+    label: "Thinking",
+    color: "bg-chart-5",
+    field: "thought_tokens",
+    acp: "thoughtTokens",
+  },
+  {
+    kind: "output",
+    label: "Output",
+    color: "bg-chart-3",
+    field: "output_tokens",
+    acp: "outputTokens",
+  },
 ];
 /** One neutral hue told apart by pattern, so a model never reads as one of the token kinds. */
 const MODEL_FILL = [
@@ -112,6 +144,20 @@ export function tokensOf(t: UsageTurn): Record<TokenKind, number> {
   };
 }
 
+/** The agent's own total by kind, with the cache taken out of the input and thinking out of the output. */
+export function tokensOfCumulative(u: TokenCounts): Record<TokenKind, number> {
+  const cacheRead = u.cachedReadTokens ?? 0;
+  const cacheWrite = u.cachedWriteTokens ?? 0;
+  const thought = u.thoughtTokens ?? 0;
+  return {
+    cacheRead,
+    cacheWrite,
+    input: Math.max(0, (u.inputTokens ?? 0) - cacheRead - cacheWrite),
+    thought,
+    output: Math.max(0, (u.outputTokens ?? 0) - thought),
+  };
+}
+
 /**
  * The session's cost and tokens, then its agent's 5-hour window, on the right of the session
  * header, each with its own hover card. A window is labelled with the time left before it resets,
@@ -131,6 +177,10 @@ export function SessionUsageMeters({
   const connectionId = connectionKeyStr(connection);
   const subscribe = useCallback((fn: () => void) => subscribeSession(sessionId, fn), [sessionId]);
   const cost = useSyncExternalStore(subscribe, () => getLifecycle(sessionId).usageState?.cost);
+  const cumulative = useSyncExternalStore(
+    subscribe,
+    () => getLifecycle(sessionId).usageState?.cumulative,
+  );
   const limits = usePlanLimitsStore((s) =>
     agentId ? s.byAgent[planLimitsKey(connectionId, agentId)] : undefined,
   );
@@ -140,7 +190,11 @@ export function SessionUsageMeters({
   const account = accountLabel(authInfo?.status);
   // A turn the agent reported no tokens for still happened, but has nothing to add up.
   const measured = (turns ?? []).filter((t) => t.total_tokens != null);
-  const total = measured.reduce((sum, t) => sum + (t.total_tokens ?? 0), 0);
+  // The agent's own total counts subagents and work between turns, which the turns leave out. They
+  // stand in for it only while the agent reports none.
+  const total =
+    cumulative?.totalTokens ?? measured.reduce((sum, t) => sum + (t.total_tokens ?? 0), 0);
+  const hasTokens = !!cumulative || measured.length > 0;
 
   // Ticks whether or not a reading has arrived, so the first one is never drawn against a stale
   // clock. One header is mounted at a time.
@@ -154,7 +208,7 @@ export function SessionUsageMeters({
 
   return (
     <div className="flex items-center gap-1">
-      {(cost || measured.length > 0) && (
+      {(cost || hasTokens) && (
         <HoverCard>
           <HoverCardTrigger
             render={
@@ -171,7 +225,7 @@ export function SessionUsageMeters({
                   {formatCost(cost.amount, cost.currency)}
                 </span>
               )}
-              {measured.length > 0 && (
+              {hasTokens && (
                 <Tooltip>
                   <TooltipTrigger
                     render={
@@ -205,8 +259,8 @@ export function SessionUsageMeters({
                 </div>
               </div>
             )}
-            {cost && measured.length > 0 && <div className="h-px bg-border/50" />}
-            {measured.length > 0 && <TokenDetails turns={measured} total={total} />}
+            {cost && hasTokens && <div className="h-px bg-border/50" />}
+            {hasTokens && <TokenDetails turns={measured} cumulative={cumulative} total={total} />}
           </HoverCardContent>
         </HoverCard>
       )}
@@ -238,13 +292,23 @@ export function SessionUsageMeters({
   );
 }
 
-function TokenDetails({ turns, total }: { turns: UsageTurn[]; total: number }) {
-  const byKind = turns.map(tokensOf);
+function TokenDetails({
+  turns,
+  cumulative,
+  total,
+}: {
+  turns: UsageTurn[];
+  cumulative?: CumulativeUsage | null;
+  total: number;
+}) {
+  const byKind = cumulative ? [tokensOfCumulative(cumulative)] : turns.map(tokensOf);
   const sums = Object.fromEntries(
     TOKEN_KINDS.map(({ kind }) => [kind, byKind.reduce((sum, t) => sum + t[kind], 0)]),
   ) as Record<TokenKind, number>;
-  // A kind no turn reported is left out, rather than shown as a zero the agent never said.
-  const kinds = TOKEN_KINDS.filter(({ field }) => turns.some((t) => t[field] != null));
+  // A kind that was not reported is left out, rather than shown as a zero the agent never said.
+  const kinds = TOKEN_KINDS.filter(({ field, acp }) =>
+    cumulative ? cumulative[acp] != null : turns.some((t) => t[field] != null),
+  );
   const shown = kinds.reduce((sum, { kind }) => sum + sums[kind], 0);
 
   const models = new Map<string, number>();
@@ -253,6 +317,11 @@ function TokenDetails({ turns, total }: { turns: UsageTurn[]; total: number }) {
     models.set(model, (models.get(model) ?? 0) + (t.total_tokens ?? 0));
   }
   const fill = new Map([...models.keys()].map((m, i) => [m, MODEL_FILL[i % MODEL_FILL.length]]));
+  // The agent's split names models its own way, not by the ids the turns carry, so it has no key
+  // to the bars. Without a split of the agent's, the list stays about the turns.
+  const split = cumulative?.models?.map((m) => [m.model, m.usage.totalTokens] as const);
+  const listed = split ?? [...models];
+  const listedOf = split || !cumulative ? total : [...models.values()].reduce((a, b) => a + b, 0);
 
   const active = turns.reduce(
     (sum, t) => sum + Math.max(0, Date.parse(t.ended_at) - Date.parse(t.started_at)) / 1000,
@@ -260,7 +329,7 @@ function TokenDetails({ turns, total }: { turns: UsageTurn[]; total: number }) {
   );
   const bars = turns.slice(-MAX_BARS);
   const tallest = Math.max(...bars.map((t) => t.total_tokens ?? 0), 1);
-  const last = turns[turns.length - 1];
+  const last = turns.length > 0 ? turns[turns.length - 1] : undefined;
 
   return (
     <div className="flex flex-col gap-2">
@@ -275,11 +344,18 @@ function TokenDetails({ turns, total }: { turns: UsageTurn[]; total: number }) {
           <TooltipContent>{total.toLocaleString()}</TooltipContent>
         </Tooltip>
       </div>
-      <div className="-mt-1.5 text-muted-foreground">
-        {plural(turns.length, "turn")} · {formatCountdown(active)} active · last turn{" "}
-        {formatTokens(last.total_tokens ?? 0)}
-      </div>
-      <div>
+      {cumulative && (
+        <div className="-mt-1.5 text-muted-foreground">
+          As the agent reports it, subagents included.
+        </div>
+      )}
+      {last && (
+        <div className={cn("text-muted-foreground", !cumulative && "-mt-1.5")}>
+          {plural(turns.length, "turn")} · {formatCountdown(active)} active · last turn{" "}
+          {formatTokens(last.total_tokens ?? 0)}
+        </div>
+      )}
+      <div className={cn(!last && "hidden")}>
         <div className="flex h-7 items-end gap-px">
           {bars.map((t, i) => (
             <Tooltip key={i}>
@@ -314,20 +390,22 @@ function TokenDetails({ turns, total }: { turns: UsageTurn[]; total: number }) {
         </div>
       </div>
       <div className="flex flex-col gap-1">
-        {[...models].map(([model, tokens]) => (
+        {listed.map(([model, tokens]) => (
           <div key={model} className="flex items-center gap-2">
-            <span
-              className="h-2.5 w-2.5 shrink-0 rounded-[2px]"
-              style={{ background: fill.get(model) }}
-            />
+            {!split && (
+              <span
+                className="h-2.5 w-2.5 shrink-0 rounded-[2px]"
+                style={{ background: fill.get(model) }}
+              />
+            )}
             <span className="flex-1 truncate font-mono text-[10px] text-muted-foreground">
               {model}
             </span>
-            {models.size > 1 && (
+            {listed.length > 1 && (
               <>
                 <span className="tabular-nums">{formatTokens(tokens)}</span>
                 <span className="w-8 text-right tabular-nums text-muted-foreground">
-                  {Math.round((tokens / Math.max(total, 1)) * 100)}%
+                  {Math.round((tokens / Math.max(listedOf, 1)) * 100)}%
                 </span>
               </>
             )}

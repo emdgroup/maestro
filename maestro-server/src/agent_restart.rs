@@ -133,10 +133,11 @@ pub(crate) async fn handle_agent_restart(
                 session_cwd,
                 session_roots,
                 instructions.as_deref(),
+                &[],
                 Arc::clone(stdout),
             )
             .await;
-            if let Ok(Some((mut session, models, modes, prompt_caps, config_options))) = result {
+            if let Ok(Some((mut session, models, modes, prompt_caps, config_options, _))) = result {
                 session.agent_id = dead_agent_id.clone();
                 session.cwd = session_cwd.clone();
                 session.additional_directories = session_roots.clone();

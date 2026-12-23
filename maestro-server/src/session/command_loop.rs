@@ -4,7 +4,8 @@ use std::sync::Arc;
 use acp::v1::schema::{
     CancelNotification, CloseSessionRequest, PromptRequest, PromptResponse, SessionConfigId,
     SessionConfigKind, SessionConfigOption, SessionConfigOptionValue, SessionConfigSelectOptions,
-    SessionConfigValueId, SetSessionConfigOptionRequest, SetSessionModeRequest, StopReason,
+    SessionConfigValueId, SetSessionConfigOptionRequest, SetSessionModeRequest,
+    SetSessionTitleRequest, StopReason,
 };
 use agent_client_protocol as acp;
 use maestro_protocol::{
@@ -19,7 +20,7 @@ use crate::send_response;
 use crate::sessions::SessionCommand;
 
 pub(crate) async fn handle_prompt_result(
-    result: Result<PromptResponse, acp::Error>,
+    result: Result<serde_json::Value, acp::Error>,
     session_id: String,
     stdout: &crate::ClientOut,
 ) {
@@ -33,9 +34,14 @@ pub(crate) async fn handle_prompt_result(
     let _ = send_response(stdout, &ServerResponse::TurnEnded(ended)).await;
 }
 
-fn turn_ended(result: Result<PromptResponse, acp::Error>, session_id: String) -> TurnEnded {
-    let (stop_reason, (usage, model_usage)) = match result {
-        Ok(resp) => (
+fn turn_ended(result: Result<serde_json::Value, acp::Error>, session_id: String) -> TurnEnded {
+    let parsed = result.and_then(|raw| {
+        let resp: PromptResponse = serde_json::from_value(raw.clone())
+            .map_err(|e| acp::Error::internal_error().data(e.to_string()))?;
+        Ok((resp, raw))
+    });
+    let (stop_reason, (usage, model_usage)) = match parsed {
+        Ok((resp, raw)) => (
             match resp.stop_reason {
                 StopReason::EndTurn => "end_turn",
                 StopReason::MaxTokens => "max_tokens",
@@ -45,7 +51,7 @@ fn turn_ended(result: Result<PromptResponse, acp::Error>, session_id: String) ->
                 _ => "unknown",
             }
             .to_string(),
-            turn_usage(&resp),
+            turn_usage(&raw),
         ),
         Err(e) => {
             crate::send_diag(
@@ -72,22 +78,35 @@ fn turn_ended(result: Result<PromptResponse, acp::Error>, session_id: String) ->
 }
 
 /// The agent's token counts for the turn, and its raw `_meta.quota.model_usage`.
-fn turn_usage(resp: &PromptResponse) -> (Option<TurnUsage>, Option<serde_json::Value>) {
-    let usage = resp.usage.as_ref().map(|u| TurnUsage {
-        total_tokens: u.total_tokens,
-        input_tokens: u.input_tokens,
-        output_tokens: u.output_tokens,
-        thought_tokens: u.thought_tokens,
-        cached_read_tokens: u.cached_read_tokens,
-        cached_write_tokens: u.cached_write_tokens,
-    });
-    let model_usage = resp
-        .meta
-        .as_ref()
-        .and_then(|m| m.get("quota"))
-        .and_then(|q| q.get("model_usage"))
-        .cloned();
-    (usage, model_usage)
+///
+/// `usage` is read from the raw answer because ACP schema 1.26 dropped it from `PromptResponse`,
+/// while agents still send it. Its successor, the `token_usage` update, wins over it where an
+/// agent sends both (see `usage_store::Turn::usage`).
+fn turn_usage(raw: &serde_json::Value) -> (Option<TurnUsage>, Option<serde_json::Value>) {
+    let count = |key: &str| raw.pointer(&format!("/usage/{key}"))?.as_u64();
+    let usage = count("totalTokens")
+        .zip(count("inputTokens"))
+        .zip(count("outputTokens"))
+        .map(|((total_tokens, input_tokens), output_tokens)| TurnUsage {
+            total_tokens,
+            input_tokens: Some(input_tokens),
+            output_tokens: Some(output_tokens),
+            thought_tokens: count("thoughtTokens"),
+            cached_read_tokens: count("cachedReadTokens"),
+            cached_write_tokens: count("cachedWriteTokens"),
+        });
+    (usage, raw.pointer("/_meta/quota/model_usage").cloned())
+}
+
+/// `session/prompt`, sent untyped so [`turn_usage`] sees the answer as the agent wrote it.
+fn prompt_request(
+    session_id: &acp::v1::schema::SessionId,
+    content: Vec<acp::v1::schema::ContentBlock>,
+) -> Result<acp::UntypedMessage, acp::Error> {
+    acp::UntypedMessage::new(
+        "session/prompt",
+        PromptRequest::new(session_id.clone(), content),
+    )
 }
 
 /// The prompt itself, for the transcript. Sent here rather than where a client's prompt arrives,
@@ -292,22 +311,24 @@ pub(crate) async fn run_command_loop(
                 .await;
                 announce_turn(&so, &maestro_sid).await;
                 let answered = Arc::clone(&in_flight);
-                let result = cx
-                    .send_request_to(
-                        acp::Agent,
-                        PromptRequest::new(session_id.clone(), vec![content.into()]),
-                    )
-                    .on_receiving_result(async move |result| {
-                        if !answered.finish() {
-                            crate::send_diag(
-                                "info",
-                                format!("[prompt] superseded by a queued prompt session={sid}"),
-                            );
-                            return Ok(());
-                        }
-                        turn_flag.store(false, Ordering::SeqCst);
-                        handle_prompt_result(result, sid, &so).await;
-                        Ok(())
+                let result =
+                    prompt_request(&session_id, vec![content.into()]).and_then(|request| {
+                        cx.send_request_to(acp::Agent, request).on_receiving_result(
+                            async move |result| {
+                                if !answered.finish() {
+                                    crate::send_diag(
+                                        "info",
+                                        format!(
+                                            "[prompt] superseded by a queued prompt session={sid}"
+                                        ),
+                                    );
+                                    return Ok(());
+                                }
+                                turn_flag.store(false, Ordering::SeqCst);
+                                handle_prompt_result(result, sid, &so).await;
+                                Ok(())
+                            },
+                        )
                     });
                 if result.is_err() {
                     in_flight.finish();
@@ -345,23 +366,22 @@ pub(crate) async fn run_command_loop(
                 in_flight.start();
                 announce_turn(&so, &maestro_sid).await;
                 let answered = Arc::clone(&in_flight);
-                let result = cx
-                    .send_request_to(
-                        acp::Agent,
-                        PromptRequest::new(session_id.clone(), content_blocks),
+                let result = prompt_request(&session_id, content_blocks).and_then(|request| {
+                    cx.send_request_to(acp::Agent, request).on_receiving_result(
+                        async move |result| {
+                            if !answered.finish() {
+                                crate::send_diag(
+                                    "info",
+                                    format!("[prompt] superseded by a queued prompt session={sid}"),
+                                );
+                                return Ok(());
+                            }
+                            turn_flag.store(false, Ordering::SeqCst);
+                            handle_prompt_result(result, sid, &so).await;
+                            Ok(())
+                        },
                     )
-                    .on_receiving_result(async move |result| {
-                        if !answered.finish() {
-                            crate::send_diag(
-                                "info",
-                                format!("[prompt] superseded by a queued prompt session={sid}"),
-                            );
-                            return Ok(());
-                        }
-                        turn_flag.store(false, Ordering::SeqCst);
-                        handle_prompt_result(result, sid, &so).await;
-                        Ok(())
-                    });
+                });
                 if result.is_err() {
                     in_flight.finish();
                     turn_active.store(false, Ordering::SeqCst);
@@ -413,6 +433,23 @@ pub(crate) async fn run_command_loop(
                             format!("[prompt] failed to resend TurnEnded: {e}"),
                         );
                     }
+                }
+            }
+            // Not waited on: a prompt behind it must not be held up by a slow answer.
+            SessionCommand::SetTitle(title) => {
+                let sid = maestro_sid.clone();
+                let so = Arc::clone(&so);
+                let sent = cx
+                    .send_request(SetSessionTitleRequest::new(
+                        session_id.clone(),
+                        title.clone(),
+                    ))
+                    .on_receiving_result(async move |result| {
+                        crate::session_title::answered(&sid, &title, result, &so).await;
+                        Ok(())
+                    });
+                if let Err(e) = sent {
+                    crate::send_diag("warn", format!("[title] could not name the session: {e}"));
                 }
             }
             SessionCommand::SetModel(model_id) => {
@@ -534,19 +571,13 @@ pub(crate) async fn run_command_loop(
 #[cfg(test)]
 mod tests {
     use super::{turn_ended, PromptsInFlight};
-    use acp::v1::schema::PromptResponse;
-    use agent_client_protocol as acp;
     use maestro_protocol::TurnUsage;
-
-    fn response(json: serde_json::Value) -> PromptResponse {
-        serde_json::from_value(json).unwrap()
-    }
 
     #[test]
     fn a_turn_carries_the_usage_the_agent_reported() {
         let model_usage = serde_json::json!([{ "model": "opus", "token_count": { "input": 7 } }]);
         let ended = turn_ended(
-            Ok(response(serde_json::json!({
+            Ok(serde_json::json!({
                 "stopReason": "end_turn",
                 "usage": {
                     "totalTokens": 30,
@@ -555,7 +586,7 @@ mod tests {
                     "cachedReadTokens": 5
                 },
                 "_meta": { "quota": { "model_usage": model_usage.clone() } }
-            }))),
+            })),
             "s".to_string(),
         );
         assert_eq!(ended.stop_reason, "end_turn");
@@ -563,8 +594,8 @@ mod tests {
             ended.usage,
             Some(TurnUsage {
                 total_tokens: 30,
-                input_tokens: 10,
-                output_tokens: 15,
+                input_tokens: Some(10),
+                output_tokens: Some(15),
                 thought_tokens: None,
                 cached_read_tokens: Some(5),
                 cached_write_tokens: None,
@@ -576,7 +607,7 @@ mod tests {
     #[test]
     fn a_turn_without_usage_still_ends() {
         let ended = turn_ended(
-            Ok(response(serde_json::json!({ "stopReason": "end_turn" }))),
+            Ok(serde_json::json!({ "stopReason": "end_turn" })),
             "s".to_string(),
         );
         assert_eq!(ended.stop_reason, "end_turn");
@@ -591,9 +622,7 @@ mod tests {
             serde_json::json!({ "inputTokens": 1, "outputTokens": 2 }),
         ] {
             let ended = turn_ended(
-                Ok(response(
-                    serde_json::json!({ "stopReason": "end_turn", "usage": usage }),
-                )),
+                Ok(serde_json::json!({ "stopReason": "end_turn", "usage": usage })),
                 "s".to_string(),
             );
             assert_eq!(ended.stop_reason, "end_turn");

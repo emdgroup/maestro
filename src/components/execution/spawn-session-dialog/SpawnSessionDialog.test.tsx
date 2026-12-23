@@ -317,6 +317,7 @@ describe("SpawnSessionDialog reusing a worktree", () => {
     expect(spawnAcp.mock.calls[0]![0]).toMatchObject({
       cwd: "C:/repo/.maestro/worktrees/session-43",
       worktreeBranch: "feature/pr-head",
+      nameChosen: true,
     });
   });
 
@@ -364,7 +365,20 @@ describe("SpawnSessionDialog resuming", () => {
       acpSessionId: "acp-1",
       cwd: "C:/repo/.maestro/worktrees/session-42",
       sessionName: "Old chat",
+      nameChosen: false,
       worktreeBranch: "maestro/other-42",
     });
+  });
+
+  it("counts a name as chosen once it is edited", async () => {
+    loadAcp.mockClear();
+    renderDialog(
+      { workspaceMode: "ReuseWorkspace", worktree: worktree(), sessionName: "Old chat" },
+      { agentId: "claude-acp", acpSessionId: "acp-1" },
+    );
+    fireEvent.change(screen.getByDisplayValue("Old chat"), { target: { value: "New name" } });
+    fireEvent.click(screen.getByRole("button", { name: "Resume Session" }));
+    await waitFor(() => expect(loadAcp).toHaveBeenCalled());
+    expect(loadAcp.mock.calls[0]![0]).toMatchObject({ sessionName: "New name", nameChosen: true });
   });
 });

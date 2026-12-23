@@ -42,8 +42,21 @@ pub async fn answer(
     match request {
         ServerRequest::RenameSession(req) => {
             let project_path = canonical_project_path(&req.project_path);
-            rename(&*store.lock().await, &req, &project_path, Utc::now())?;
-            Ok((ServerResponse::RenameSessionOk, Vec::new()))
+            let conn = store.lock().await;
+            let withdrawn = crate::session_title::has_offer(&conn, &req.acp_session_id)?
+                .then(|| crate::session_title::suggested(req.acp_session_id.clone(), None));
+            rename(&conn, &req, &project_path, Utc::now())?;
+            Ok((
+                ServerResponse::RenameSessionOk,
+                withdrawn.into_iter().collect(),
+            ))
+        }
+        ServerRequest::RejectSessionTitle(req) => {
+            crate::session_title::reject(&*store.lock().await, &req)?;
+            Ok((
+                ServerResponse::RejectSessionTitleOk,
+                vec![crate::session_title::suggested(req.acp_session_id, None)],
+            ))
         }
         ServerRequest::CloseProjectSession(req) => {
             // A session running under this key was loaded by somebody after the failure that
@@ -160,6 +173,7 @@ const MIGRATIONS: &[&str] = &[
     crate::task_store::loops::V13_LOOP_CHECK_RESULTS,
     crate::task_store::loops::V14_LOOP_STEPS,
     crate::agent_gate::V15_AGENT_SETTINGS,
+    crate::session_title::V16_SESSION_TITLES,
 ];
 
 /// Open, or create, the daemon's project database.
@@ -285,9 +299,16 @@ pub fn upsert(conn: &Connection, started: &Started, now: DateTime<Utc>) -> Resul
         "branch_name",
         "role",
         "session_start_sha",
+        "name_origin",
     ]
     .map(|column| {
-        if reopening {
+        if reopening && column == "name_origin" {
+            // Reopened under the name it had, so whoever chose it still did.
+            "name_origin = CASE
+                 WHEN excluded.name_origin IS NULL AND excluded.session_name IS session_name
+                 THEN name_origin ELSE excluded.name_origin END"
+                .to_string()
+        } else if reopening {
             format!("{column} = excluded.{column}")
         } else {
             format!("{column} = COALESCE(excluded.{column}, {column})")
@@ -300,8 +321,8 @@ pub fn upsert(conn: &Connection, started: &Started, now: DateTime<Utc>) -> Resul
     let sql = format!(
         "INSERT INTO sessions (agent_id, acp_session_id, project_path, cwd, session_name, task_id,
                                task_name, branch_name, role, session_start_sha, can_reload,
-                               session_id, created_at, closed_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, NULL)
+                               session_id, created_at, name_origin, closed_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, NULL)
          ON CONFLICT(agent_id, acp_session_id) DO UPDATE SET
              project_path      = excluded.project_path,
              cwd               = excluded.cwd,
@@ -329,6 +350,7 @@ pub fn upsert(conn: &Connection, started: &Started, now: DateTime<Utc>) -> Resul
             started.can_reload,
             started.session_id,
             now.to_rfc3339(),
+            meta.name_origin.map(crate::session_title::origin_text),
         ],
     )
     .map(|_| true)
@@ -488,7 +510,8 @@ pub fn list(
     let mut statement = conn
         .prepare(
             "SELECT agent_id, acp_session_id, cwd, session_name, task_id, task_name, branch_name,
-                    session_start_sha, role, can_reload, closed_at IS NOT NULL, session_id
+                    session_start_sha, role, can_reload, closed_at IS NOT NULL, session_id,
+                    name_origin, NULLIF(suggested_title, session_name)
              FROM sessions
              WHERE project_path = ?1 AND (?2 OR closed_at IS NULL)
              ORDER BY created_at, rowid",
@@ -508,6 +531,11 @@ pub fn list(
                         branch_name: row.get(6)?,
                         session_start_sha: row.get(7)?,
                         role: row.get(8)?,
+                        name_origin: row
+                            .get::<_, Option<String>>(12)?
+                            .as_deref()
+                            .and_then(crate::session_title::parse_origin),
+                        suggested_title: row.get(13)?,
                     },
                     can_reload: row.get(9)?,
                     closed: row.get(10)?,
@@ -534,7 +562,13 @@ pub fn rename(
     let renamed = run(
         conn,
         "rename a session",
-        "UPDATE sessions SET session_name = ?3 WHERE agent_id = ?1 AND acp_session_id = ?2",
+        // A title still on offer is turned down by naming the session something else.
+        "UPDATE sessions
+         SET session_name = ?3,
+             name_origin = CASE name_origin WHEN 'maestro' THEN 'maestro' ELSE 'user' END,
+             rejected_title = COALESCE(suggested_title, rejected_title),
+             suggested_title = NULL
+         WHERE agent_id = ?1 AND acp_session_id = ?2",
         params![request.agent_id, request.acp_session_id, request.name],
     )?;
     if renamed > 0 {
@@ -544,8 +578,8 @@ pub fn rename(
         conn,
         "rename a session",
         "INSERT INTO sessions (agent_id, acp_session_id, project_path, cwd, session_name,
-                               created_at, closed_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
+                               name_origin, created_at, closed_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, 'user', ?6, ?6)",
         params![
             request.agent_id,
             request.acp_session_id,
@@ -709,6 +743,7 @@ mod tests {
             branch_name: Some("maestro/fix".to_string()),
             session_start_sha: Some("abc".to_string()),
             role: Some("coder".to_string()),
+            ..Default::default()
         }
     }
 

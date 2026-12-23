@@ -139,6 +139,53 @@ pub struct SessionMeta {
     /// here, so a new stage never touches the protocol.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub role: Option<String>,
+    /// Who chose `session_name`. `None` is a generated placeholder, or a name from before this
+    /// was recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name_origin: Option<NameOrigin>,
+    /// A title the agent offers in place of the name, waiting on the user. Only ever sent by the
+    /// server.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suggested_title: Option<String>,
+}
+
+/// Who chose a session's name. Both are sent to the agent; a placeholder is not.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum NameOrigin {
+    User,
+    /// A task's or an automation's name. The agent's titles are never offered over it.
+    Maestro,
+}
+
+/// The title an agent offers for a conversation changed. `None` withdraws it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SessionTitleSuggested {
+    pub acp_session_id: String,
+    pub title: Option<String>,
+}
+
+/// Keep a conversation's name over the title its agent offered. Accepting one is a rename.
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+pub struct RejectSessionTitleRequest {
+    pub agent_id: String,
+    pub acp_session_id: String,
+    pub title: String,
+}
+
+/// Ask what a new session in `cwd` could be set to, without opening one.
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+pub struct AgentOptionsRequest {
+    pub agent_id: String,
+    pub cwd: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct AgentOptions {
+    pub models: Option<SessionModelState>,
+    pub modes: Option<SessionModeState>,
+    pub config_options: Vec<serde_json::Value>,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq)]
@@ -358,15 +405,16 @@ pub struct TurnEnded {
     pub model_usage: Option<serde_json::Value>,
 }
 
-/// Token counts an agent reported on `PromptResponse.usage`, forwarded exactly as received.
-///
-/// Per turn in practice, whatever the draft spec says, and `input_tokens` does not mean the same
-/// thing across agents (some count cache tokens in it, some do not).
+/// A turn's token counts. No two of them count the same token when they come from `token_usage`
+/// updates. From the prompt response's older `usage` they are as the agent sent them, and agents
+/// differ in what `input_tokens` and `output_tokens` include.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct TurnUsage {
     pub total_tokens: u64,
-    pub input_tokens: u64,
-    pub output_tokens: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input_tokens: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_tokens: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thought_tokens: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -376,6 +424,7 @@ pub struct TurnUsage {
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct ModelInfo {
     pub model_id: String,
     pub name: String,
@@ -384,6 +433,7 @@ pub struct ModelInfo {
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct SessionModelState {
     pub current_model_id: String,
     pub available_models: Vec<ModelInfo>,
@@ -396,6 +446,7 @@ pub struct SetModelRequest {
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct ModeInfo {
     pub mode_id: String,
     pub name: String,
@@ -404,6 +455,7 @@ pub struct ModeInfo {
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
 pub struct SessionModeState {
     pub current_mode_id: String,
     pub available_modes: Vec<ModeInfo>,

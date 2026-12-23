@@ -169,6 +169,7 @@ pub(crate) async fn load(
             &req.cwd,
             &req.additional_directories,
             instructions.as_deref(),
+            &[],
             Arc::clone(&stdout_task),
         )
         .await;
@@ -183,7 +184,7 @@ pub(crate) async fn load(
                 .await
             }
             Ok(None) => {}
-            Ok(Some((mut session, models, modes, prompt_caps, config_options))) => {
+            Ok(Some((mut session, models, modes, prompt_caps, config_options, _))) => {
                 session.agent_id = req.agent_id;
                 session.cwd = req.cwd;
                 session.additional_directories = req.additional_directories;

@@ -65,7 +65,10 @@ pub async fn spawn_via_connection_server(
         project_path: req
             .project_id
             .and_then(|project_id| project_path(&req.app_state, project_id)),
-        meta: task.to_session_meta(req.session_name.clone()),
+        meta: maestro_protocol::SessionMeta {
+            name_origin: req.name_origin,
+            ..task.to_session_meta(req.session_name.clone())
+        },
     });
     let bytes = serialize_message(&spawn_req)?;
     let acp_process = AcpProcess::create(AcpProcessParams {
@@ -393,6 +396,7 @@ pub async fn attach_project_sessions(
                 row.cwd,
                 connection_key,
                 row.meta.session_name,
+                None,
                 Some(project_id),
                 task,
             )
@@ -411,7 +415,7 @@ pub async fn attach_project_sessions(
             continue;
         };
 
-        let acp_process = AcpProcess::create(AcpProcessParams {
+        let mut acp_process = AcpProcess::create(AcpProcessParams {
             writer: writer_tx.clone(),
             cwd: row.cwd,
             session_name: row.meta.session_name,
@@ -424,6 +428,7 @@ pub async fn attach_project_sessions(
             // until the frontend opens it, exactly as for a session being loaded.
             enable_replay_buffer: true,
         });
+        acp_process.suggested_title = row.meta.suggested_title;
         // Initialised already: it is running on the server. `SpawnOk` and `SessionLoadOk` are what
         // normally set this, and an adopted session receives neither, so without it the replay
         // drain never announced `replay-drained` and the view sat on its loading skeleton forever.
@@ -569,7 +574,10 @@ pub async fn load_via_connection_server(
         project_path: req
             .project_id
             .and_then(|project_id| project_path(&req.app_state, project_id)),
-        meta: task.to_session_meta(req.session_name.clone()),
+        meta: maestro_protocol::SessionMeta {
+            name_origin: req.name_origin,
+            ..task.to_session_meta(req.session_name.clone())
+        },
     });
     let bytes = serialize_message(&load_msg)?;
 

@@ -16,6 +16,8 @@ pub enum ExecutionMode {
 pub struct ActiveSessionInfo {
     pub session_id: String,
     pub session_name: Option<String>,
+    /// A title the agent offers in place of the name, waiting on the user.
+    pub suggested_title: Option<String>,
     pub agent_id: Option<String>,
     pub execution_mode: ExecutionMode,
     pub started_at: String,

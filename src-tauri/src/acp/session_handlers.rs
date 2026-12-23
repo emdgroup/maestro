@@ -20,6 +20,8 @@ pub async fn spawn_acp_session(
     agent_id: String,
     cwd: String,
     session_name: Option<String>,
+    // Whether the user chose the name, rather than leaving it to be generated.
+    name_chosen: bool,
     project_id: i32,
     connection: crate::acp::ConnectionKey,
     worktree_branch: Option<String>,
@@ -95,6 +97,7 @@ pub async fn spawn_acp_session(
         cwd: cwd.clone(),
         session_id: session_id.clone(),
         session_name: session_name.clone(),
+        name_origin: name_chosen.then_some(maestro_protocol::NameOrigin::User),
         project_id: Some(project_id),
         app_state: Arc::clone(&*app_state),
     };
@@ -351,6 +354,7 @@ pub async fn restore_acp_session(
     cwd: String,
     connection: crate::acp::ConnectionKey,
     session_name: Option<String>,
+    name_origin: Option<maestro_protocol::NameOrigin>,
     project_id: Option<i32>,
     task: TaskMetadata,
 ) -> Result<String, String> {
@@ -382,6 +386,7 @@ pub async fn restore_acp_session(
         cwd: cwd.clone(),
         session_id: session_id.clone(),
         session_name: session_name.clone(),
+        name_origin,
         project_id,
         app_state: Arc::clone(app_state),
     };
@@ -405,6 +410,8 @@ pub async fn load_acp_session(
     cwd: String,
     connection: crate::acp::ConnectionKey,
     session_name: Option<String>,
+    // Whether the user changed the name the session was listed under.
+    name_chosen: bool,
     project_id: Option<i32>,
     worktree_branch: Option<String>,
 ) -> Result<String, String> {
@@ -415,6 +422,7 @@ pub async fn load_acp_session(
         cwd,
         connection,
         session_name,
+        name_chosen.then_some(maestro_protocol::NameOrigin::User),
         project_id,
         TaskMetadata {
             branch_name: worktree_branch,

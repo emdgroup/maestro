@@ -93,6 +93,7 @@ pub async fn get_active_sessions(
             sessions.push(ActiveSessionInfo {
                 session_id: key.clone(),
                 session_name: proc.session_name.clone(),
+                suggested_title: proc.suggested_title.clone(),
                 agent_id: Some(proc.agent_id_meta.clone()),
                 execution_mode: ExecutionMode::Acp,
                 started_at: proc.started_at.clone(),
@@ -122,6 +123,7 @@ pub async fn get_active_sessions(
             sessions.push(ActiveSessionInfo {
                 session_id: key.clone(),
                 session_name: meta.session_name.clone(),
+                suggested_title: None,
                 agent_id: None,
                 execution_mode: ExecutionMode::Pty,
                 started_at: meta.started_at.clone(),
@@ -291,6 +293,7 @@ pub async fn rename_acp_session(
                 .unwrap_or(false);
             if matches {
                 proc.session_name = Some(display_name.clone());
+                proc.suggested_title = None;
                 cwd = proc.cwd.clone();
                 break;
             }
@@ -313,6 +316,49 @@ pub async fn rename_acp_session(
 
     crate::core::emit_or_log(&app_state.app_handle, "sessions-changed", ());
     Ok(())
+}
+
+/// Keep a session's name over the title its agent offered. Taking the title is a rename. The
+/// daemon withdraws the offer from every window, this one included.
+#[tauri::command]
+pub async fn reject_session_title(
+    app_state: State<'_, Arc<AppState>>,
+    connection: crate::acp::ConnectionKey,
+    agent_id: String,
+    acp_session_id: String,
+    title: String,
+) -> Result<(), String> {
+    query_via_server(
+        connection,
+        &app_state,
+        ServerRequest::RejectSessionTitle(maestro_protocol::RejectSessionTitleRequest {
+            agent_id,
+            acp_session_id,
+            title,
+        }),
+        reply!(ServerResponse::RejectSessionTitleOk => ()),
+    )
+    .await
+}
+
+/// What a new session with this agent could be set to, without opening one. `None` when the agent
+/// cannot say.
+#[tauri::command]
+pub async fn get_agent_options(
+    app_state: State<'_, Arc<AppState>>,
+    agent_id: String,
+    cwd: String,
+    connection: crate::acp::ConnectionKey,
+) -> Result<Option<maestro_protocol::AgentOptions>, String> {
+    crate::acp::discovery_handlers::ensure_connection_server(&app_state, connection).await?;
+    query_via_server_within(
+        connection,
+        &app_state,
+        ServerRequest::AgentOptions(maestro_protocol::AgentOptionsRequest { agent_id, cwd }),
+        reply!(ServerResponse::AgentOptionsOk(options) => options),
+        30,
+    )
+    .await
 }
 
 /// Express a session's working directory relative to the project root, which is the form the

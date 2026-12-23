@@ -39,6 +39,7 @@ mod project_store;
 mod prompt_store;
 mod scheduler;
 mod session;
+mod session_title;
 mod sessions;
 mod skills;
 mod start_over;
@@ -473,6 +474,9 @@ pub(crate) async fn register_started_session(
         }
         Err(e) => project_store::report(Err(e)),
     }
+    if let Some(store) = project_store {
+        session_title::came_up(store, &session_id, &session, stdout).await;
+    }
     sessions.insert(session_id.clone(), session);
     // Only now can a client adopt it: `ListProjectSessions` reports a row as live when this map
     // holds its routing id. An automation's run is announced again here and nowhere earlier, after
@@ -900,6 +904,9 @@ async fn run_server(
                     if limited_until.is_some() && task.is_none() && !in_run {
                         agent_gate::wait(&conn, &ended.session_id, &session.agent_id);
                     }
+                }
+                if let (Some(store), Some(session)) = (project_store.as_ref(), ending) {
+                    session_title::send_name(store, &ended.session_id, session).await;
                 }
                 let task_binding = ending.and_then(task_turn::task_of);
                 let role = ending.and_then(task_turn::role_of);

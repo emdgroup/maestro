@@ -67,6 +67,8 @@ pub enum ServerRequest {
     ListProjectSessions(ListProjectSessionsRequest),
     /// Change the user's name for a conversation, running or not.
     RenameSession(RenameSessionRequest),
+    RejectSessionTitle(RejectSessionTitleRequest),
+    AgentOptions(AgentOptionsRequest),
     /// The project is done with a conversation nothing is running. `Cancel` is how a running one
     /// is let go of.
     CloseProjectSession(CloseProjectSessionRequest),
@@ -266,6 +268,11 @@ pub enum ServerResponse {
     ListAgentsOk(ListAgentsResponse),
     ListProjectSessionsOk(ListProjectSessionsResponse),
     RenameSessionOk,
+    RejectSessionTitleOk,
+    /// `None` when the agent cannot say without a session.
+    AgentOptionsOk(Option<AgentOptions>),
+    /// Pushed to every window, whichever of them has the session.
+    SessionTitleSuggested(SessionTitleSuggested),
     CloseProjectSessionOk,
     ListAutomationsOk(ListAutomationsResponse),
     SaveAutomationOk(Automation),
@@ -424,6 +431,7 @@ impl ServerResponse {
             | Self::PromptsChanged(_)
             | Self::PipelineSettingsChanged(_)
             | Self::TaskSessionStarted(_)
+            | Self::SessionTitleSuggested(_)
             | Self::Ping { .. }
             | Self::Diagnostic(_) => false,
             Self::HandshakeOk(_)
@@ -432,6 +440,8 @@ impl ServerResponse {
             | Self::ListAgentsOk(_)
             | Self::ListProjectSessionsOk(_)
             | Self::RenameSessionOk
+            | Self::RejectSessionTitleOk
+            | Self::AgentOptionsOk(_)
             | Self::CloseProjectSessionOk
             | Self::ListAutomationsOk(_)
             | Self::SaveAutomationOk(_)

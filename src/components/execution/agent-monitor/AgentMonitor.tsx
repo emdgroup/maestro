@@ -22,6 +22,7 @@ import { TerminalComponent } from "@/components/execution/terminal/Terminal";
 import { AgentActivityPanel } from "@/components/execution/agent-activity-panel/AgentActivityPanel";
 import { FileSessionPanel } from "./FileSessionPanel";
 import { SessionUsageMeters } from "./SessionUsageMeters";
+import { SuggestedTitleBar } from "./SuggestedTitleBar";
 import type { ConnectionKey } from "@/types/bindings";
 import type { FileSession, MonitorSession } from "@/store/fileSessionStore";
 import {
@@ -858,7 +859,22 @@ export function AgentMonitor({
                 connection={connection}
                 isSelected={s.session_id === selectedSessionId}
                 isNewSession={s.session_id === newSessionId}
-                headerSlot={s.session_id === selectedSessionId ? renderSessionHeader(s) : null}
+                headerSlot={
+                  s.session_id === selectedSessionId ? (
+                    <>
+                      {renderSessionHeader(s)}
+                      {s.suggested_title && s.agent_id && s.acp_session_id && projectId != null && (
+                        <SuggestedTitleBar
+                          title={s.suggested_title}
+                          projectId={projectId}
+                          agentId={s.agent_id}
+                          acpSessionId={s.acp_session_id}
+                          connection={connection}
+                        />
+                      )}
+                    </>
+                  ) : null
+                }
                 onSpawnShell={
                   onSpawnShell
                     ? () => onSpawnShell(s.branch_name ?? null, s.task_id ?? null, true, s.cwd)

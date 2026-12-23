@@ -341,7 +341,9 @@ impl ConnectionHandlers {
         if payload.get("sessionUpdate").and_then(|v| v.as_str()) == Some("subagent_update") {
             self.note_subagent(&acp_sid, &maestro_sid, &payload).await;
         }
-        if self.router.is_child(&acp_sid).await {
+        let is_child = self.router.is_child(&acp_sid).await;
+        crate::usage_store::note_tokens(&maestro_sid, is_child, &payload).await;
+        if is_child {
             // A subagent's own stream. Its text is not the turn's and its usage is not the
             // session's; the window files all of it under the subagent this names.
             if let Some(update) = payload.as_object_mut() {
@@ -350,6 +352,7 @@ impl ConnectionHandlers {
         } else {
             crate::turn::note_update(&maestro_sid, &payload);
             crate::usage_store::note_update(&maestro_sid, &payload);
+            crate::session_title::note_update(&acp_sid, &payload, &self.router, &self.stdout).await;
         }
         let msg = ServerResponse::SessionUpdate(SessionUpdate {
             session_id: maestro_sid,

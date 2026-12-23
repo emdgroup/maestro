@@ -2,7 +2,7 @@ import { useContext, useEffect, useRef, useState, useMemo } from "react";
 import { Reveal } from "@/components/common/Reveal";
 import { Bot, Check, ChevronRight, Circle, LoaderCircle, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { formatElapsed } from "@/lib/format-utils";
+import { formatElapsed, formatTokens } from "@/lib/format-utils";
 import { MarkdownBlock } from "@/components/common/markdown/MarkdownBlock";
 import { TypingDots } from "./ActivityMessageItem";
 import { ToolCallTimeline } from "./ToolCallTimeline";
@@ -130,6 +130,7 @@ export function SubagentCard({ item, toolCallMap }: SubagentCardProps) {
   // Elapsed only for a run watched from start to end: ACP reports no duration.
   const startedAt = facts?.startedAt;
   const endedAt = facts?.endedAt;
+  const tokens = facts?.tokens;
   const usage = useMemo(() => {
     if (isStreaming) return null;
     const parts: string[] = [];
@@ -137,8 +138,9 @@ export function SubagentCard({ item, toolCallMap }: SubagentCardProps) {
       parts.push(formatElapsed(Math.floor((endedAt - startedAt) / 1000)));
     }
     parts.push(`${childToolCalls.length} tool call${childToolCalls.length === 1 ? "" : "s"}`);
+    if (tokens !== undefined) parts.push(`${formatTokens(tokens)} tokens`);
     return parts.join(" · ");
-  }, [isStreaming, startedAt, endedAt, childToolCalls.length]);
+  }, [isStreaming, startedAt, endedAt, childToolCalls.length, tokens]);
   const toolBreakdown = useMemo(() => kindBreakdown(childToolCalls), [childToolCalls]);
   const displayText = useMemo(() => {
     let text = stripUsage(rawText);

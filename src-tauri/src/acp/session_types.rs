@@ -255,6 +255,8 @@ pub struct AcpProcess {
     pub cwd: String,
     // Session metadata
     pub session_name: Option<String>,
+    /// The title the agent offers in place of the name, until the user takes it or turns it down.
+    pub suggested_title: Option<String>,
     pub agent_id_meta: String,
     pub project_id: Option<i32>,
     /// Identifies the connection server that owns this session.
@@ -340,6 +342,7 @@ impl TaskMetadata {
                 .role
                 .as_ref()
                 .and_then(|role| serde_json::to_string(role).ok()),
+            ..Default::default()
         }
     }
 
@@ -382,6 +385,8 @@ pub struct SessionRequest {
     pub cwd: String,
     pub session_id: String,
     pub session_name: Option<String>,
+    /// `None` for a generated name, and for a session loaded under the name it had.
+    pub name_origin: Option<maestro_protocol::NameOrigin>,
     pub project_id: Option<i32>,
     pub app_state: Arc<crate::core::AppState>,
 }
@@ -410,6 +415,7 @@ impl AcpProcess {
             current_mode_id,
             cwd: params.cwd,
             session_name: params.session_name,
+            suggested_title: None,
             agent_id_meta: params.agent_id,
             project_id: params.project_id,
             connection_key: params.connection_key,

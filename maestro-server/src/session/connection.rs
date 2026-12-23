@@ -6,17 +6,19 @@ use acp::v1::schema::{
     AuthCapabilities, AuthMethod, BooleanConfigOptionCapabilities, ClientCapabilities,
     ClientSessionCapabilities, CloseSessionRequest, CompactionCapabilities, ContentBlock,
     CreateTerminalRequest, CreateTerminalResponse, DeleteSessionRequest, ElicitationCapabilities,
-    ElicitationFormCapabilities, EnvVariable, Implementation, InitializeRequest,
-    KillTerminalRequest, KillTerminalResponse, ListSessionsRequest, LoadSessionRequest, McpServer,
-    McpServerStdio, NewSessionRequest, NoticeCapabilities, PlanCapabilities,
-    ReleaseTerminalRequest, ReleaseTerminalResponse, RequestPermissionRequest,
-    RequestPermissionResponse, SessionConfigOptionsCapabilities, SessionNotification,
-    SubagentCapabilities, SystemPrompt, TerminalExitStatus, TerminalOutputRequest,
-    TerminalOutputResponse, WaitForTerminalExitRequest, WaitForTerminalExitResponse,
+    ElicitationFormCapabilities, EnvVariable, Implementation, InitialSessionConfigOption,
+    InitializeRequest, KillTerminalRequest, KillTerminalResponse, ListSessionsRequest,
+    LoadSessionRequest, McpServer, McpServerStdio, NewSessionRequest, NoticeCapabilities,
+    PlanCapabilities, ReleaseTerminalRequest, ReleaseTerminalResponse, RequestPermissionRequest,
+    RequestPermissionResponse, SessionConfigOptionsCapabilities, SessionConfigValueId,
+    SessionNotification, SessionOptionsRequest, SubagentCapabilities, SystemPrompt,
+    TerminalExitStatus, TerminalOutputRequest, TerminalOutputResponse, TokenUsageCapabilities,
+    WaitForTerminalExitRequest, WaitForTerminalExitResponse,
 };
 use agent_client_protocol as acp;
 use maestro_protocol::{
-    AuthMethodInfo, ErrorResponse, PromptCapabilitiesInfo, ServerResponse, SessionListEntry,
+    AgentOptions, AuthMethodInfo, ConfigOptionUpdatedResponse, ErrorResponse,
+    PromptCapabilitiesInfo, ServerResponse, SessionListEntry,
     SessionModeState as ProtocolSessionModeState, SessionModelState as ProtocolSessionModelState,
     AUTH_REQUIRED_ERROR, SESSION_GONE_ERROR, SESSION_LOAD_FAILED_ERROR,
 };
@@ -47,6 +49,72 @@ pub(crate) struct SpawnResult {
     pub(crate) supports_session_delete: bool,
     pub(crate) acp_session_id: String,
     pub(crate) config_options: Option<Vec<serde_json::Value>>,
+    /// The initial settings the session opened with, see [`crate::sessions::applied_settings`].
+    pub(crate) applied: Vec<String>,
+}
+
+/// `initial` as `session/new` and `session/load` carry it. Only for an agent that advertises
+/// `sessionCapabilities.options`, as the spec requires.
+fn initial_options_for(
+    initial: &[(&'static str, String)],
+    supported: bool,
+) -> Vec<InitialSessionConfigOption> {
+    initial
+        .iter()
+        .filter(|_| supported)
+        .map(|(id, value)| {
+            InitialSessionConfigOption::new(*id, SessionConfigValueId::new(value.clone()))
+        })
+        .collect()
+}
+
+/// Which initial settings took, each announced as setting it afterwards would have been: a window
+/// adopting a session the daemon started learns its options from nothing else.
+async fn announce_applied(
+    stdout: &crate::ClientOut,
+    maestro_session_id: &str,
+    initial: &[(&'static str, String)],
+    supported: bool,
+    config_options: Option<&Vec<serde_json::Value>>,
+) -> Vec<String> {
+    if !supported {
+        return Vec::new();
+    }
+    let applied = crate::sessions::applied_settings(initial, config_options);
+    for (id, value) in &initial[..applied.len()] {
+        let updated = ServerResponse::ConfigOptionUpdated(ConfigOptionUpdatedResponse {
+            session_id: maestro_session_id.to_string(),
+            config_id: id.to_string(),
+            value: value.clone(),
+            config_options: config_options.cloned().unwrap_or_default(),
+        });
+        let _ = send_response(stdout, &updated).await;
+    }
+    applied
+}
+
+/// What a new session in `cwd` could be set to, without opening one. `None` when the agent cannot
+/// say.
+pub(crate) async fn agent_options(
+    conn: &AgentConnectionHandle,
+    cwd: &str,
+) -> Result<Option<AgentOptions>, String> {
+    if !conn.capabilities.supports_options {
+        return Ok(None);
+    }
+    let answer = conn
+        .connection
+        .send_request(SessionOptionsRequest::new(std::path::PathBuf::from(cwd)))
+        .block_task()
+        .await
+        .map_err(|e| format!("session/options failed: {e}"))?;
+    let options = answer.config_options.as_deref().unwrap_or_default();
+    Ok(Some(AgentOptions {
+        models: models_from_config_options(options),
+        modes: modes_from_config_options(options)
+            .or_else(|| convert_acp_modes(answer.modes.as_ref())),
+        config_options: serialize_config_options(options),
+    }))
 }
 
 /// Load `.mcp.json` for `cwd`, then the servers the user manages for `agent_id` on this machine,
@@ -270,6 +338,7 @@ pub(crate) async fn session_delete_on_connection(
 /// Returns `Ok(SpawnResult)` on success.
 /// Returns `Err(message)` on failure; the error response has already been sent to stdout.
 /// The caller must NOT evict the agent connection when the message is `AUTH_REQUIRED_ERROR`.
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn create_session_on_connection(
     conn: &AgentConnectionHandle,
     maestro_session_id: String,
@@ -277,6 +346,7 @@ pub(crate) async fn create_session_on_connection(
     cwd: &str,
     additional_directories: &[String],
     system_prompt: Option<&str>,
+    initial: &[(&'static str, String)],
     stdout: crate::ClientOut,
 ) -> Result<SpawnResult, String> {
     let cx = conn.connection.clone();
@@ -308,6 +378,10 @@ pub(crate) async fn create_session_on_connection(
                 .system_prompt(system_prompt_for(
                     system_prompt,
                     conn.capabilities.supports_system_prompt,
+                ))
+                .config_options(initial_options_for(
+                    initial,
+                    conn.capabilities.supports_options,
                 )),
         )
         .block_task()
@@ -382,6 +456,14 @@ pub(crate) async fn create_session_on_connection(
         false,
         models.as_ref().map(|m| m.current_model_id.clone()),
     );
+    let applied = announce_applied(
+        &stdout,
+        &maestro_session_id,
+        initial,
+        conn.capabilities.supports_options,
+        config_options.as_ref(),
+    )
+    .await;
 
     let so = Arc::clone(&stdout);
     let sid = maestro_session_id.clone();
@@ -437,6 +519,7 @@ pub(crate) async fn create_session_on_connection(
         supports_session_delete,
         acp_session_id: acp_session_id_str,
         config_options,
+        applied,
     })
 }
 
@@ -455,6 +538,7 @@ pub(crate) async fn load_session_on_connection(
     cwd: &str,
     additional_directories: &[String],
     system_prompt: Option<&str>,
+    initial: &[(&'static str, String)],
     stdout: crate::ClientOut,
 ) -> Result<
     Option<(
@@ -463,6 +547,7 @@ pub(crate) async fn load_session_on_connection(
         Option<ProtocolSessionModeState>,
         PromptCapabilitiesInfo,
         Option<Vec<serde_json::Value>>,
+        Vec<String>,
     )>,
     (),
 > {
@@ -510,6 +595,10 @@ pub(crate) async fn load_session_on_connection(
             .system_prompt(system_prompt_for(
                 system_prompt,
                 conn.capabilities.supports_system_prompt,
+            ))
+            .config_options(initial_options_for(
+                initial,
+                conn.capabilities.supports_options,
             ));
     let load_response = match cx.send_request(load_req).block_task().await {
         Ok(r) => r,
@@ -584,6 +673,14 @@ pub(crate) async fn load_session_on_connection(
         true,
         models.as_ref().map(|m| m.current_model_id.clone()),
     );
+    let applied = announce_applied(
+        &stdout,
+        &maestro_session_id,
+        initial,
+        conn.capabilities.supports_options,
+        config_options.as_ref(),
+    )
+    .await;
 
     let so = Arc::clone(&stdout);
     let sid = maestro_session_id;
@@ -620,6 +717,7 @@ pub(crate) async fn load_session_on_connection(
         modes,
         prompt_capabilities,
         config_options,
+        applied,
     )))
 }
 
@@ -710,6 +808,7 @@ pub(crate) async fn pre_initialize_agent(
     let terms = Arc::clone(&handlers.terminals);
     let auth_status = Arc::clone(&handlers.auth_status);
     let auth_status_task = Arc::clone(&auth_status);
+    let router_task = Arc::clone(&router);
     let stdout_task = Arc::clone(&stdout);
 
     // Channels: ready signal carries capabilities + cloned connection handle
@@ -740,6 +839,8 @@ pub(crate) async fn pre_initialize_agent(
                                         ClientSessionCapabilities::new()
                                             .compaction(CompactionCapabilities::new())
                                             .notices(NoticeCapabilities::new())
+                                            // Tokens per model call. See `usage_store`.
+                                            .token_usage(TokenUsageCapabilities::new())
                                             // Boolean options as such (Claude's Fast mode), not as
                                             // an off/on select. The compose bar draws a switch.
                                             .config_options(
@@ -840,12 +941,26 @@ pub(crate) async fn pre_initialize_agent(
                         .session_capabilities
                         .system_prompt
                         .is_some(),
+                    supports_options: init_response
+                        .agent_capabilities
+                        .session_capabilities
+                        .options
+                        .is_some(),
                 };
+                let takes_titles = init_response
+                    .agent_capabilities
+                    .session_capabilities
+                    .title
+                    .is_some();
+                router_task
+                    .takes_titles
+                    .store(takes_titles, std::sync::atomic::Ordering::Relaxed);
                 crate::send_diag("info", format!(
-                    "[agent] initialize ok session_list={} session_load={} session_close={} session_delete={} auth_methods={} auth_logout={} auth_status={} mcp_http={} mcp_sse={} system_prompt={}",
+                    "[agent] initialize ok session_list={} session_load={} session_close={} session_delete={} auth_methods={} auth_logout={} auth_status={} mcp_http={} mcp_sse={} system_prompt={} options={} title={}",
                     caps.supports_session_list, caps.supports_session_load, caps.supports_session_close, caps.supports_session_delete,
                     caps.auth_methods.len(), caps.supports_auth_logout, caps.supports_auth_status,
-                    caps.mcp_transports.http, caps.mcp_transports.sse, caps.supports_system_prompt
+                    caps.mcp_transports.http, caps.mcp_transports.sse, caps.supports_system_prompt,
+                    caps.supports_options, takes_titles
                 ));
                 // Before the handle goes out, so the `PreInitializeOk` it answers already says
                 // whether the user has to sign in.

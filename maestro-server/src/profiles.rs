@@ -310,6 +310,22 @@ pub fn resolve_stage(
     )
 }
 
+/// What the stage's session is asked to open with, before its agent has said what it offers. The
+/// agent ignores what it does not have, and [`resolve_stage`] on its answer decides the rest.
+pub fn initial_settings(
+    project_path: &str,
+    task: &Task,
+    role: AgentRole,
+) -> Vec<(&'static str, String)> {
+    let unknown = AgentCapabilities {
+        supports_effort: true,
+        ..Default::default()
+    };
+    resolve_stage(project_path, task, role, &unknown)
+        .map(|settings| crate::sessions::initial_settings(settings.model, settings.permission_mode))
+        .unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
