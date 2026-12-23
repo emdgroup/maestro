@@ -44,7 +44,7 @@
     {
       "id": "antigravity-acp",
       "name": "Google Antigravity",
-      "version": "1.5.32",
+      "version": "1.6.2",
       "description": "Google\u2019s AI coding agent",
       "website": "https://antigravity.google/docs/ide/extensions",
       "authors": ["Google LLC"],
@@ -53,39 +53,39 @@
       "distribution": {
         "binary": {
           "darwin-aarch64": {
-            "archive": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.32-6473668667244544/darwin-arm/cli_mac_arm64.tar.gz",
+            "archive": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.2-5702762789470208/darwin-arm/cli_mac_arm64.tar.gz",
             "cmd": "./antigravity",
-            "sha256": "635d63a0ef40890a9f5ed2079278925e3de568ae543e777309ead23b33699c82",
+            "sha256": "4efcdc73c64d8b4021f0eab2b448da902fad8d7398c632fc32de66964e82e59a",
             "args": ["acp", "--process-per-session"]
           },
           "darwin-x86_64": {
-            "archive": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.32-6473668667244544/darwin-x64/cli_mac_x64.tar.gz",
+            "archive": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.2-5702762789470208/darwin-x64/cli_mac_x64.tar.gz",
             "cmd": "./antigravity",
-            "sha256": "788ffe1d0044d2b927a3764d51abbc60d2a03cb45882489d4f149dfd473db992",
+            "sha256": "a721cb3281d1e503a5e176f2ad6747f163e4a9c89b2293fcc5b2105f1967c2e3",
             "args": ["acp", "--process-per-session"]
           },
           "linux-x86_64": {
-            "archive": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.32-6473668667244544/linux-x64/cli_linux_x64.tar.gz",
+            "archive": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.2-5702762789470208/linux-x64/cli_linux_x64.tar.gz",
             "cmd": "./antigravity",
             "args": ["acp", "--process-per-session"],
-            "sha256": "e27ebe5049e0dd31d5d7340ac02375e15cacc892e879050343ad2446ffb35a5b"
+            "sha256": "5d27b2b25f8a142815bf412d9a0bbde5e0cba4839f04616e6032f142b190736a"
           },
           "linux-aarch64": {
-            "archive": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.32-6473668667244544/linux-arm/cli_linux_arm64.tar.gz",
+            "archive": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.2-5702762789470208/linux-arm/cli_linux_arm64.tar.gz",
             "cmd": "./antigravity",
             "args": ["acp", "--process-per-session"],
-            "sha256": "81645d3773b58e47a172b714110cc86ac98ff3533d60bd6169b736234817fa32"
+            "sha256": "857296f25ea145a2f435690a67bb9b5ffabcf1d6d9841be3d03a3a0cd0b25a69"
           },
           "windows-x86_64": {
-            "archive": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.32-6473668667244544/windows-x64/cli_windows_x64.exe",
+            "archive": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.2-5702762789470208/windows-x64/cli_windows_x64.exe",
             "cmd": "./cli_windows_x64.exe",
-            "sha256": "bf14c83056131bbb96e0c33ce2596483664cfe94cd3702744f1644f41280902a",
+            "sha256": "3f01a04dff7563f0d88090016de55a3efcbc30fce91b129b0e74565474eb1054",
             "args": ["acp", "--process-per-session"]
           },
           "windows-aarch64": {
-            "archive": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.32-6473668667244544/windows-arm/cli_windows_arm64.exe",
+            "archive": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.2-5702762789470208/windows-arm/cli_windows_arm64.exe",
             "cmd": "./cli_windows_arm64.exe",
-            "sha256": "04dcd41f2356e2ce9f63b1735ea1f2c325dace717b5c1bbaa5666030db88baa0",
+            "sha256": "ca742caff430143c711c7d8742351ec5a40683a6160f6b9649d47fb36ccc8e3e",
             "args": ["acp", "--process-per-session"]
           }
         }
@@ -116,7 +116,7 @@
     {
       "id": "autohand",
       "name": "Autohand Code",
-      "version": "0.9.15",
+      "version": "0.9.16",
       "description": "Autohand Code CLI with native ACP support",
       "repository": "https://github.com/autohandai/code-cli",
       "website": "https://github.com/autohandai/code-cli/blob/main/docs/guides/ACP.md",
@@ -126,44 +126,44 @@
       "distribution": {
         "binary": {
           "darwin-aarch64": {
-            "archive": "https://github.com/autohandai/code-cli/releases/download/v0.9.15/autohand-macos-arm64.tar.gz",
-            "sha256": "4332b6812230bfbd685e6e746928848388a0605eb1bbf6ad99b7fa9013ec25e5",
+            "archive": "https://github.com/autohandai/code-cli/releases/download/v0.9.16/autohand-macos-arm64.tar.gz",
+            "sha256": "dd936ad873be5b2d02d87c44b5f6bf8133f0c06b7dd683afdd2bafd01634da53",
             "cmd": "./autohand",
             "args": ["--acp"]
           },
           "darwin-x86_64": {
-            "archive": "https://github.com/autohandai/code-cli/releases/download/v0.9.15/autohand-macos-x64.tar.gz",
-            "sha256": "cb761100f30cfbb3c8b2fea5c221beb51c4db915932869ff1defade1982493a5",
+            "archive": "https://github.com/autohandai/code-cli/releases/download/v0.9.16/autohand-macos-x64.tar.gz",
+            "sha256": "c0d39d5644e7abbe5b26417ff49fd97562b7b207f85835a8ee259e2d5b2718cc",
             "cmd": "./autohand",
             "args": ["--acp"]
           },
           "linux-aarch64": {
-            "archive": "https://github.com/autohandai/code-cli/releases/download/v0.9.15/autohand-linux-arm64.tar.gz",
-            "sha256": "23d2153d7ce12a042eef7b3edd0fe5642f165842d6ebf91c1c02db06747aaffe",
+            "archive": "https://github.com/autohandai/code-cli/releases/download/v0.9.16/autohand-linux-arm64.tar.gz",
+            "sha256": "4546040b6a7f1b7918e9bf87ece05a1fa1f8cf1ef75561e9cc7f7684ac782e7b",
             "cmd": "./autohand",
             "args": ["--acp"]
           },
           "linux-x86_64": {
-            "archive": "https://github.com/autohandai/code-cli/releases/download/v0.9.15/autohand-linux-x64.tar.gz",
-            "sha256": "f65e584db8caf5ef1701d9e95779a6c424f6a5218bf5d822e208723d060cfc6b",
+            "archive": "https://github.com/autohandai/code-cli/releases/download/v0.9.16/autohand-linux-x64.tar.gz",
+            "sha256": "b6063f732806249322b88f72ddeb5631a29ba0da50b2e27237d9aab29b0b1b6c",
             "cmd": "./autohand",
             "args": ["--acp"]
           },
           "linux-aarch64-musl": {
-            "archive": "https://github.com/autohandai/code-cli/releases/download/v0.9.15/autohand-linux-arm64-musl.tar.gz",
-            "sha256": "45bde9191c4e1f1da8acf8ca8dbc7907b5973e2cf67622322aea17e256daf385",
+            "archive": "https://github.com/autohandai/code-cli/releases/download/v0.9.16/autohand-linux-arm64-musl.tar.gz",
+            "sha256": "4d8ecdf16ab7338a4a96e419bc9b7f23f18e20b2c1e2dec4a68918973e590b9f",
             "cmd": "./autohand",
             "args": ["--acp"]
           },
           "linux-x86_64-musl": {
-            "archive": "https://github.com/autohandai/code-cli/releases/download/v0.9.15/autohand-linux-x64-musl.tar.gz",
-            "sha256": "dd72af992140e21df8d0a0748ff3db4ccff3e0038a31d2a727d6a115da3793de",
+            "archive": "https://github.com/autohandai/code-cli/releases/download/v0.9.16/autohand-linux-x64-musl.tar.gz",
+            "sha256": "343b2e2701b1dabbd09afbb32c64aa2d5444b62b113165f05480c70aaa2a8851",
             "cmd": "./autohand",
             "args": ["--acp"]
           },
           "windows-x86_64": {
-            "archive": "https://github.com/autohandai/code-cli/releases/download/v0.9.15/autohand-windows-x64.zip",
-            "sha256": "49b8b139e11acbac5bad77f9dbdce3410c64fe20f6da591b9c5fe52dcc67f2de",
+            "archive": "https://github.com/autohandai/code-cli/releases/download/v0.9.16/autohand-windows-x64.zip",
+            "sha256": "c595d1b0797d5cf4903457a8394c0d09b3b36ee7d151e2e68c14076bbb2f0deb",
             "cmd": "./autohand.exe",
             "args": ["--acp"]
           }
@@ -174,7 +174,7 @@
     {
       "id": "bob",
       "name": "Bob",
-      "version": "2.1.0",
+      "version": "2.2.0",
       "description": "IBM Bob is your AI-Powered Development Partner",
       "website": "https://bob.ibm.com",
       "authors": ["IBM"],
@@ -182,7 +182,7 @@
       "license_url": "https://www.ibm.com/support/customer/csol/terms/?id=L-EBQG-R9G8MA",
       "distribution": {
         "npx": {
-          "package": "@ibm/bob@2.1.0",
+          "package": "@ibm/bob@2.2.0",
           "args": ["acp"]
         }
       },
@@ -191,7 +191,7 @@
     {
       "id": "claude-acp",
       "name": "Claude Agent",
-      "version": "0.118.1",
+      "version": "0.119.2",
       "description": "ACP wrapper for Anthropic's Claude",
       "repository": "https://github.com/agentclientprotocol/claude-agent-acp",
       "authors": ["Anthropic", "Zed Industries", "JetBrains"],
@@ -200,38 +200,38 @@
       "distribution": {
         "binary": {
           "darwin-aarch64": {
-            "archive": "https://github.com/agentclientprotocol/claude-agent-acp/releases/download/v0.118.1/claude-agent-acp-darwin-arm64.zip",
+            "archive": "https://github.com/agentclientprotocol/claude-agent-acp/releases/download/v0.119.2/claude-agent-acp-darwin-arm64.zip",
             "cmd": "./claude-agent-acp",
-            "sha256": "70b58429c886114e06c808ae7f3fa5367999920d2859eceaff6321aa431cabf0"
+            "sha256": "0a17566de066e66845f328516ac9aa0bb9831c9abc3232efdf8762359d4ef294"
           },
           "darwin-x86_64": {
-            "archive": "https://github.com/agentclientprotocol/claude-agent-acp/releases/download/v0.118.1/claude-agent-acp-darwin-x64.zip",
+            "archive": "https://github.com/agentclientprotocol/claude-agent-acp/releases/download/v0.119.2/claude-agent-acp-darwin-x64.zip",
             "cmd": "./claude-agent-acp",
-            "sha256": "e3a36cbbeb9bd322ece5c8acd032a07858ad50a3a2f6b26a796caf1d8d7c54a5"
+            "sha256": "f6fe77f61ccb7c2e723fcd554c1c244cdce3332d2817c32ccbc7a6eb61d52021"
           },
           "linux-aarch64": {
-            "archive": "https://github.com/agentclientprotocol/claude-agent-acp/releases/download/v0.118.1/claude-agent-acp-linux-arm64.tar.gz",
+            "archive": "https://github.com/agentclientprotocol/claude-agent-acp/releases/download/v0.119.2/claude-agent-acp-linux-arm64.tar.gz",
             "cmd": "./claude-agent-acp",
-            "sha256": "fe94ba58d0057920098b038c367af9ccf8bdc129cdaaf4f158876b22a54907bb"
+            "sha256": "aabd21e155e23adcc9ee79eb832ea5da3f7a5abf163638472b762c7c2a47cf64"
           },
           "linux-x86_64": {
-            "archive": "https://github.com/agentclientprotocol/claude-agent-acp/releases/download/v0.118.1/claude-agent-acp-linux-x64.tar.gz",
+            "archive": "https://github.com/agentclientprotocol/claude-agent-acp/releases/download/v0.119.2/claude-agent-acp-linux-x64.tar.gz",
             "cmd": "./claude-agent-acp",
-            "sha256": "803c87cf98d0b4e2b2ac14bf7d29b8c95618df77f6be6bf6b6d1170ec6b568d3"
+            "sha256": "ab2a823c1f5d6c724b2fdea075ee8c7998f4a0507357d574c94f01cd71d36979"
           },
           "linux-aarch64-musl": {
-            "archive": "https://github.com/agentclientprotocol/claude-agent-acp/releases/download/v0.118.1/claude-agent-acp-linux-arm64-musl.tar.gz",
+            "archive": "https://github.com/agentclientprotocol/claude-agent-acp/releases/download/v0.119.2/claude-agent-acp-linux-arm64-musl.tar.gz",
             "cmd": "./claude-agent-acp",
-            "sha256": "61078c8cdcb82e9ace63b7ab7ba6910e2b5d526069ca95c0ab8615f3d93d771b"
+            "sha256": "f608095ad8607143fdddb5b4ddb9153c0bebe5f8a3fa1f46e50aa973fe7000bf"
           },
           "linux-x86_64-musl": {
-            "archive": "https://github.com/agentclientprotocol/claude-agent-acp/releases/download/v0.118.1/claude-agent-acp-linux-x64-musl.tar.gz",
+            "archive": "https://github.com/agentclientprotocol/claude-agent-acp/releases/download/v0.119.2/claude-agent-acp-linux-x64-musl.tar.gz",
             "cmd": "./claude-agent-acp",
-            "sha256": "a8da9bcf2ef1d717641e1f81a1a5b68747affe0fa0c4271a2a14eed629fd833c"
+            "sha256": "1dcbdc0f06caa7123a9ce8fc17dbed25965ce3e2b8ca01cc40af0ded644d0fd8"
           }
         },
         "npx": {
-          "package": "@agentclientprotocol/claude-agent-acp@0.118.1"
+          "package": "@agentclientprotocol/claude-agent-acp@0.119.2"
         }
       },
       "icon": "https://cdn.agentclientprotocol.com/registry/v1/latest/claude-acp.svg"
@@ -274,7 +274,7 @@
     {
       "id": "codex-acp",
       "name": "Codex",
-      "version": "2.16.1",
+      "version": "2.17.0",
       "description": "ACP adapter for OpenAI's coding assistant",
       "repository": "https://github.com/agentclientprotocol/codex-acp",
       "authors": ["OpenAI", "JetBrains s.r.o", "Zed Industries"],
@@ -282,7 +282,7 @@
       "license_url": "https://github.com/agentclientprotocol/codex-acp/blob/main/LICENSE",
       "distribution": {
         "npx": {
-          "package": "@agentclientprotocol/codex-acp@2.16.1"
+          "package": "@agentclientprotocol/codex-acp@2.17.0"
         }
       },
       "icon": "https://cdn.agentclientprotocol.com/registry/v1/latest/codex-acp.svg"
@@ -476,7 +476,7 @@
     {
       "id": "devin",
       "name": "Devin",
-      "version": "3000.17.27",
+      "version": "3000.18.2",
       "description": "Devin CLI coding agent by Cognition",
       "website": "https://docs.devin.ai/cli",
       "authors": ["Cognition"],
@@ -486,32 +486,32 @@
       "distribution": {
         "binary": {
           "darwin-aarch64": {
-            "archive": "https://static.devin.ai/cli/3000.17.27/devin-3000.17.27-aarch64-apple-darwin.tar.gz",
+            "archive": "https://static.devin.ai/cli/3000.18.2/devin-3000.18.2-aarch64-apple-darwin.tar.gz",
             "cmd": "./bin/devin",
             "args": ["acp"]
           },
           "darwin-x86_64": {
-            "archive": "https://static.devin.ai/cli/3000.17.27/devin-3000.17.27-x86_64-apple-darwin.tar.gz",
+            "archive": "https://static.devin.ai/cli/3000.18.2/devin-3000.18.2-x86_64-apple-darwin.tar.gz",
             "cmd": "./bin/devin",
             "args": ["acp"]
           },
           "linux-aarch64": {
-            "archive": "https://static.devin.ai/cli/3000.17.27/devin-3000.17.27-aarch64-unknown-linux.tar.gz",
+            "archive": "https://static.devin.ai/cli/3000.18.2/devin-3000.18.2-aarch64-unknown-linux.tar.gz",
             "cmd": "./bin/devin",
             "args": ["acp"]
           },
           "linux-x86_64": {
-            "archive": "https://static.devin.ai/cli/3000.17.27/devin-3000.17.27-x86_64-unknown-linux.tar.gz",
+            "archive": "https://static.devin.ai/cli/3000.18.2/devin-3000.18.2-x86_64-unknown-linux.tar.gz",
             "cmd": "./bin/devin",
             "args": ["acp"]
           },
           "windows-aarch64": {
-            "archive": "https://static.devin.ai/cli/3000.17.27/devin-3000.17.27-aarch64-pc-windows.zip",
+            "archive": "https://static.devin.ai/cli/3000.18.2/devin-3000.18.2-aarch64-pc-windows.zip",
             "cmd": "./bin\\devin.exe",
             "args": ["acp"]
           },
           "windows-x86_64": {
-            "archive": "https://static.devin.ai/cli/3000.17.27/devin-3000.17.27-x86_64-pc-windows.zip",
+            "archive": "https://static.devin.ai/cli/3000.18.2/devin-3000.18.2-x86_64-pc-windows.zip",
             "cmd": "./bin\\devin.exe",
             "args": ["acp"]
           }
@@ -522,7 +522,7 @@
     {
       "id": "dimcode",
       "name": "DimCode",
-      "version": "0.5.38",
+      "version": "0.5.50",
       "description": "A coding agent that puts leading models at your command.",
       "website": "https://dimagent.cn/",
       "authors": ["ArcShips"],
@@ -530,7 +530,7 @@
       "license_url": "https://dimagent.cn/terms",
       "distribution": {
         "npx": {
-          "package": "dimcode@0.5.38",
+          "package": "dimcode@0.5.50",
           "args": ["acp"]
         }
       },
@@ -539,7 +539,7 @@
     {
       "id": "dirac",
       "name": "Dirac",
-      "version": "0.6.7",
+      "version": "0.6.8",
       "description": "Reduces API costs by more than 50%, produces better and faster work. Uses Hash anchored parallel edits, AST manipulation and a whole lot of neat optimizations. Fully Open Source.",
       "repository": "https://github.com/dirac-run/dirac",
       "website": "https://dirac.run",
@@ -549,7 +549,7 @@
       "icon": "https://cdn.agentclientprotocol.com/registry/v1/latest/dirac.svg",
       "distribution": {
         "npx": {
-          "package": "dirac-cli@0.6.7",
+          "package": "dirac-cli@0.6.8",
           "args": ["--acp"]
         }
       }
@@ -557,7 +557,7 @@
     {
       "id": "factory-droid",
       "name": "Factory Droid",
-      "version": "1.38.0",
+      "version": "1.39.0",
       "description": "Factory Droid - AI coding agent powered by Factory AI",
       "website": "https://factory.ai/product/cli",
       "authors": ["Factory AI"],
@@ -565,7 +565,7 @@
       "license_url": "https://factory.ai/legal/terms",
       "distribution": {
         "npx": {
-          "package": "droid@1.38.0",
+          "package": "droid@1.39.0",
           "args": ["exec", "--output-format", "acp-daemon"],
           "env": {
             "DROID_DISABLE_AUTO_UPDATE": "true",
@@ -761,7 +761,7 @@
     {
       "id": "grok-build",
       "name": "Grok Build",
-      "version": "1.0.117",
+      "version": "1.0.118",
       "description": "xAI's coding agent and CLI",
       "website": "https://x.ai/cli",
       "authors": ["xAI"],
@@ -769,7 +769,7 @@
       "license_url": "https://x.ai/legal/terms-of-service",
       "distribution": {
         "npx": {
-          "package": "@xai-official/grok@1.0.117",
+          "package": "@xai-official/grok@1.0.118",
           "args": ["agent", "stdio"]
         }
       },
@@ -824,7 +824,7 @@
     {
       "id": "junie",
       "name": "Junie",
-      "version": "4327.8.0",
+      "version": "4327.11.0",
       "description": "AI Coding Agent by JetBrains",
       "repository": "https://github.com/JetBrains/junie-acp-release",
       "website": "https://junie.jetbrains.com",
@@ -834,32 +834,32 @@
       "distribution": {
         "binary": {
           "darwin-aarch64": {
-            "archive": "https://github.com/JetBrains/junie-acp-release/releases/download/4327.8/junie-release-4327.8-macos-aarch64.zip",
+            "archive": "https://github.com/JetBrains/junie-acp-release/releases/download/4327.11/junie-release-4327.11-macos-aarch64.zip",
             "cmd": "./Applications/junie.app/Contents/MacOS/junie",
             "args": ["--acp=true"]
           },
           "darwin-x86_64": {
-            "archive": "https://github.com/JetBrains/junie-acp-release/releases/download/4327.8/junie-release-4327.8-macos-amd64.zip",
+            "archive": "https://github.com/JetBrains/junie-acp-release/releases/download/4327.11/junie-release-4327.11-macos-amd64.zip",
             "cmd": "./Applications/junie.app/Contents/MacOS/junie",
             "args": ["--acp=true"]
           },
           "linux-aarch64": {
-            "archive": "https://github.com/JetBrains/junie-acp-release/releases/download/4327.8/junie-release-4327.8-linux-aarch64.zip",
+            "archive": "https://github.com/JetBrains/junie-acp-release/releases/download/4327.11/junie-release-4327.11-linux-aarch64.zip",
             "cmd": "./junie-app/bin/junie",
             "args": ["--acp=true"]
           },
           "linux-x86_64": {
-            "archive": "https://github.com/JetBrains/junie-acp-release/releases/download/4327.8/junie-release-4327.8-linux-amd64.zip",
+            "archive": "https://github.com/JetBrains/junie-acp-release/releases/download/4327.11/junie-release-4327.11-linux-amd64.zip",
             "cmd": "./junie-app/bin/junie",
             "args": ["--acp=true"]
           },
           "windows-x86_64": {
-            "archive": "https://github.com/JetBrains/junie-acp-release/releases/download/4327.8/junie-release-4327.8-windows-amd64.zip",
+            "archive": "https://github.com/JetBrains/junie-acp-release/releases/download/4327.11/junie-release-4327.11-windows-amd64.zip",
             "cmd": "./junie/junie.exe",
             "args": ["--acp=true"]
           },
           "windows-aarch64": {
-            "archive": "https://github.com/JetBrains/junie-acp-release/releases/download/4327.8/junie-release-4327.8-windows-aarch64.zip",
+            "archive": "https://github.com/JetBrains/junie-acp-release/releases/download/4327.11/junie-release-4327.11-windows-aarch64.zip",
             "cmd": "./junie/junie.exe",
             "args": ["--acp=true"]
           }
@@ -932,7 +932,7 @@
     {
       "id": "kimchi",
       "name": "Kimchi",
-      "version": "1.68.0",
+      "version": "1.70.0",
       "description": "Coding agent powered by multi-model orchestration",
       "repository": "https://github.com/getkimchi/kimchi",
       "website": "https://kimchi.dev",
@@ -942,32 +942,32 @@
       "distribution": {
         "binary": {
           "darwin-aarch64": {
-            "archive": "https://github.com/getkimchi/kimchi/releases/download/v1.68.0/kimchi_darwin_arm64.tar.gz",
-            "sha256": "b53df50fb03d1cf33cd80e4f8af4fbc5df06ee061c45ad6e2e71a34c560ecb48",
+            "archive": "https://github.com/getkimchi/kimchi/releases/download/v1.70.0/kimchi_darwin_arm64.tar.gz",
+            "sha256": "f867f7bda9c5d0b74f34c73b6868b5bdcd8841b38b36b01917f818697ec21678",
             "cmd": "./bin/kimchi",
             "args": ["--mode", "acp"]
           },
           "darwin-x86_64": {
-            "archive": "https://github.com/getkimchi/kimchi/releases/download/v1.68.0/kimchi_darwin_amd64.tar.gz",
-            "sha256": "f00ba23e98efae6f4f019bce4a9d6a4362f4ad10d02d53641457abc312290a3d",
+            "archive": "https://github.com/getkimchi/kimchi/releases/download/v1.70.0/kimchi_darwin_amd64.tar.gz",
+            "sha256": "b9b98ce5221bdfe4209a077b907349044911a7f303f9133206bfd6e6641bb448",
             "cmd": "./bin/kimchi",
             "args": ["--mode", "acp"]
           },
           "linux-aarch64": {
-            "archive": "https://github.com/getkimchi/kimchi/releases/download/v1.68.0/kimchi_linux_arm64.tar.gz",
-            "sha256": "9e5de69f92ee2ab702e6631936c82b4549d3389867765a4b0cf6b8d557065bf3",
+            "archive": "https://github.com/getkimchi/kimchi/releases/download/v1.70.0/kimchi_linux_arm64.tar.gz",
+            "sha256": "f62e104c48f178aa6b4e4ec5f012f146b709ae2e830cb6ba607c67702514a318",
             "cmd": "./bin/kimchi",
             "args": ["--mode", "acp"]
           },
           "linux-x86_64": {
-            "archive": "https://github.com/getkimchi/kimchi/releases/download/v1.68.0/kimchi_linux_amd64.tar.gz",
-            "sha256": "99ae6f7b5666be92861bcae71a39702302c22a3758dadc10207e79618e5b8fce",
+            "archive": "https://github.com/getkimchi/kimchi/releases/download/v1.70.0/kimchi_linux_amd64.tar.gz",
+            "sha256": "50cab2ba24eb01dcc9ff6fc4a75af9320f72753aa3378e67eb8c3a1bc055084d",
             "cmd": "./bin/kimchi",
             "args": ["--mode", "acp"]
           },
           "windows-x86_64": {
-            "archive": "https://github.com/getkimchi/kimchi/releases/download/v1.68.0/kimchi_windows_amd64.zip",
-            "sha256": "05b415b6317ef153da64d4b622b7602cef44d89c09a540d6c6af66c1edcc45e1",
+            "archive": "https://github.com/getkimchi/kimchi/releases/download/v1.70.0/kimchi_windows_amd64.zip",
+            "sha256": "9b49b6976b07e2ae0262cb936aaf3f856c928fb1bfd7e7cbacea5358bf01a6b5",
             "cmd": "./bin/kimchi.exe",
             "args": ["--mode", "acp"]
           }
@@ -1024,7 +1024,7 @@
     {
       "id": "kimi-code",
       "name": "Kimi Code",
-      "version": "2.10.1",
+      "version": "2.10.2",
       "description": "Moonshot AI's next-gen coding agent",
       "repository": "https://github.com/MoonshotAI/kimi-code",
       "website": "https://moonshotai.github.io/kimi-code/",
@@ -1033,7 +1033,7 @@
       "license_url": "https://github.com/MoonshotAI/kimi-code/blob/main/LICENSE",
       "distribution": {
         "npx": {
-          "package": "@moonshot-ai/kimi-code@2.10.1",
+          "package": "@moonshot-ai/kimi-code@2.10.2",
           "args": ["acp"]
         }
       },
@@ -1094,7 +1094,7 @@
     {
       "id": "minimax-code",
       "name": "MiniMax Code",
-      "version": "0.8.9",
+      "version": "0.9.2",
       "description": "MiniMax Code is an AI coding agent with Agent Client Protocol support.",
       "website": "https://agent.minimax.io",
       "authors": ["MiniMax"],
@@ -1102,7 +1102,7 @@
       "license_url": "https://agent.minimax.io/doc/en/terms-of-service.html",
       "distribution": {
         "npx": {
-          "package": "@minimax-ai/code-acp@0.8.9",
+          "package": "@minimax-ai/code-acp@0.9.2",
           "args": ["acp"]
         }
       },
@@ -1128,7 +1128,7 @@
     {
       "id": "mistral-vibe",
       "name": "Mistral Vibe",
-      "version": "3.2.4",
+      "version": "3.2.7",
       "description": "Mistral's open-source coding assistant",
       "repository": "https://github.com/mistralai/mistral-vibe",
       "website": "https://mistral.ai/products/vibe",
@@ -1139,29 +1139,34 @@
       "distribution": {
         "binary": {
           "darwin-aarch64": {
-            "archive": "https://github.com/mistralai/mistral-vibe/releases/download/v3.2.4/vibe-acp-darwin-aarch64-3.2.4.tar.gz",
+            "archive": "https://github.com/mistralai/mistral-vibe/releases/download/v3.2.7/vibe-acp-darwin-aarch64-3.2.7.tar.gz",
             "cmd": "./vibe-acp",
-            "sha256": "8117ca230d9700273cdb2c2a83e76871beeb356239ace5d37e621d4600cf5799"
+            "sha256": "b51e6448d7d1e4c836e79351ccb2cd7a77fc024f0af3a667d31fad2422028a6f"
+          },
+          "darwin-x86_64": {
+            "archive": "https://github.com/mistralai/mistral-vibe/releases/download/v3.2.7/vibe-acp-darwin-x86_64-3.2.7.tar.gz",
+            "cmd": "./vibe-acp",
+            "sha256": "80ebf74dbb0a286e8711c149017ef4a3dd91d72edf7eaf601ca5548ae5c538dd"
           },
           "linux-aarch64": {
-            "archive": "https://github.com/mistralai/mistral-vibe/releases/download/v3.2.4/vibe-acp-linux-aarch64-3.2.4.tar.gz",
+            "archive": "https://github.com/mistralai/mistral-vibe/releases/download/v3.2.7/vibe-acp-linux-aarch64-3.2.7.tar.gz",
             "cmd": "./vibe-acp",
-            "sha256": "f924a15250dcfce2bb9b2d73da97ba4fa59e8e840847103f2561bf64ae526a75"
+            "sha256": "102841b9a1849007af6ab5ea94e40ecd75d3cbcf9e3b50806e8c8aa5f195da43"
           },
           "linux-x86_64": {
-            "archive": "https://github.com/mistralai/mistral-vibe/releases/download/v3.2.4/vibe-acp-linux-x86_64-3.2.4.tar.gz",
+            "archive": "https://github.com/mistralai/mistral-vibe/releases/download/v3.2.7/vibe-acp-linux-x86_64-3.2.7.tar.gz",
             "cmd": "./vibe-acp",
-            "sha256": "55c4ce4d6f233ab371f0bd087366db82727b1db699b85b3b7a4cd47ddb59b00f"
+            "sha256": "514422c17fd7422e9fd1dc18d174dff5ddd7a01f1b798e786afb1f84aec0ab5a"
           },
           "windows-aarch64": {
-            "archive": "https://github.com/mistralai/mistral-vibe/releases/download/v3.2.4/vibe-acp-windows-aarch64-3.2.4.zip",
+            "archive": "https://github.com/mistralai/mistral-vibe/releases/download/v3.2.7/vibe-acp-windows-aarch64-3.2.7.zip",
             "cmd": "./vibe-acp.exe",
-            "sha256": "02ae880658f1a07060af08ebd5921ca916d626a03bbab6714ddc83659af43923"
+            "sha256": "72c7146f1ce035550fce391d9dbfe7c843b8ef88f51ce8008e197c8dc8bd332a"
           },
           "windows-x86_64": {
-            "archive": "https://github.com/mistralai/mistral-vibe/releases/download/v3.2.4/vibe-acp-windows-x86_64-3.2.4.zip",
+            "archive": "https://github.com/mistralai/mistral-vibe/releases/download/v3.2.7/vibe-acp-windows-x86_64-3.2.7.zip",
             "cmd": "./vibe-acp.exe",
-            "sha256": "281fe16e6f45d934a411c51136f7e38bd41d06113e9a2dccf782ae8906c70278"
+            "sha256": "fbb5020ae0ea96ff409fbd1997efc4263e125c608215525e27ae5a44a6ea9440"
           }
         }
       }
@@ -1256,7 +1261,7 @@
     {
       "id": "opencode",
       "name": "OpenCode",
-      "version": "2.6.6",
+      "version": "2.6.7",
       "description": "The open source coding agent",
       "repository": "https://github.com/anomalyco/opencode",
       "website": "https://opencode.ai",
@@ -1267,52 +1272,52 @@
       "distribution": {
         "binary": {
           "darwin-aarch64": {
-            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.6/opencode-darwin-arm64.zip",
+            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-darwin-arm64.zip",
             "cmd": "./opencode",
             "args": ["acp"],
-            "sha256": "bb743972e90a818371c432e7076646b7fb2872b94c8b3ebd31717de4c636253d"
+            "sha256": "d9e33dc8611784f98bfdf290a43fa3cd08c6c3da81e241bea583fe09c728ce51"
           },
           "darwin-x86_64": {
-            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.6/opencode-darwin-x64.zip",
+            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-darwin-x64.zip",
             "cmd": "./opencode",
             "args": ["acp"],
-            "sha256": "2a428599e550cfd22b70a761c16d06b83f3e77f60ff6e136457e9bff33131caa"
+            "sha256": "b13e35a091aa5660a878ec47f572665c954259de610bdcbbe8377f2a6ee9350c"
           },
           "linux-aarch64": {
-            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.6/opencode-linux-arm64.tar.gz",
+            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-linux-arm64.tar.gz",
             "cmd": "./opencode",
             "args": ["acp"],
-            "sha256": "503b9673ef2d38ff0ac9253388b9eb51a239d7d11af2fc8388d9872e0a67bba2"
+            "sha256": "0dfa90d9c80b232d017b6d14432306e47ed491eb9e99efdf2a8c2b4e261ee184"
           },
           "linux-x86_64": {
-            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.6/opencode-linux-x64.tar.gz",
+            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-linux-x64.tar.gz",
             "cmd": "./opencode",
             "args": ["acp"],
-            "sha256": "66c939505a2f03124afbe472501be419ab12c41458563ae09932c8bc6aa5072e"
+            "sha256": "528ca8f31e1260ac12e3a1898227637fec5254fd0286f0b56dbe740b8ba87217"
           },
           "linux-aarch64-musl": {
-            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.6/opencode-linux-arm64-musl.tar.gz",
+            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-linux-arm64-musl.tar.gz",
             "cmd": "./opencode",
             "args": ["acp"],
-            "sha256": "adeb76353e16f91794f16ee5c3c7caf547d3af40d598fe6e85a7b4256a9f9ee4"
+            "sha256": "5395ecbc685f6ead39d783c8fbb9cbdd0fbbd09b6435283e1ca7cb15f96074cc"
           },
           "linux-x86_64-musl": {
-            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.6/opencode-linux-x64-musl.tar.gz",
+            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-linux-x64-musl.tar.gz",
             "cmd": "./opencode",
             "args": ["acp"],
-            "sha256": "117d1541f8474e1d0f3d1eac39e021d2797edd445f57a27ced0489a1dcab5ac3"
+            "sha256": "18c3cc58bf2b81da9722d435e7af45609d194b3a504dc2cbf5806785176451a6"
           },
           "windows-aarch64": {
-            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.6/opencode-windows-arm64.zip",
+            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-windows-arm64.zip",
             "cmd": "./opencode.exe",
             "args": ["acp"],
-            "sha256": "e8bab42cbbb97230f08eb6cb62929037c15d41286f12b82a0b2efae314f61bbf"
+            "sha256": "bef0125416678332c391f9ef3f806b4b83961350572017f8639c6ded2660c385"
           },
           "windows-x86_64": {
-            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.6/opencode-windows-x64.zip",
+            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-windows-x64.zip",
             "cmd": "./opencode.exe",
             "args": ["acp"],
-            "sha256": "27c459b7507a9d1c9177130113ddfc030dd2002a6377492a619eb0d8719bed02"
+            "sha256": "f0714eb89b2dc8390b75f1a739f7ac6bd1a873b046db6673672dd9d8d939f1c2"
           }
         }
       }
@@ -1320,7 +1325,7 @@
     {
       "id": "opencode-v2",
       "name": "OpenCode (legacy ID)",
-      "version": "2.6.6",
+      "version": "2.6.7",
       "description": "Compatibility entry for existing opencode-v2 installations. Select OpenCode (opencode) for new installations.",
       "repository": "https://github.com/anomalyco/opencode",
       "website": "https://opencode.ai",
@@ -1331,52 +1336,52 @@
       "distribution": {
         "binary": {
           "darwin-aarch64": {
-            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.6/opencode-darwin-arm64.zip",
+            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-darwin-arm64.zip",
             "cmd": "./opencode",
             "args": ["acp"],
-            "sha256": "bb743972e90a818371c432e7076646b7fb2872b94c8b3ebd31717de4c636253d"
+            "sha256": "d9e33dc8611784f98bfdf290a43fa3cd08c6c3da81e241bea583fe09c728ce51"
           },
           "darwin-x86_64": {
-            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.6/opencode-darwin-x64.zip",
+            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-darwin-x64.zip",
             "cmd": "./opencode",
             "args": ["acp"],
-            "sha256": "2a428599e550cfd22b70a761c16d06b83f3e77f60ff6e136457e9bff33131caa"
+            "sha256": "b13e35a091aa5660a878ec47f572665c954259de610bdcbbe8377f2a6ee9350c"
           },
           "linux-aarch64": {
-            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.6/opencode-linux-arm64.tar.gz",
+            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-linux-arm64.tar.gz",
             "cmd": "./opencode",
             "args": ["acp"],
-            "sha256": "503b9673ef2d38ff0ac9253388b9eb51a239d7d11af2fc8388d9872e0a67bba2"
+            "sha256": "0dfa90d9c80b232d017b6d14432306e47ed491eb9e99efdf2a8c2b4e261ee184"
           },
           "linux-x86_64": {
-            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.6/opencode-linux-x64.tar.gz",
+            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-linux-x64.tar.gz",
             "cmd": "./opencode",
             "args": ["acp"],
-            "sha256": "66c939505a2f03124afbe472501be419ab12c41458563ae09932c8bc6aa5072e"
+            "sha256": "528ca8f31e1260ac12e3a1898227637fec5254fd0286f0b56dbe740b8ba87217"
           },
           "linux-aarch64-musl": {
-            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.6/opencode-linux-arm64-musl.tar.gz",
+            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-linux-arm64-musl.tar.gz",
             "cmd": "./opencode",
             "args": ["acp"],
-            "sha256": "adeb76353e16f91794f16ee5c3c7caf547d3af40d598fe6e85a7b4256a9f9ee4"
+            "sha256": "5395ecbc685f6ead39d783c8fbb9cbdd0fbbd09b6435283e1ca7cb15f96074cc"
           },
           "linux-x86_64-musl": {
-            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.6/opencode-linux-x64-musl.tar.gz",
+            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-linux-x64-musl.tar.gz",
             "cmd": "./opencode",
             "args": ["acp"],
-            "sha256": "117d1541f8474e1d0f3d1eac39e021d2797edd445f57a27ced0489a1dcab5ac3"
+            "sha256": "18c3cc58bf2b81da9722d435e7af45609d194b3a504dc2cbf5806785176451a6"
           },
           "windows-aarch64": {
-            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.6/opencode-windows-arm64.zip",
+            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-windows-arm64.zip",
             "cmd": "./opencode.exe",
             "args": ["acp"],
-            "sha256": "e8bab42cbbb97230f08eb6cb62929037c15d41286f12b82a0b2efae314f61bbf"
+            "sha256": "bef0125416678332c391f9ef3f806b4b83961350572017f8639c6ded2660c385"
           },
           "windows-x86_64": {
-            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.6/opencode-windows-x64.zip",
+            "archive": "https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-windows-x64.zip",
             "cmd": "./opencode.exe",
             "args": ["acp"],
-            "sha256": "27c459b7507a9d1c9177130113ddfc030dd2002a6377492a619eb0d8719bed02"
+            "sha256": "f0714eb89b2dc8390b75f1a739f7ac6bd1a873b046db6673672dd9d8d939f1c2"
           }
         }
       }
@@ -1452,7 +1457,7 @@
     {
       "id": "qoder",
       "name": "Qoder CLI",
-      "version": "1.2.1",
+      "version": "1.2.3",
       "description": "AI coding assistant with agentic capabilities",
       "website": "https://qoder.com",
       "authors": ["Qoder AI"],
@@ -1461,7 +1466,7 @@
       "icon": "https://cdn.agentclientprotocol.com/registry/v1/latest/qoder.svg",
       "distribution": {
         "npx": {
-          "package": "@qoder-ai/qodercli@1.2.1",
+          "package": "@qoder-ai/qodercli@1.2.3",
           "args": ["--acp"]
         }
       }
@@ -1469,7 +1474,7 @@
     {
       "id": "qwen-code",
       "name": "Qwen Code",
-      "version": "0.30.9",
+      "version": "0.31.0",
       "description": "Alibaba's Qwen coding assistant",
       "repository": "https://github.com/QwenLM/qwen-code",
       "website": "https://qwenlm.github.io/qwen-code-docs/en/users/overview",
@@ -1478,7 +1483,7 @@
       "license_url": "https://github.com/QwenLM/qwen-code/blob/main/LICENSE",
       "distribution": {
         "npx": {
-          "package": "@qwen-code/qwen-code@0.30.9",
+          "package": "@qwen-code/qwen-code@0.31.0",
           "args": ["--acp"]
         }
       },
