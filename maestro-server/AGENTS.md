@@ -538,7 +538,7 @@ titling the session itself. A name it could not take yet is sent again at the ne
 comparing `sent_name` with the name.
 
 A title from `session_info_update` never replaces a name. It is stored as `suggested_title` and
-pushed as `SessionTitleSuggested`, and the window offers it under the session's header. Accepting it
+pushed as `SessionTitleSuggested`, and the window offers it in the session's header. Accepting it
 is `RenameSession`; `RejectSessionTitle` stores it as `rejected_title`. Nothing is offered over a
 `maestro` name, for the current name or the last title turned down, or, after one refusal, by an
 agent that takes no titles. Agents repeat their title on every load, so without the stored refusal

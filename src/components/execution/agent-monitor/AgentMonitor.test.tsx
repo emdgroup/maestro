@@ -71,7 +71,7 @@ describe("AgentMonitor suggested title", () => {
     acp_session_id: "acp-1",
     suggested_title: "Fix login redirect loop",
   };
-  const show = (over: { suggested_title?: string | null } = {}) =>
+  const show = (over: { suggested_title?: string | null; session_name?: string } = {}) =>
     renderMonitor({
       ...defaultProps,
       projectId: 1,
@@ -102,6 +102,14 @@ describe("AgentMonitor suggested title", () => {
     });
   });
 
+  it("steps aside while the user types a name", () => {
+    const { getByDisplayValue, queryByRole } = show({ session_name: "full-birch" });
+    fireEvent.focus(getByDisplayValue("full-birch"));
+    expect(queryByRole("button", { name: "Use title" })).not.toBeInTheDocument();
+    fireEvent.blur(getByDisplayValue("full-birch"));
+    expect(queryByRole("button", { name: "Use title" })).toBeInTheDocument();
+  });
+
   it("shows nothing without a suggestion", () => {
     const { queryByRole } = show({ suggested_title: null });
     expect(queryByRole("button", { name: "Keep current" })).not.toBeInTheDocument();
@@ -123,6 +131,15 @@ describe("AgentMonitor session-type icon (SPAWN-03)", () => {
       sessions: [{ ...baseSession, execution_mode: "pty" }],
     });
     expect(document.querySelector(".pr-avatar-icon svg")).toBeInTheDocument();
+  });
+
+  it("leaves the session's ID out of its row", () => {
+    const { getByText, queryByText } = renderMonitor({
+      ...defaultProps,
+      sessions: [{ ...baseSession, session_id: "42", execution_mode: "pty" as const }],
+    });
+    expect(getByText("test-session")).toBeInTheDocument();
+    expect(queryByText("#42")).not.toBeInTheDocument();
   });
 
   it("hides the close button while the sidebar rail is collapsed", () => {
