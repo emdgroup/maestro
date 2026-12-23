@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 
 use acp::schema::ProtocolVersion;
@@ -623,6 +623,45 @@ pub(crate) async fn load_session_on_connection(
     )))
 }
 
+/// How much of an agent's stderr a startup failure quotes.
+const STDERR_TAIL_LINES: usize = 6;
+const STDERR_LINE_CHARS: usize = 300;
+
+type StderrTail = Arc<std::sync::Mutex<VecDeque<String>>>;
+
+/// Keep `line` if it helps explain a crash. Blank lines and stack frames are dropped, or a Node
+/// stack trace would push the error message itself out of the tail.
+fn push_stderr_line(tail: &mut VecDeque<String>, line: &str) {
+    let line = line.trim();
+    if line.is_empty() || line.starts_with("at ") {
+        return;
+    }
+    if tail.len() == STDERR_TAIL_LINES {
+        tail.pop_front();
+    }
+    tail.push_back(line.chars().take(STDERR_LINE_CHARS).collect());
+}
+
+/// Why `initialize` failed. An agent that dies first only shows up here as a closed transport, so
+/// the reason is whatever it printed on the way out.
+async fn initialize_error(
+    error: &acp::Error,
+    stderr: Option<(StderrTail, tokio::task::JoinHandle<()>)>,
+) -> String {
+    if acp::is_incoming_transport_closed(error) {
+        if let Some((tail, reader)) = stderr {
+            // stdout can close before the last of stderr is read. Bounded, because a process the
+            // agent left behind can hold the pipe open.
+            let _ = tokio::time::timeout(std::time::Duration::from_secs(1), reader).await;
+            let lines: Vec<String> = tail.lock().unwrap().iter().cloned().collect();
+            if !lines.is_empty() {
+                return format!("the agent exited during startup:\n{}", lines.join("\n"));
+            }
+        }
+    }
+    format!("ACP initialize failed: {error}")
+}
+
 /// Spawn an agent process and run `initialize` only — no session created yet.
 /// The returned `AgentConnection` holds a live `ConnectionTo<Agent>` that can
 /// serve N sessions via `session/new` calls.
@@ -654,15 +693,19 @@ pub(crate) async fn pre_initialize_agent(
     let child_stdout = child.stdout.take().expect("child stdout must be piped");
     // Drain agent stderr so the subprocess never blocks on a full pipe buffer,
     // and forward each line as a diagnostic for cross-platform debugging.
-    if let Some(stderr_pipe) = child.stderr.take() {
-        tokio::spawn(async move {
+    let stderr = child.stderr.take().map(|stderr_pipe| {
+        let tail = StderrTail::default();
+        let tail_task = Arc::clone(&tail);
+        let reader = tokio::spawn(async move {
             use tokio::io::{AsyncBufReadExt, BufReader};
             let mut lines = BufReader::new(stderr_pipe).lines();
             while let Ok(Some(line)) = lines.next_line().await {
+                push_stderr_line(&mut tail_task.lock().unwrap(), &line);
                 crate::send_diag("warn", format!("[agent stderr] {line}"));
             }
         });
-    }
+        (tail, reader)
+    });
     let outgoing = child_stdin.compat_write();
     let incoming = child_stdout.compat();
     let transport = acp::ByteStreams::new(outgoing, incoming);
@@ -722,7 +765,7 @@ pub(crate) async fn pre_initialize_agent(
                 let init_response = match init_result {
                     Ok(resp) => resp,
                     Err(e) => {
-                        let _ = ready_tx.send(Err(format!("ACP initialize failed: {}", e)));
+                        let _ = ready_tx.send(Err(initialize_error(&e, stderr).await));
                         return Ok(());
                     }
                 };
@@ -870,7 +913,55 @@ pub(crate) async fn pre_initialize_agent(
 
 #[cfg(test)]
 mod tests {
-    use super::{system_prompt_for, NewSessionRequest};
+    use super::{pre_initialize_agent, push_stderr_line, system_prompt_for, NewSessionRequest};
+    use crate::client_sink::ClientSink;
+    use std::collections::{HashMap, VecDeque};
+
+    #[tokio::test]
+    async fn an_agent_that_dies_on_startup_reports_what_it_printed() {
+        let (ours, mut theirs) = tokio::io::duplex(64 * 1024);
+        let sink = ClientSink::detached();
+        sink.lock().await.attach(Box::new(ours)).await;
+        let (shell, flag) = if cfg!(windows) {
+            ("cmd", "/c")
+        } else {
+            ("sh", "-c")
+        };
+        let args = [
+            flag.to_string(),
+            "echo npm error code EOVERRIDE>&2".to_string(),
+        ];
+        let dir = tempfile::tempdir().unwrap();
+        let cwd = dir.path().to_string_lossy();
+        let everyone = ClientSink::everyone(&sink).await;
+        let connection =
+            pre_initialize_agent("test", shell, &args, &HashMap::new(), &cwd, everyone).await;
+        assert!(connection.is_none());
+
+        let mut buf = vec![0u8; 64 * 1024];
+        let read = tokio::io::AsyncReadExt::read(&mut theirs, &mut buf);
+        let n = tokio::time::timeout(std::time::Duration::from_secs(5), read)
+            .await
+            .expect("an error is sent")
+            .unwrap();
+        let sent = String::from_utf8_lossy(&buf[..n]);
+        assert!(
+            sent.contains("the agent exited during startup:\\nnpm error code EOVERRIDE"),
+            "{sent}"
+        );
+    }
+
+    #[test]
+    fn a_stack_trace_does_not_push_the_error_out_of_the_tail() {
+        let mut tail = VecDeque::new();
+        push_stderr_line(&mut tail, "Error: Cannot find module 'x'");
+        for _ in 0..20 {
+            push_stderr_line(&mut tail, "    at Module._load (node:internal:1:1)");
+        }
+        push_stderr_line(&mut tail, "");
+        push_stderr_line(&mut tail, "Node.js v22.22.2");
+        assert_eq!(tail, ["Error: Cannot find module 'x'", "Node.js v22.22.2"]);
+    }
 
     #[test]
     fn system_prompt_is_appended_text_and_only_where_advertised() {
