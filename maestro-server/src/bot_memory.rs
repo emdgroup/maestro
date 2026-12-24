@@ -353,7 +353,7 @@ mod tests {
             "key=AKIAABCDEFGHIJKLMNOP",
             "a9f8e7d6c5b4a3928170fedcba9876543210abcd",
         ] {
-            assert!(remember(home, secret, None, "s", "d").is_err(), "{secret}");
+            assert!(remember(home, secret, None, "s", "d").is_err());
         }
         remember(home, "the sk- prefix names OpenAI keys", None, "s", "d").unwrap();
 
