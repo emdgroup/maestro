@@ -66,6 +66,9 @@ fn spawn_server() -> std::process::Child {
 
 /// `home` redirects the home directory the server reads its user configuration from, so a test
 /// can supply a `custom-agents.json` without touching the home of whoever is running the suite.
+///
+/// The daemon directory is always the test's own. Inherited, it is the installed app's whenever
+/// the suite runs from an agent session, and the server would migrate the stores in it.
 fn spawn_server_with_home(home: Option<&std::path::Path>) -> std::process::Child {
     let bin = server_binary();
     assert!(
@@ -73,7 +76,12 @@ fn spawn_server_with_home(home: Option<&std::path::Path>) -> std::process::Child
         "maestro-server binary not found at {:?} — run `cargo build -p maestro-server` first",
         bin
     );
+    let daemon_dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(std::thread::current().name().unwrap_or("integration"));
+    let _ = std::fs::remove_dir_all(&daemon_dir);
+    std::fs::create_dir_all(&daemon_dir).expect("create daemon dir");
     let mut command = Command::new(&bin);
+    command.env(maestro_protocol::DAEMON_DIR_ENV, &daemon_dir);
     if let Some(home) = home {
         command.env("HOME", home).env("USERPROFILE", home);
     }
@@ -718,6 +726,69 @@ fn test_fast_request_is_answered_while_a_slow_one_is_outstanding() {
     assert!(
         matches!(response, ServerResponse::ListAgentsOk(_)),
         "expected ListAgentsOk, got: {response:?}"
+    );
+
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+/// An agent must not inherit the daemon directory: a `maestro-server` it runs would open, and
+/// migrate, the stores of the daemon that started it.
+#[test]
+fn test_agents_do_not_inherit_the_daemon_directory() {
+    let home = tempfile::tempdir().expect("temp home");
+    let config_dir = home.path().join(".maestro");
+    std::fs::create_dir_all(&config_dir).expect("create .maestro");
+    // Writes its environment to a file in its working directory and exits.
+    #[cfg(windows)]
+    let (cmd, args) = ("cmd", ["/d", "/c", "set > agent-env.txt"]);
+    #[cfg(not(windows))]
+    let (cmd, args) = ("sh", ["-c", "env > agent-env.txt", "sh"]);
+    let platforms: serde_json::Map<String, serde_json::Value> = [
+        "darwin-aarch64",
+        "darwin-x86_64",
+        "linux-aarch64",
+        "linux-x86_64",
+        "windows-x86_64",
+        "windows-aarch64",
+    ]
+    .into_iter()
+    .map(|platform| {
+        (
+            platform.to_string(),
+            serde_json::json!({ "cmd": cmd, "args": args }),
+        )
+    })
+    .collect();
+    let agents = serde_json::json!({ "agents": [{
+        "id": "prints-env",
+        "name": "Prints its environment",
+        "distribution": { "binary": platforms },
+    }] });
+    std::fs::write(config_dir.join("custom-agents.json"), agents.to_string())
+        .expect("write custom-agents.json");
+
+    let mut child = spawn_server_with_home(Some(home.path()));
+    let stdin = child.stdin.as_mut().unwrap();
+    let stdout = child.stdout.as_mut().unwrap();
+    do_handshake(stdin, stdout);
+    write_msg_with_id(
+        stdin,
+        Some(21),
+        ServerRequest::PreInitialize(maestro_protocol::PreInitializeRequest {
+            agent_id: "prints-env".to_string(),
+            cwd: home.path().to_string_lossy().into_owned(),
+        }),
+    );
+    // It exits without answering `initialize`, so the reply is an error, sent once it is gone.
+    let (id, response) = read_msg_with_id(stdout);
+    assert_eq!(id, Some(21), "got: {response:?}");
+
+    let env = std::fs::read_to_string(home.path().join("agent-env.txt")).expect("agent ran");
+    assert!(env.contains("MAESTRO_SESSION=1"), "got: {env}");
+    assert!(
+        !env.contains(maestro_protocol::DAEMON_DIR_ENV),
+        "the agent inherited the daemon directory"
     );
 
     let _ = child.kill();

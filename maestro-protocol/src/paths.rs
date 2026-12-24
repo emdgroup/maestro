@@ -5,10 +5,34 @@
 //! exception is where home is, read from the environment.
 
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Maestro's per-user directory under home, and its per-project directory under a repository.
 pub const MAESTRO_DIR: &str = ".maestro";
+
+/// The installed app's identifier, which names its directory in the OS app-data location.
+const INSTALLED_APP_ID: &str = "com.maestro.app";
+
+/// Refuse, in a debug build, a data directory belonging to the installed app.
+///
+/// A development build migrates the databases it opens, and the installed app then refuses them as
+/// newer than it knows. A release build owns that directory and is never refused.
+pub fn refuse_installed_data(dir: &Path) -> Result<(), String> {
+    if cfg!(debug_assertions) && is_installed_data(dir) {
+        return Err(format!(
+            "a debug build does not open the installed app's data in {}; point MAESTRO_DATA_DIR \
+             (the app) or MAESTRO_DAEMON_DIR (maestro-server) somewhere else, or use \
+             `bun run tauri:dev`",
+            dir.display()
+        ));
+    }
+    Ok(())
+}
+
+fn is_installed_data(dir: &Path) -> bool {
+    dir.components()
+        .any(|part| part.as_os_str().eq_ignore_ascii_case(INSTALLED_APP_ID))
+}
 
 /// The current user's home directory.
 ///
@@ -89,6 +113,18 @@ pub fn path_is_within(path: &str, root: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_installed_app_s_directory_is_its_data() {
+        let data = Path::new("/home/me/.local/share");
+        assert!(is_installed_data(&data.join("com.maestro.app")));
+        assert!(is_installed_data(&data.join("com.maestro.app/daemon")));
+        assert!(is_installed_data(&data.join("Com.Maestro.App")));
+        assert!(!is_installed_data(&data.join("com.maestro.dev62/daemon")));
+        assert!(!is_installed_data(Path::new(
+            "/src/maestro/.maestro/dev-data"
+        )));
+    }
 
     /// The daemon's `workspace_roots` already skipped an empty value; the other copies took it as
     /// home and built paths at the filesystem root.
