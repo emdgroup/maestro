@@ -86,7 +86,7 @@ export const THEME_VARS = [
   ),
 ];
 
-/** Inter, from the URL `src/index.css` already uses. Offline this falls back to `system-ui`. */
+/** The app's typeface, from Google Fonts. Offline this falls back to `system-ui`. */
 const FONT_LINK =
   '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">';
 
