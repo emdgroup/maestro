@@ -112,19 +112,19 @@ permission gate. What is new is a small record, two files, three MCP tools and t
 
 ## Phase status
 
-| Phase | What                                                        | Status   |
-| ----- | ----------------------------------------------------------- | -------- |
-| 0     | Data model, protocol, bot home on disk                      | Built    |
-| 1     | Preamble, memory tools, Bots page, "New session as"         | Built    |
-| 2     | `leave_question`: durable asks and Needs you                | Built    |
-| 3     | Look-around and Suggestions                                 | Built    |
-| 3c    | The Bot tab in a bot session's side panel                   | Built    |
-| 3b    | The Bots dashboard, one per connection                      | Built    |
-| 4     | Memory upkeep                                               | Built    |
-| 5     | Workers are tasks: queue, wake on outcome, usage-limit gate | Built    |
-| 5b    | A check before each run, bots that schedule their own work  | Built    |
-| 6     | Templates and their skills                                  | Built    |
-| 7     | Docs                                                        | Proposed |
+| Phase | What                                                        | Status |
+| ----- | ----------------------------------------------------------- | ------ |
+| 0     | Data model, protocol, bot home on disk                      | Built  |
+| 1     | Preamble, memory tools, Bots page, "New session as"         | Built  |
+| 2     | `leave_question`: durable asks and Needs you                | Built  |
+| 3     | Look-around and Suggestions                                 | Built  |
+| 3c    | The Bot tab in a bot session's side panel                   | Built  |
+| 3b    | The Bots dashboard, one per connection                      | Built  |
+| 4     | Memory upkeep                                               | Built  |
+| 5     | Workers are tasks: queue, wake on outcome, usage-limit gate | Built  |
+| 5b    | A check before each run, bots that schedule their own work  | Built  |
+| 6     | Templates and their skills                                  | Built  |
+| 7     | Docs                                                        | Built  |
 
 ## Phase 0: data model, protocol, bot home
 
@@ -798,6 +798,9 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
 
 The website guide gets a Bots page: create, soul and memory, asks, look-around, what the daemon
 enforces and what the bot is only told.
+
+Built 2026-12-24 as `website/guide/bots.md`, linked from the guide pages that show bots. It has no
+screenshots yet.
 
 ## Deferred, not scheduled
 

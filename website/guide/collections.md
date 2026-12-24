@@ -1,6 +1,6 @@
 # Collections
 
-The Collections tab (**Ctrl+3**) holds what you reuse across sessions: **Automations** (with their templates), **Prompts**, **Skills** and **MCP servers**. The main button in the toolbar creates a new item of the section you are in.
+The Collections tab (**Ctrl+3**) holds what you reuse across sessions: **Automations** (with their templates), [**Bots**](./bots), **Prompts**, **Skills** and **MCP servers**. The main button in the toolbar creates a new item of the section you are in.
 
 ## Automations
 
@@ -19,9 +19,10 @@ Each automation is a row with a switch that pauses or resumes its trigger. **Run
 - **Name** and **Prompt**: what the agent should do, and what it should leave behind.
 - **Trigger**, one of:
   - **None**: it only runs when you press Run now.
-  - **Schedule**: a cron expression, with a plain-English summary, a menu of common schedules, and a preview of the next runs. For a remote connection, choose whether the time is read in this computer's zone or the remote machine's. Runs missed while the machine was off are skipped, not caught up.
+  - **Schedule**: a cron expression, with a plain-English summary, a menu of common schedules, and a preview of the next runs. For a remote connection, choose whether the time is read in this computer's zone or the remote machine's. Runs missed while the machine was off are skipped, not caught up. **Only run when** takes an optional command, run in the project first: the run starts when it exits with 0 and gets what it printed, and is skipped on any other exit or when the output is the same as last time.
   - **Webhook**: runs when a service calls its URL. See below.
-- **Agent and workspace**: the agent, model, permission mode and effort, and where it works. With **Create new worktree**, each run gets its own worktree and branch. It is removed when the run ends with nothing to lose, and kept, with a note saying why, when there is.
+- **Runs on**: the agent, model, effort and permission mode.
+- **Workspace** (git projects): where it works. With **Create new worktree**, each run gets its own worktree and branch. It is removed when the run ends with nothing to lose, and kept, with a note saying why, when there is.
 
 <img src="../../docs/assets/automation-editor.webp" alt="The automation editor with a weekday 09:00 schedule, its five cron fields and the next run" width="960" />
 

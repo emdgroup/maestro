@@ -23,7 +23,7 @@ Maestro deploys its own small server to the machine on first use, so the machine
 
 Each connection is a panel. Home connects to This computer on its own; every other connection waits for you to press **Connect**. A password is asked for inside the panel, with **Remember in the system keychain**. Once connected, a connection stays connected until you close Maestro.
 
-Hover an SSH connection's name and press the pencil to rename it. Click a connected panel's background to minimize it to one line of project chips, and click again to expand it.
+Hover an SSH connection's name and press the pencil to rename it. Click a connected panel's background to minimize it to one line of project chips, and click again to expand it. A connection with [bots](./bots) shows their faces and what waits on you; click them for [the Bots dashboard](./bots#the-bots-dashboard).
 
 ### The connection menu
 

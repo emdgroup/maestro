@@ -6,7 +6,7 @@ The Agents tab (**Ctrl+2**) is where you work with agents. It lists every live s
 
 ## The session list
 
-Each row shows the agent, the session's name and its status: Starting, Thinking, Calling tool, **Needs your input**, Ready, Done or Connection lost. A session a task started carries its role (Refiner, Planner, Coder or Reviewer); one an automation started carries its run number, such as `#3`. **Search sessions...** (**Ctrl+F**) filters by name, and the menu button collapses the list to a strip of icons to give the session more room.
+Each row shows the agent, the session's name and its status: Starting, Thinking, Calling tool, **Needs your input**, Ready, Done or Connection lost. A session a task started carries its role (Refiner, Planner, Coder or Reviewer); one an automation started carries its run number, such as `#3`. **Search sessions...** (**Ctrl+F**) filters by name, and the menu button collapses the list to a strip of icons to give the session more room. The project's [bots](./bots) sit in a section of their own at the bottom.
 
 Hover a row and press the **X**, or press **Ctrl+W**, to close a session. If the session made its own worktree and nothing was done in it, the worktree is removed; otherwise it is kept and Maestro says why.
 
@@ -31,7 +31,7 @@ On the right, **Reload session** reattaches the window to the session without en
 
 ## Talking to the agent
 
-The composer at the bottom is where you write. Type **@** to attach files from the workspace, and **/** for the commands the agent offers. Attach files with the paperclip or paste an image, when the agent accepts images. The row beneath it switches the agent's model, mode (**Shift+Tab** cycles it), effort and any other option the agent exposes, and a gauge shows how full its context is, with **Compact context** to shrink it (**Compact now** once it is nearly full). While the agent works the send button becomes **Cancel**, and **Esc** does the same.
+The composer at the bottom is where you write. Type **@** to attach files from the workspace or to ask a [bot](./bots#talking-to-a-bot), and **/** for the commands the agent offers. Attach files with the paperclip or paste an image, when the agent accepts images. The row beneath it switches the agent's model, mode (**Shift+Tab** cycles it), effort and any other option the agent exposes, and a gauge shows how full its context is, with **Compact context** to shrink it (**Compact now** once it is nearly full). While the agent works the send button becomes **Cancel**, and **Esc** does the same.
 
 When the agent needs you, the composer is replaced by the question:
 

@@ -5,7 +5,7 @@ the record of what was decided; this file only says where the work stopped and w
 
 ## Read first
 
-- `docs/bots-plan.md`: the bots feature, phases 0 to 6, all built. Its "Phase status" table and
+- `docs/bots-plan.md`: the bots feature, phases 0 to 7, all built. Its "Phase status" table and
   per-phase "built" notes are current.
 - `docs/bots/collaboration.md`: bots working together (mentions, hand-offs, sync). Phases A, B and
   D are built; C is partly built. Its build lists record each change of decision with its date.
