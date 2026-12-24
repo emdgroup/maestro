@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, ChevronDown, Dices, Plus } from "lucide-react";
+import { BookOpen, Dices, Plus } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -11,7 +11,6 @@ import {
 import { Button } from "@/ui/button";
 import { Input } from "@/ui/input";
 import { Textarea } from "@/ui/textarea";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/ui/collapsible";
 import { Switch } from "@/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -129,7 +128,6 @@ export function BotFields({
   projectId,
   projectPath,
   connection,
-  runsOnOpen: startOpen = false,
   onChange,
   personality,
   onPersonality,
@@ -139,14 +137,11 @@ export function BotFields({
   projectId: number;
   projectPath: string;
   connection: ConnectionKey;
-  /** Whether Runs on starts open. It always does for a bot with no agent yet. */
-  runsOnOpen?: boolean;
   onChange: (patch: Partial<Bot>) => void;
   /** Given only while creating, which also shows the name and face. */
   personality?: string;
   onPersonality?: (personality: string) => void;
 }) {
-  const [runsOnOpen, setRunsOnOpen] = useState(startOpen || bot.agent_id === "");
   const creating = personality !== undefined && onPersonality !== undefined;
   const { data: bots } = useBotsQuery(projectId);
   // A throwaway face shown while the dice roll; null once they settle.
@@ -259,36 +254,23 @@ export function BotFields({
         </div>
       )}
 
-      <Collapsible open={runsOnOpen} onOpenChange={setRunsOnOpen}>
-        <CollapsibleTrigger className="flex w-full items-center gap-1.5 rounded-md px-1 py-1 text-left text-[11px] text-muted-foreground hover:text-foreground">
-          <ChevronDown
-            className={cn("size-3.5 transition-transform", !runsOnOpen && "-rotate-90")}
-          />
-          <span className="font-medium">Runs on</span>
-        </CollapsibleTrigger>
-        {!runsOnOpen && (
-          <p className="truncate px-1 pl-6 text-[11px] text-muted-foreground/70">
-            {describeRunsOn(bot, agents) || "no agent"}
-          </p>
-        )}
-        {/* Kept mounted: the fields probe the agent and reset what it does not offer. */}
-        <CollapsibleContent keepMounted className="space-y-4 px-1 pt-3">
-          <AgentConfigFields
-            value={bot}
-            label={bot.name || "this bot"}
-            agents={agents}
-            projectId={projectId}
-            projectPath={projectPath}
-            connection={connection}
-            readOnly={false}
-            onChange={onChange}
-          />
-          <p className="text-[11px] text-muted-foreground/70">
-            Defaults: a new job of the bot starts from them, and so does a session started as it.
-            Each can be changed afterwards.
-          </p>
-        </CollapsibleContent>
-      </Collapsible>
+      <div className="space-y-2">
+        <span className="field-label">Runs on</span>
+        <AgentConfigFields
+          value={bot}
+          label={bot.name || "this bot"}
+          agents={agents}
+          projectId={projectId}
+          projectPath={projectPath}
+          connection={connection}
+          readOnly={false}
+          onChange={onChange}
+        />
+        <p className="text-[11px] text-muted-foreground/70">
+          Defaults: a new job of the bot starts from them, and so does a session started as it. Each
+          can be changed afterwards.
+        </p>
+      </div>
     </div>
   );
 }
@@ -405,7 +387,7 @@ export function BotEditorDialog({
               </button>
             </div>
           </div>
-          {/* Keyed by the draft, so "Runs on" opens again for a new bot with no agent. */}
+          {/* Keyed by the draft, so nothing of an abandoned bot carries over to the next. */}
           <BotFields
             key={draft.id}
             bot={draft}

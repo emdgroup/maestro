@@ -301,7 +301,6 @@ function SettingsTab({
     <div className="flex min-h-0 flex-1 gap-4 overflow-y-auto p-4">
       <div className="min-w-0 flex-1 space-y-4">
         <BotFields
-          runsOnOpen
           bot={draft}
           agents={agents}
           projectId={projectId}
