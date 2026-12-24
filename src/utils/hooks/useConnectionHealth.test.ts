@@ -203,6 +203,25 @@ describe("useConnectionHealth", () => {
       expect(result.current.state).toBe("lost");
     });
 
+    it("starts afresh when the window switches to a project on another connection", async () => {
+      const { result, rerender } = renderHook(({ id }) => useConnectionHealth({ ...docker, id }), {
+        initialProps: { id: 7 },
+      });
+      await vi.waitFor(() => {
+        expect(mockListeners["acp://connection-stale"]?.length).toBeGreaterThan(0);
+      });
+      act(() => {
+        emitMockEvent("acp://connection-stale", { connection: docker, quiet_for_secs: 30 });
+      });
+
+      // The key is built inline by the caller, so a new object for the same connection is no switch.
+      rerender({ id: 7 });
+      expect(result.current.state).toBe("quiet");
+
+      rerender({ id: 8 });
+      expect(result.current.state).toBe("connected");
+    });
+
     it("ignores events belonging to a different connection", async () => {
       const { result } = renderHook(() => useConnectionHealth(docker));
       await vi.waitFor(() => {
