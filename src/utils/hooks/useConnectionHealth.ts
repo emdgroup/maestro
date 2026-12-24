@@ -1,7 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useState } from "react";
 import type { ConnectionKey } from "@/types/bindings";
-import { connectionKeysEqual } from "@/lib/connection-utils";
+import { connectionKeysEqual, connectionKeyStr } from "@/lib/connection-utils";
 
 /**
  * - `connected`  — nothing wrong
@@ -56,11 +56,17 @@ export function useConnectionHealth(connection: ConnectionKey | null): Connectio
   const connectionId = connection && connection.type !== "local" ? connection.id : null;
   const connectionType = connection?.type ?? null;
 
+  // What was seen on one connection says nothing about the next, and the header switches straight
+  // from one project to another without passing through "no connection".
+  const connectionKey = connection && connectionKeyStr(connection);
+  const [seenKey, setSeenKey] = useState(connectionKey);
+  if (seenKey !== connectionKey) {
+    setSeenKey(connectionKey);
+    dismiss();
+  }
+
   useEffect(() => {
-    if (connection == null) {
-      setState("connected");
-      return;
-    }
+    if (connection == null) return;
     const mine = (other: ConnectionKey) => connectionKeysEqual(connection, other);
 
     const sshId = connection.type === "ssh" ? connection.id : null;

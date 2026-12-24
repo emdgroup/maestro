@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useMemo, useEffect } from "react";
+import { useState, useRef, useCallback, useMemo } from "react";
 import { format } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import type { ConnectionKey, DiscoveredAgent, WorktreeWithStatus } from "@/types/bindings";
@@ -71,16 +71,19 @@ export function useSessionHistory({
   const [pendingResume, setPendingResume] = useState<PendingResume | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
 
-  useEffect(() => {
+  // Reset during render, not in an effect: the query below would otherwise run once for the agent
+  // the last visit ended on. Only on the open toggle, so a later change of default leaves the
+  // user's pick alone.
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (open) {
       setAgentId(defaultAgentId ?? agents[0]?.id ?? null);
       setPreset("all");
       setQuery("");
       setTicked(new Set());
     }
-    // only fires on open toggle; defaultAgentId/agents are intentionally excluded
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }
 
   const {
     data: sessionListResult,

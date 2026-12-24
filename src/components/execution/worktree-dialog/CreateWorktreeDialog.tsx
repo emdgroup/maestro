@@ -47,7 +47,8 @@ export function CreateWorktreeDialog({
   repoPath,
 }: CreateWorktreeDialogProps) {
   const queryClient = useQueryClient();
-  const [baseBranch, setBaseBranch] = useState("");
+  /** Null until the user picks one, so the default still applies when it loads after opening. */
+  const [pickedBranch, setPickedBranch] = useState<string | null>(null);
   const [branchMode, setBranchMode] = useState<BranchMode>("Create");
   const [branchSuffix, setBranchSuffix] = useState("");
   // Regenerated per open rather than per render, so the placeholder does not churn while typing.
@@ -55,7 +56,8 @@ export function CreateWorktreeDialog({
   const [createError, setCreateError] = useState<string | null>(null);
 
   const { data: branchData } = useProjectBranchesQuery(projectId);
-  const defaultBaseBranch = useDefaultBaseBranch(projectId) || "main";
+  const defaultBaseBranch = useDefaultBaseBranch(projectId);
+  const baseBranch = pickedBranch ?? defaultBaseBranch;
   const { data: worktrees = [] } = useWorktreesQuery(projectId, repoPath);
   const createMutation = useCreateWorktreeMutation();
 
@@ -67,7 +69,7 @@ export function CreateWorktreeDialog({
     // The conflict check is only as fresh as this list, and a worktree may have been created since
     // the view last loaded.
     void queryClient.invalidateQueries({ queryKey: worktreeQueryKeys.base });
-    setBaseBranch(defaultBaseBranch);
+    setPickedBranch(null);
     setBranchMode("Create");
     setBranchSuffix("");
     setGeneratedSuffix(generateSessionName());
@@ -96,7 +98,7 @@ export function CreateWorktreeDialog({
             branchMode={branchMode}
             onBranchModeChange={setBranchMode}
             branch={baseBranch}
-            onBranchChange={setBaseBranch}
+            onBranchChange={setPickedBranch}
             branchSuffix={branchSuffix}
             onBranchSuffixChange={setBranchSuffix}
             generatedSuffix={generatedSuffix}

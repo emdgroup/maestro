@@ -388,6 +388,8 @@ export const TaskDetailModal = ({ taskId }: TaskDetailModalProps) => {
                     className="-mx-1 -mt-1 min-h-0 overflow-y-auto px-1 pt-1"
                   >
                     <LoopDetailsSection
+                      // Its draft is one task's. Reused for the next, it would save there.
+                      key={task.id}
                       ref={loopDetails}
                       task={task}
                       onDirtyChange={setLoopDirty}
