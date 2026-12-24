@@ -58,10 +58,12 @@ describe("useAgentConfigQuery", () => {
     for (const model of [null, "opus", "not-offered"]) {
       const { data } = await read(options, model);
       expect(data?.models).toHaveLength(2);
+      expect(data?.default_model_id).toBe("opus");
       expect(data?.modes).toEqual([{ mode_id: "plan", name: "Plan" }]);
       expect(data?.effort).toEqual({
         option_id: "effort",
         values: [{ value: "high", name: "High" }],
+        default_value: "high",
       });
       expect(api.spawnAcpSession).not.toHaveBeenCalled();
     }

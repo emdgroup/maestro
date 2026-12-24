@@ -85,17 +85,21 @@ export function useSessionUsageQuery(
 export interface AgentModel {
   model_id: string;
   name: string;
+  description?: string | null;
 }
 
 export interface AgentMode {
   mode_id: string;
   name: string;
+  description?: string | null;
 }
 
 export interface AgentEffort {
   /** The agent's own config id, which is what `set_acp_config_option` addresses — not the category. */
   option_id: string;
   values: Array<{ value: string; name: string }>;
+  /** The level a session on this model starts at when nothing sets one. */
+  default_value?: string | null;
 }
 
 /**
@@ -107,6 +111,8 @@ export interface AgentEffort {
  */
 export interface AgentConfig {
   models: AgentModel[];
+  /** The model a new session opens on, which is what naming no model gets. */
+  default_model_id?: string | null;
   modes: AgentMode[];
   /** `null` when the agent exposes no effort setting, which most do not — it is not ACP-universal. */
   effort: AgentEffort | null;
@@ -118,6 +124,7 @@ function effortOf(options: ConfigOption[]): AgentEffort | null {
     ? {
         option_id: option.id,
         values: option.options.map((o) => ({ value: o.value, name: o.name })),
+        default_value: option.currentValue,
       }
     : null;
 }
@@ -146,6 +153,7 @@ async function readAgentConfig(
     if (answersForModel) {
       return {
         models,
+        default_model_id: options.models?.current_model_id,
         modes: options.modes?.available_modes ?? [],
         effort: effortOf(options.config_options as unknown as ConfigOption[]),
       };
@@ -232,6 +240,8 @@ async function probeAgentConfig(
         (event) => {
           config.models = event.payload.available_models;
           currentModelId = event.payload.current_model_id;
+          // Only the first: a later one may answer the model switch below.
+          config.default_model_id ??= currentModelId;
         },
       ).then((fn) => {
         unlistenModels = fn;
