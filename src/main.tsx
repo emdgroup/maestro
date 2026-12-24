@@ -18,6 +18,14 @@ if (prefersDark) {
   document.documentElement.classList.add("dark");
 }
 
+// Fetch the bundled terminal font now rather than on first use. xterm's WebGL renderer caches each
+// glyph it draws for good, so a weight that arrives after the first draw leaves fallback letters
+// mixed into the text. Relies on index.css having no remote `@import`: one keeps the `@font-face`
+// rules pending on the dev server, and `fonts.load` then silently matches nothing.
+for (const weight of [400, 700]) {
+  void document.fonts.load(`${weight} 13px "FiraCode Nerd Font Mono"`);
+}
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <QueryProvider>

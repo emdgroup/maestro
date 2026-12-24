@@ -1,5 +1,3 @@
-/* Google Fonts */
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap");
 @import "tailwindcss" source("../src");
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -226,7 +224,7 @@
 
   body {
     @apply antialiased bg-background text-foreground;
-    font-family: Inter, system-ui, sans-serif;
+    font-family: "Inter Variable", system-ui, sans-serif;
     font-size: 14px;
     line-height: 1.5;
   }
