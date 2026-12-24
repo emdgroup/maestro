@@ -625,7 +625,7 @@ function BotDock({
           {selectedIndex >= 0 && (
             <motion.li
               aria-hidden
-              className="glass-pill absolute inset-x-1 h-12 rounded-xl border border-accent/25!"
+              className="glass-pill glass-pill-raised absolute inset-x-1 h-12 rounded-xl"
               style={{ top: DOCK_PAD_TOP }}
               initial={false}
               animate={{ y: selectedIndex * DOCK_ROW }}
@@ -1177,7 +1177,7 @@ export function AgentMonitor({
             {pillY != null && (
               <motion.div
                 aria-hidden
-                className="glass-pill absolute inset-x-1 top-1 h-12 rounded-xl border border-accent/25!"
+                className="glass-pill glass-pill-raised absolute inset-x-1 top-1 h-12 rounded-xl"
                 initial={false}
                 animate={{ y: pillY }}
                 transition={{ type: "spring", stiffness: 400, damping: 35 }}
