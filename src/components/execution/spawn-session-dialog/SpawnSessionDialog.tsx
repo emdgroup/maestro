@@ -108,7 +108,8 @@ export function SpawnSessionDialog({
   const [branchMode, setBranchMode] = useState<BranchMode>("Create");
   const [branchSuffix, setBranchSuffix] = useState("");
   const [sessionName, setSessionName] = useState("");
-  const [sessionType, setSessionType] = useState<string>("terminal");
+  /** Null until the user picks one: agents are often found only after the dialog has opened. */
+  const [pickedType, setPickedType] = useState<string | null>(null);
   const [spawnError, setSpawnError] = useState<string | null>(null);
   const { data: projectSettings } = useProjectSettings(projectId);
   const { data: discovery, isLoading: discoveryLoading } = useAgentDiscoveryQuery(connection);
@@ -128,6 +129,8 @@ export function SpawnSessionDialog({
   const toolChecks = usePreflightToolChecks(connection);
   const unavailableTools = new Set(toolChecks.filter((t) => !t.available).map((t) => t.tool));
   const visibleAgents = (discovery?.agents ?? []).filter((a) => !resume || a.id === resume.agentId);
+  const defaultAgent = visibleAgents.find((a) => a.id === projectSettings?.default_agent);
+  const sessionType = pickedType ?? resume?.agentId ?? defaultAgent?.id ?? "terminal";
 
   // The repo root is a mode of its own, so it is not one of the workspaces to reuse. An untracked
   // worktree is: a session claims nothing, so it runs there by path.
@@ -149,10 +152,7 @@ export function SpawnSessionDialog({
     setBranchSuffix("");
     setSessionName(seed?.sessionName ?? "");
     setSpawnError(null);
-
-    const defaultAgent = projectSettings?.default_agent;
-    const agentExists = defaultAgent && visibleAgents.some((a) => a.id === defaultAgent);
-    setSessionType(resume ? resume.agentId : agentExists ? defaultAgent : "terminal");
+    setPickedType(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -381,7 +381,7 @@ export function SpawnSessionDialog({
                       variant="ghost"
                       disabled={disabled}
                       onClick={() => {
-                        setSessionType(agent.id);
+                        setPickedType(agent.id);
                       }}
                       className={cn(
                         "home-pane w-full flex items-center gap-2.5 px-3 py-2.5 h-auto rounded-xl text-left justify-start",
@@ -449,7 +449,7 @@ export function SpawnSessionDialog({
                   <Button
                     variant="ghost"
                     onClick={() => {
-                      setSessionType("terminal");
+                      setPickedType("terminal");
                     }}
                     className={cn(
                       "home-pane h-auto gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium",
@@ -466,7 +466,7 @@ export function SpawnSessionDialog({
                     <Button
                       variant="ghost"
                       onClick={() => {
-                        setSessionType("files");
+                        setPickedType("files");
                       }}
                       className={cn(
                         "home-pane h-auto gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium",

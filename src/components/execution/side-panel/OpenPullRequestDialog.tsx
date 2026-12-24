@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import {
   AlertDialog,
@@ -72,18 +72,20 @@ export function OpenPullRequestDialog({
   // initializers run once, so they captured that moment and never let go of it: every commit the
   // agent made afterwards was invisible here.
   //
-  // `open` alone in the deps. Adding the seeds would let the ten-second worktree poll overwrite a
+  // Only when `open` flips. Following the seeds would let the ten-second worktree poll overwrite a
   // title the user is halfway through typing.
-  useEffect(() => {
-    if (!open) return;
-    setTarget(defaultTarget(baseBranch));
-    // The newest commit's subject, because a branch name is a slug and a commit subject is a
-    // sentence somebody already wrote about this work. Falls back to the branch only when the
-    // worktree has no commit of its own to read — a branch still level with its base, a repository
-    // with no commits, or one git could not be asked about.
-    setTitle(lastCommitSubject ?? branch);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setTarget(defaultTarget(baseBranch));
+      // The newest commit's subject, because a branch name is a slug and a commit subject is a
+      // sentence somebody already wrote about this work. Falls back to the branch only when the
+      // worktree has no commit of its own to read — a branch still level with its base, a
+      // repository with no commits, or one git could not be asked about.
+      setTitle(lastCommitSubject ?? branch);
+    }
+  }
 
   const localBranches = (branches?.[0]?.local ?? []).filter((name) => name !== branch);
   const canSubmit = target.trim().length > 0 && title.trim().length > 0;
