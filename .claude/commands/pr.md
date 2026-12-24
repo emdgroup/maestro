@@ -30,17 +30,15 @@ run, and vice versa. Read `.github/workflows/ci.yml` for the authoritative list.
 
 For this repo that is roughly:
 
-| Touched            | Run                                                                                  |
-| ------------------ | ------------------------------------------------------------------------------------ |
-| `src/`, config     | `bun run lint` · `bun run format` · `bun run build` · `bun run test --run`            |
-| Rust crates        | `cargo clippy --workspace --all-targets -- -D warnings` · `cargo test` for the crate  |
+| Touched        | Run                                                                                                            |
+| -------------- | -------------------------------------------------------------------------------------------------------------- |
+| `src/`, config | `bun run lint` · `bun run format` · `bun run build` · `bun run test --run`                                     |
+| Rust crates    | `bun run format:rust` · `cargo clippy --workspace --all-targets -- -D warnings` · `cargo test` for the crate |
 
 Fix what fails, then push (`git push -u origin HEAD`).
 
-One trap worth knowing: any `cargo test -p maestro --lib` run rewrites
-`src/types/bindings.ts` unformatted, so it will show up dirty afterwards. Run
-`bun run format:fix` and check whether the exported names actually changed before
-assuming the bindings were stale.
+Any `cargo test -p maestro --lib` run regenerates `src/types/bindings.ts`. The formatter
+ignores that file, so a diff there means a Rust model changed: commit it with the change.
 
 ## 3. Open the PR
 
