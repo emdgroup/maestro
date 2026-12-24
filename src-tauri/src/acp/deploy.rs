@@ -489,10 +489,11 @@ fn deployment_version() -> String {
 }
 
 fn cached_binary_path(app_handle: &AppHandle, triple: &str) -> Result<std::path::PathBuf, String> {
+    // The state's directory, not the OS one: `MAESTRO_DATA_DIR` moves only the former, and a
+    // development build must not replace the binary the installed app runs.
     let dir = app_handle
-        .path()
-        .app_data_dir()
-        .map_err(|e| format!("Cannot resolve app data dir: {}", e))?
+        .state::<std::sync::Arc<crate::core::AppState>>()
+        .app_data_dir
         .join("bin");
     std::fs::create_dir_all(&dir).map_err(|e| format!("Cannot create server cache dir: {}", e))?;
     Ok(dir.join(asset_filename(triple)))

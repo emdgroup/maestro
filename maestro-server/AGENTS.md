@@ -24,7 +24,10 @@ the daemon's whole life, so the OS releases it on death; `<dir>/runtime.json` ca
 `{port, token, version, protocol_version, pid}` and is left behind by a crash, pointing at a dead
 port. The directory is `<MAESTRO_DATA_DIR>/daemon/` locally — so a dev build gets its own daemon
 rather than contending with the installed app — and `~/.maestro/daemon/` on a remote machine,
-passed through `MAESTRO_DAEMON_DIR`.
+passed through `MAESTRO_DAEMON_DIR`. `daemon::claim_dir` reads that variable once at startup and
+removes it, so no agent, terminal or loop check inherits it: a development `maestro-server` or a
+`cargo test` run from an agent session would otherwise open this daemon's databases and migrate
+them. A test that spawns the binary sets its own directory.
 
 A daemon whose `version` or `protocol_version` differs from the connecting client is replaced, but
 only silently when nothing would be lost. `attach` first asks it over a plain-text `STATUS` line,

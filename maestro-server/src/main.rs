@@ -123,6 +123,7 @@ fn run() {
         // shares no state with it.
         std::process::exit(mcp_stdio::run());
     }
+    daemon::claim_dir();
     // Resident mode and the relay that reaches it. Both need a runtime; `daemon` then never
     // returns until it is asked to stop, and `attach` returns when the app's stdin closes.
     if let Some(mode @ ("daemon" | "attach")) = std::env::args().nth(1).as_deref() {
