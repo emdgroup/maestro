@@ -17,6 +17,8 @@ Bots live in the [Collections](./collections) tab, under **Bots**. Each belongs 
 | **Dependency upkeep** | Queues a task per safe bump and asks you about risky ones  | A run every Monday                                            |
 | **Standup brief**     | Says what moved yesterday and what waits on you            | A brief on weekday mornings                                   |
 
+<img src="../../docs/assets/bot-editor.webp" alt="The New bot dialog with the Scout template picked, its name, role, purpose and personality filled in, the agent it runs on, and Patrol and Memory upkeep switched on" width="560" />
+
 - **Name** and its face. The dice picks another face.
 - **Role**: what it does, in a word or two. Other bots can hand it work by its role.
 - **Purpose**: what it is for. This starts its soul.
@@ -34,6 +36,8 @@ You can also bring a bot in where you are already working:
 - **In a task's thread**, once the task has run, mention a bot in a note. It answers in the thread.
 - **Assign to bot**, on the task screen, gives a bot the whole task. It runs on the bot's agent and model, with its soul and memory, in one session: no refinement, plan or self review. It still stops in Review for you to approve.
 
+<img src="../../docs/assets/bot-mention.webp" alt="A task session where the user asks @Nova how to word the change for the release notes, and Nova's answer as a card with a Send to agent button" width="960" />
+
 ## The bot's page
 
 Click a bot in the list to open its page.
@@ -41,6 +45,8 @@ Click a bot in the list to open its page.
 ### Home
 
 What the bot needs from you and what it has been doing:
+
+<img src="../../docs/assets/bot-home.webp" alt="A bot's Home page with one question and its possible answers, four suggestions from its last patrol, and its patrol and memory upkeep schedules at the side" width="960" />
 
 - **Needs you**: the questions it left. Each says what happens when you answer. If the session that asked is still open, the answer goes straight back to it. If a job asked and has closed since, the answer starts a new run with the question quoted.
 - **Suggestions** from its last patrol.
@@ -58,6 +64,8 @@ To run a job only when there is something to do, give its schedule a command und
 ### Memory
 
 What the bot learned. `MEMORY.md` opens every session, and longer notes go in topic files the bot reads when it needs them. Each line says when and where it was learned. You can edit or delete any line yourself.
+
+<img src="../../docs/assets/bot-memory.webp" alt="A bot's Memory tab with two dated lines of MEMORY.md, and at the side what Maestro enforces and what the bot is only told" width="960" />
 
 **Memory upkeep** merges duplicates and drops what went stale, nightly at 03:00 unless you change it, and only when the bot remembered something new. The Memory tab shows the last tidy-up line by line, with **Undo**.
 
@@ -98,6 +106,8 @@ To keep bots from setting each other off without end, Maestro refuses a hand-off
 ## The Bots dashboard
 
 On [Home](./home), a connection with bots shows their faces and what waits on you. Click them for the dashboard: open questions, suggestions, the tasks bots started, what each bot cost this week, and what they did today, across every project on that connection.
+
+<img src="../../docs/assets/bots-dashboard.webp" alt="The Bots dashboard with one open question, three suggestions listed with Start and Dismiss, what each of three bots cost this week, and what they did today" width="960" />
 
 ## What is enforced, and what a bot is only told
 

@@ -799,8 +799,8 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
 The website guide gets a Bots page: create, soul and memory, asks, look-around, what the daemon
 enforces and what the bot is only told.
 
-Built 2026-12-24 as `website/guide/bots.md`, linked from the guide pages that show bots. It has no
-screenshots yet.
+Built 2026-12-24 as `website/guide/bots.md`, linked from the guide pages that show bots. Its
+screenshots follow `docs/presentation-assets.md`.
 
 ## Deferred, not scheduled
 

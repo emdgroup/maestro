@@ -12,7 +12,7 @@
 
 ---
 
-<p align="center"><img src="docs/assets/workflow.webp" alt="Approving an agent's plan from the Kanban board, watching the review session, and reading the task's diff in Maestro" width="960" /></p>
+<p align="center"><img src="docs/assets/workflow.webp" alt="Running a task from the Kanban board, watching the agent work in its session, and reviewing the diff in Maestro" width="960" /></p>
 
 ---
 

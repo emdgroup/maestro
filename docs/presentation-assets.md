@@ -17,7 +17,12 @@ docs/assets/
 ├── connections.webp
 ├── integrations.webp
 ├── settings-agents.webp
-└── issue-import.webp
+├── issue-import.webp
+├── bot-editor.webp
+├── bot-mention.webp
+├── bot-home.webp
+├── bot-memory.webp
+└── bots-dashboard.webp
 ```
 
 Assets live under `docs/` rather than `public/`, because `public/` is Vite's
@@ -68,12 +73,26 @@ WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9222" bun run tau
 Then drive `Runtime.evaluate`, `Input.dispatchMouseEvent` and
 `Page.captureScreenshot` against the page target at
 `http://127.0.0.1:9222/json/list`. `Emulation.setDeviceMetricsOverride` fixes
-the capture size independently of the real window, and a
-`Page.captureScreenshot` loop supplies the frames for the demo animation,
-which `ffmpeg` assembles:
+the capture size independently of the real window.
+
+For the demo animation, record `Page.startScreencast` frames as PNG with their timestamps. Three
+things decide whether it looks clean:
+
+- **Record at 1920 x 1200, as real pixels.** The screencast ignores the device scale factor, so set
+  the viewport to 1920 x 1200 at scale 1 and the webview zoom to 1.5
+  (`invoke("plugin:webview|set_webview_zoom", { value: 1.5 })`). The layout stays that of a
+  1280 x 800 window.
+- **Stop the drifting background bubbles** by adding the `window-hidden` class to `<html>`, with a
+  style that keeps the other animations running. Movement behind translucent panels changes every
+  pixel of every frame, which compression turns into smears.
+- **Encode at quality 90 or more.** Below that, WebP leaves traces of the previous frame around text.
+
+Write the kept frames and their durations to a concat list, shorten the waits there, and encode with
+a build of `ffmpeg` that has `libwebp_anim`:
 
 ```bash
-ffmpeg -framerate 8 -i frame-%04d.png -vf "scale=960:-2:flags=lanczos" -loop 0 workflow.webp
+ffmpeg -f concat -safe 0 -i list.txt -fps_mode vfr -c:v libwebp_anim -q:v 92 \
+  -compression_level 4 -pix_fmt yuv420p -loop 0 workflow.webp
 ```
 
 Two things to know before repeating this. Input events are dispatched at
@@ -84,8 +103,7 @@ either set the project default agent and restart, or set `agent_id` on the
 task itself. Give the fixture a local git identity (`git config user.name` and `user.email`)
 before approving anything: without one the commit fails and the approve dialog shows nothing.
 Seeding is quickest through IPC, `window.__TAURI_INTERNALS__.invoke("create_task", …)` from
-`Runtime.evaluate`. Static images were encoded with `sharp`, which also joins PNG frames into the
-animated WebP when `ffmpeg` is not installed.
+`Runtime.evaluate`. Static images were encoded with `sharp`.
 
 ## Demo sequence
 
@@ -97,7 +115,7 @@ Record one continuous 25-35 second workflow for `workflow.webp`:
 4. Open the resulting diff in the review modal.
 5. End on the review state before committing, so the recording does not imply unreviewed changes are shipped automatically.
 
-Edit out waiting time before export. Keep the final animation under 3 MB, target 8-15 frames per second, and make the first frame useful as a static preview. If text becomes unreadable at that size, publish a shorter recording rather than reducing resolution further.
+Edit out waiting time before export. Keep the final animation under 6 MB, target 8-15 frames per second, and make the first frame useful as a static preview. If it comes out larger, publish a shorter recording rather than reducing the resolution or the quality.
 
 ## Screenshot shot list
 
@@ -114,6 +132,11 @@ Edit out waiting time before export. Keep the final animation under 3 MB, target
 | `integrations.webp`      | Home's Integrations panel with a provider's account card pinned open                               | Which trackers and forges Maestro talks to                                                |
 | `settings-agents.webp`   | Settings → Agents with the four pipeline roles                                                     | Each stage of a task can run on its own agent                                             |
 | `issue-import.webp`      | A populated GitHub Issues or Jira import view with one issue selected                              | Existing tracker work can become a Maestro task                                           |
+| `bot-editor.webp`        | The whole New bot dialog with a template picked                                                    | What a bot is made of                                                                     |
+| `bot-mention.webp`       | A task session with a bot mentioned and its answer card                                            | A bot can be brought into any session                                                     |
+| `bot-home.webp`          | A bot's Home with an open question and suggestions from a patrol                                   | A bot leaves questions and suggestions that can wait                                      |
+| `bot-memory.webp`        | A bot's Memory tab with a few lines                                                                | What a bot remembers is visible and editable                                              |
+| `bots-dashboard.webp`    | The Bots dashboard with Suggestions selected                                                       | Every bot on a connection is in one place                                                 |
 
 Avoid capturing empty states, setup dialogs, loading indicators, error banners, or controls hidden by open menus unless one is the subject of the image.
 
