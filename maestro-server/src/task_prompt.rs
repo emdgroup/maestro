@@ -115,6 +115,24 @@ pub fn session_instructions(project_path: &str, role_meta: Option<&str>) -> Opti
     Some(instructions(role, role_prompt.as_deref()))
 }
 
+/// What a reloaded session is told: a task stage's [`session_instructions`], with its bot's soul and
+/// memory standing in for the profile's role prompt when a bot runs the task, or a bot's own
+/// session its preamble alone.
+pub fn reload_instructions(
+    project_path: &str,
+    role_meta: Option<&str>,
+    preamble: Option<&str>,
+) -> Option<String> {
+    let role = role_meta
+        .and_then(|meta| serde_json::from_str::<Value>(meta).ok())
+        .and_then(|meta| serde_json::from_value(meta.get("role")?.clone()).ok());
+    match (role, preamble) {
+        (Some(role), Some(preamble)) => Some(instructions(role, Some(preamble))),
+        (Some(_), None) => session_instructions(project_path, role_meta),
+        (None, preamble) => preamble.map(str::to_string),
+    }
+}
+
 /// `phase` is the task's phase before its claim, which is what says a coder is reworking or fixing
 /// CI: the claim itself always leaves `Spawning`. `inline` is false when the session already has
 /// the role prompt and protocol line as its system prompt.
@@ -634,6 +652,40 @@ The button is dead."
         assert_eq!(
             instructions(AgentRole::Reviewer, Some("")),
             REVIEWER_PROTOCOL
+        );
+    }
+
+    #[test]
+    fn a_reloaded_bot_task_keeps_its_bot_and_its_stage() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = dir.path().to_str().unwrap();
+        let bot = maestro_protocol::Bot {
+            id: "b".to_string(),
+            project_path: project.to_string(),
+            slug: "scout".to_string(),
+            name: "Scout".to_string(),
+            purpose: String::new(),
+            mascot: String::new(),
+            agent_id: "claude".to_string(),
+            model: None,
+            permission_mode: None,
+            effort: None,
+            created_at: String::new(),
+            title: "Bot".to_string(),
+            refuses_handoffs: false,
+        };
+        let coder = Some(r#"{"role":"Coder","profile_id":null}"#);
+        let preamble = crate::bot_memory::preamble(&bot, &[]);
+        let task = reload_instructions(project, coder, Some(&preamble)).unwrap();
+        assert!(task.starts_with("You are Scout"));
+        assert!(task.ends_with(COMPLETION_PROTOCOL));
+        assert_eq!(
+            reload_instructions(project, None, Some(&preamble)),
+            Some(preamble.clone())
+        );
+        assert_eq!(
+            reload_instructions(P, coder, None),
+            Some(COMPLETION_PROTOCOL.to_string())
         );
     }
 

@@ -95,6 +95,7 @@ pub(crate) fn running_project_sessions(
                 meta: project.meta.clone(),
                 can_reload: project.can_reload,
                 closed: false,
+                created_at: None,
                 live: None,
             };
             (crate::project_path::canonical_project_path(&project.project_path) == project_path)
@@ -523,13 +524,21 @@ pub(crate) async fn dispatch_message(
         | ServerRequest::GetWebhookSettings
         | ServerRequest::SetWebhookSettings(_)
         | ServerRequest::RollWebhookSecret(_)
-        | ServerRequest::ListWebhookDeliveries(_)) => match automation_store {
+        | ServerRequest::ListWebhookDeliveries(_)
+        | ServerRequest::ListBots(_)
+        | ServerRequest::SaveBot(_)
+        | ServerRequest::DeleteBot(_)
+        | ServerRequest::HandOff(_)
+        | ServerRequest::ListHandOffs(_)
+        | ServerRequest::CancelHandOff(_)
+        | ServerRequest::SetTaskBot(_)) => match automation_store {
             Some(store) => {
                 let spawner = crate::automation_runner::Spawner {
                     agents_with_spawn,
                     agent_connections,
                     stdout,
                     spawn_result_tx,
+                    project_store,
                 };
                 Box::pin(crate::automation_runner::answer(
                     store, request, sessions, spawner,
@@ -538,6 +547,139 @@ pub(crate) async fn dispatch_message(
             }
             None => {
                 let e = crate::automations::UNAVAILABLE.to_string();
+                reply(stdout, &error_response(e)).await
+            }
+        },
+
+        ServerRequest::AnswerAsk(request) => {
+            let response = match project_store {
+                Some(store) => {
+                    let spawner = crate::automation_runner::Spawner {
+                        agents_with_spawn,
+                        agent_connections,
+                        stdout,
+                        spawn_result_tx,
+                        project_store: Some(store),
+                    };
+                    Box::pin(crate::asks::answer(
+                        request,
+                        sessions,
+                        store,
+                        automation_store,
+                        spawner,
+                    ))
+                    .await
+                    .map(ServerResponse::AnswerAskOk)
+                }
+                None => Err(crate::project_store::UNAVAILABLE.to_string()),
+            };
+            reply(stdout, &response.unwrap_or_else(error_response)).await;
+        }
+
+        ServerRequest::ListSuggestions(request) => {
+            let response = match automation_store {
+                Some(store) => {
+                    let path = crate::project_path::canonical_project_path(&request.project_path);
+                    crate::look_around::list_open(&*store.lock().await, &path).map(|suggestions| {
+                        ServerResponse::ListSuggestionsOk(maestro_protocol::SuggestionList {
+                            suggestions,
+                        })
+                    })
+                }
+                None => Err(crate::automations::UNAVAILABLE.to_string()),
+            };
+            reply(stdout, &response.unwrap_or_else(error_response)).await;
+        }
+
+        ServerRequest::BotsSummary(request) => {
+            let read = async {
+                let (Some(automations), Some(projects)) = (automation_store, project_store) else {
+                    return Err(crate::automations::UNAVAILABLE.to_string());
+                };
+                let now = chrono::Local::now();
+                let mut summary = maestro_protocol::BotsSummary::default();
+                crate::bots_summary::from_automations(
+                    &*automations.lock().await,
+                    &mut summary,
+                    crate::bots_summary::midnight(now),
+                )?;
+                crate::bots_summary::from_projects(&*projects.lock().await, &mut summary, now)?;
+                crate::bots_summary::remembered(
+                    &mut summary,
+                    &now.format("%Y-%m-%d").to_string(),
+                    crate::bots_summary::midnight(now),
+                );
+                crate::bots_summary::finish(&mut summary, &request.project_paths);
+                Ok(ServerResponse::BotsSummaryOk(summary))
+            };
+            reply(stdout, &Box::pin(read).await.unwrap_or_else(error_response)).await;
+        }
+
+        ServerRequest::LastMemoryTidy(request) => {
+            let response = match automation_store {
+                Some(store) => crate::bots::get(&*store.lock().await, &request.bot_id).map(|bot| {
+                    ServerResponse::LastMemoryTidyOk(maestro_protocol::LastMemoryTidy {
+                        tidy: bot.and_then(|bot| {
+                            crate::memory_tidy::last(&crate::bots::home(
+                                &bot.project_path,
+                                &bot.slug,
+                            ))
+                        }),
+                    })
+                }),
+                None => Err(crate::automations::UNAVAILABLE.to_string()),
+            };
+            reply(stdout, &response.unwrap_or_else(error_response)).await;
+        }
+
+        ServerRequest::UndoMemoryTidy(request) => {
+            let response = match automation_store {
+                Some(store) => crate::bots::get(&*store.lock().await, &request.bot_id)
+                    .and_then(|bot| bot.ok_or_else(|| "This bot no longer exists".to_string()))
+                    .and_then(|bot| {
+                        crate::memory_tidy::undo(&crate::bots::home(&bot.project_path, &bot.slug))
+                    })
+                    .map(|()| ServerResponse::UndoMemoryTidyOk),
+                None => Err(crate::automations::UNAVAILABLE.to_string()),
+            };
+            reply(stdout, &response.unwrap_or_else(error_response)).await;
+        }
+
+        ServerRequest::DismissSuggestion(request) => {
+            let path = crate::project_path::canonical_project_path(&request.project_path);
+            let dismissed = match automation_store {
+                Some(store) => crate::look_around::claim(
+                    &*store.lock().await,
+                    &path,
+                    request.suggestion_id,
+                    maestro_protocol::SuggestionState::Dismissed,
+                ),
+                None => Err(crate::automations::UNAVAILABLE.to_string()),
+            };
+            let response = match dismissed {
+                Ok(_) => {
+                    crate::helpers::broadcast(stdout, crate::look_around::changed(path)).await;
+                    ServerResponse::DismissSuggestionOk
+                }
+                Err(e) => error_response(e),
+            };
+            reply(stdout, &response).await;
+        }
+
+        // Off the loop: making the task reads the project's settings and runs `git`.
+        ServerRequest::StartSuggestion(request) => match (project_store, automation_store) {
+            (Some(projects), Some(automations)) => {
+                let (projects, automations) = (Arc::clone(projects), Arc::clone(automations));
+                let out = Arc::clone(stdout);
+                answer_off_loop(stdout, async move {
+                    crate::look_around::start(&projects, &automations, request, &out)
+                        .await
+                        .map(ServerResponse::StartSuggestionOk)
+                        .unwrap_or_else(error_response)
+                });
+            }
+            _ => {
+                let e = crate::project_store::UNAVAILABLE.to_string();
                 reply(stdout, &error_response(e)).await
             }
         },
@@ -663,6 +805,7 @@ pub(crate) async fn dispatch_message(
             let stdout_task = Arc::clone(stdout);
             let agent_connections_task = Arc::clone(agent_connections);
             let spawn_result_tx = spawn_result_tx.clone();
+            let automation_store = automation_store.cloned();
             // Offload the blocking ACP operations to a separate task so the main loop
             // stays responsive to PermitResponse and other messages.
             tokio::spawn(async move {
@@ -680,13 +823,19 @@ pub(crate) async fn dispatch_message(
                     Some(h) => h,
                     None => return,
                 };
+                // A bot's Home chat, from "Talk to": its soul and memory open the session.
+                let (bot, preamble) =
+                    crate::bots::for_session(automation_store.as_ref(), req.meta.bot_id.as_deref())
+                        .await
+                        .unzip();
                 let result = create_session_on_connection(
                     &conn_handle,
                     req.session_id.clone(),
                     &req.agent_id,
                     &req.cwd,
                     &req.additional_directories,
-                    None,
+                    preamble.as_deref(),
+                    bot.as_ref().map(|bot| bot.id.as_str()),
                     &[],
                     Arc::clone(&stdout_task),
                 )
@@ -707,6 +856,19 @@ pub(crate) async fn dispatch_message(
                     }
                     Ok(r) => r,
                 };
+                // The bot's agent settings are where its session starts; the user can change them
+                // afterwards like any session's. Queued ahead of the first prompt, as a run's are.
+                if let Some(bot) = &bot {
+                    for command in crate::sessions::settings_commands(
+                        bot.model.clone(),
+                        bot.effort.clone(),
+                        bot.permission_mode.clone(),
+                        result.config_options.as_ref(),
+                        &[],
+                    ) {
+                        let _ = result.session.cmd_tx.send(command).await;
+                    }
+                }
                 let response = SpawnResponse {
                     session_id: req.session_id.clone(),
                     acp_session_id: Some(result.acp_session_id),
@@ -722,6 +884,8 @@ pub(crate) async fn dispatch_message(
                 result.session.agent_id = req.agent_id;
                 result.session.cwd = req.cwd;
                 result.session.additional_directories = req.additional_directories;
+                result.session.preamble =
+                    preamble.filter(|_| !conn_handle.capabilities.supports_system_prompt);
                 result.session.project =
                     req.project_path
                         .map(|project_path| crate::sessions::ProjectBinding {
@@ -740,11 +904,42 @@ pub(crate) async fn dispatch_message(
         }
 
         ServerRequest::Prompt(req) => {
-            if let Some(session) = sessions.get(&req.session_id) {
+            if let Some(session) = sessions.get_mut(&req.session_id) {
                 // The command loop shows the prompt in the transcript, as it does every prompt.
+                let mut preamble = session.preamble.take();
+                // Replies to the user's mentions of bots here, which the agent has not seen yet.
+                if let Some(store) = automation_store {
+                    match crate::handoffs::take_mentions(&*store.lock().await, &req.session_id) {
+                        Ok(Some((project_path, mentions))) => {
+                            preamble = Some(match preamble {
+                                Some(preamble) => format!("{preamble}\n\n{mentions}"),
+                                None => mentions,
+                            });
+                            crate::helpers::broadcast(
+                                stdout,
+                                crate::handoffs::changed(project_path),
+                            )
+                            .await;
+                        }
+                        Ok(None) => {}
+                        Err(e) => crate::helpers::send_diag(
+                            "warn",
+                            format!("[handoff] cannot read mention replies: {e}"),
+                        ),
+                    }
+                }
                 let cmd = match req.content {
-                    serde_json::Value::Array(blocks) => SessionCommand::PromptStructured(blocks),
-                    other => SessionCommand::Prompt(other.as_str().unwrap_or("").to_string()),
+                    serde_json::Value::Array(mut blocks) => {
+                        if let Some(preamble) = preamble {
+                            blocks
+                                .insert(0, serde_json::json!({ "type": "text", "text": preamble }));
+                        }
+                        SessionCommand::PromptStructured(blocks)
+                    }
+                    other => SessionCommand::Prompt(crate::automation_runner::with_preamble(
+                        preamble.as_deref(),
+                        other.as_str().unwrap_or("").to_string(),
+                    )),
                 };
                 // A user answering a blocked task's agent is what unblocks it.
                 if let (Some(store), Some(task)) =
@@ -929,6 +1124,7 @@ pub(crate) async fn dispatch_message(
                 agent_connections,
                 agents_with_spawn,
                 spawn_result_tx,
+                automation_store,
                 stdout,
             )
             .await;
@@ -1204,13 +1400,21 @@ pub(crate) async fn dispatch_message(
                 if let Some(store) = project_store {
                     summaries.project_store(&*store.lock().await)?;
                 }
-                let running_runs = match automation_store {
+                let mut bot_questions = 0;
+                if let Some(store) = project_store {
+                    bot_questions = crate::bots_summary::open_questions(&*store.lock().await)?;
+                }
+                let (running_runs, bots, bot_suggestions) = match automation_store {
                     Some(store) => {
                         let conn = store.lock().await;
                         summaries.automations(&conn)?;
-                        crate::automations::count_running(&conn)
+                        (
+                            crate::automations::count_running(&conn),
+                            crate::bots_summary::all_bots(&conn)?,
+                            crate::bots_summary::open_suggestions(&conn)?,
+                        )
                     }
-                    None => 0,
+                    None => (0, Vec::new(), 0),
                 };
                 summaries.sessions(sessions).await;
                 let locks = stdout
@@ -1219,7 +1423,11 @@ pub(crate) async fn dispatch_message(
                     .list_projects(summaries.lock_query())
                     .await;
                 summaries.locks(locks);
-                Ok::<_, String>((summaries.into_vec(), running_runs))
+                Ok::<_, String>((
+                    summaries.into_vec(),
+                    running_runs,
+                    (bots, bot_questions, bot_suggestions),
+                ))
             })
             .await;
             let live_sessions = sessions.len();
@@ -1227,13 +1435,16 @@ pub(crate) async fn dispatch_message(
             // `autostart::current` runs systemctl and crontab, which do not belong on the loop.
             tokio::spawn(async move {
                 let response = match read {
-                    Ok((projects, running_runs)) => {
+                    Ok((projects, running_runs, (bots, bot_questions, bot_suggestions))) => {
                         let autostart = tokio::task::spawn_blocking(crate::autostart::current)
                             .await
                             .unwrap_or(None);
                         ServerResponse::HomeSummaryOk(maestro_protocol::HomeSummaryResponse {
                             status: server_status(live_sessions, running_runs, autostart),
                             projects,
+                            bots,
+                            bot_questions,
+                            bot_suggestions,
                         })
                     }
                     Err(e) => error_response(e),
@@ -1301,6 +1512,7 @@ pub(crate) async fn dispatch_message(
         | ServerRequest::SetLoopChecks(_)
         | ServerRequest::TickLoopCheck(_)
         | ServerRequest::ListLoopIterations(_)
+        | ServerRequest::ListAsks(_)
         | ServerRequest::ListPrompts(_)
         | ServerRequest::GetPrompt(_)
         | ServerRequest::CreatePrompt(_)

@@ -72,6 +72,14 @@ pub async fn answer(
             }
             Ok((ServerResponse::CloseProjectSessionOk, Vec::new()))
         }
+        ServerRequest::ListAsks(request) => {
+            let project_path = canonical_project_path(&request.project_path);
+            let asks = crate::asks::list(&*store.lock().await, &project_path, request.open_only)?;
+            Ok((
+                ServerResponse::ListAsksOk(maestro_protocol::AskList { asks }),
+                Vec::new(),
+            ))
+        }
         request @ (ServerRequest::ListPrompts(_)
         | ServerRequest::GetPrompt(_)
         | ServerRequest::CreatePrompt(_)
@@ -174,6 +182,7 @@ const MIGRATIONS: &[&str] = &[
     crate::task_store::loops::V14_LOOP_STEPS,
     crate::agent_gate::V15_AGENT_SETTINGS,
     crate::session_title::V16_SESSION_TITLES,
+    crate::asks::V17_BOTS,
 ];
 
 /// Open, or create, the daemon's project database.
@@ -299,6 +308,7 @@ pub fn upsert(conn: &Connection, started: &Started, now: DateTime<Utc>) -> Resul
         "branch_name",
         "role",
         "session_start_sha",
+        "bot_id",
         "name_origin",
     ]
     .map(|column| {
@@ -321,8 +331,8 @@ pub fn upsert(conn: &Connection, started: &Started, now: DateTime<Utc>) -> Resul
     let sql = format!(
         "INSERT INTO sessions (agent_id, acp_session_id, project_path, cwd, session_name, task_id,
                                task_name, branch_name, role, session_start_sha, can_reload,
-                               session_id, created_at, name_origin, closed_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, NULL)
+                               session_id, created_at, name_origin, closed_at, bot_id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, NULL, ?15)
          ON CONFLICT(agent_id, acp_session_id) DO UPDATE SET
              project_path      = excluded.project_path,
              cwd               = excluded.cwd,
@@ -351,6 +361,7 @@ pub fn upsert(conn: &Connection, started: &Started, now: DateTime<Utc>) -> Resul
             started.session_id,
             now.to_rfc3339(),
             meta.name_origin.map(crate::session_title::origin_text),
+            meta.bot_id,
         ],
     )
     .map(|_| true)
@@ -434,6 +445,18 @@ pub fn turn_was_active(conn: &Connection, agent_id: &str, acp_session_id: &str) 
     .unwrap_or(false)
 }
 
+/// The bot a stored conversation runs as, for a load that does not say: reopening one from history
+/// or from a run knows only the agent's ids, and the bot's soul and memory still have to come back.
+pub fn bot_of(conn: &Connection, agent_id: &str, acp_session_id: &str) -> Option<String> {
+    conn.query_row(
+        "SELECT bot_id FROM sessions WHERE agent_id = ?1 AND acp_session_id = ?2",
+        params![agent_id, acp_session_id],
+        |row| row.get(0),
+    )
+    .ok()
+    .flatten()
+}
+
 /// Every live session at once, for a daemon that is stopping or has just started.
 pub fn all_dormant(conn: &Connection, now: DateTime<Utc>) -> Result<(), String> {
     run(
@@ -510,8 +533,8 @@ pub fn list(
     let mut statement = conn
         .prepare(
             "SELECT agent_id, acp_session_id, cwd, session_name, task_id, task_name, branch_name,
-                    session_start_sha, role, can_reload, closed_at IS NOT NULL, session_id,
-                    name_origin, NULLIF(suggested_title, session_name)
+                    session_start_sha, role, can_reload, closed_at IS NOT NULL, session_id, bot_id,
+                    created_at, name_origin, NULLIF(suggested_title, session_name)
              FROM sessions
              WHERE project_path = ?1 AND (?2 OR closed_at IS NULL)
              ORDER BY created_at, rowid",
@@ -531,14 +554,16 @@ pub fn list(
                         branch_name: row.get(6)?,
                         session_start_sha: row.get(7)?,
                         role: row.get(8)?,
+                        bot_id: row.get(12)?,
                         name_origin: row
-                            .get::<_, Option<String>>(12)?
+                            .get::<_, Option<String>>(14)?
                             .as_deref()
                             .and_then(crate::session_title::parse_origin),
-                        suggested_title: row.get(13)?,
+                        suggested_title: row.get(15)?,
                     },
                     can_reload: row.get(9)?,
                     closed: row.get(10)?,
+                    created_at: row.get(13)?,
                     live: None,
                 },
                 row.get(11)?,
@@ -804,6 +829,8 @@ mod tests {
     fn cancel_closes_and_a_later_load_reopens() {
         let conn = store();
         start(&conn, "a", "/p", &full_meta(), true, "live-1");
+        let created = only(&conn).0.created_at;
+        assert!(created.is_some());
 
         close(&conn, "live-1", None, Utc::now() - Duration::seconds(1)).expect("close");
         let (session, session_id) = only(&conn);
@@ -815,6 +842,7 @@ mod tests {
         let (session, session_id) = only(&conn);
         assert!(!session.closed);
         assert_eq!(session_id.as_deref(), Some("live-2"));
+        assert_eq!(session.created_at, created, "a reload keeps when it began");
     }
 
     #[test]

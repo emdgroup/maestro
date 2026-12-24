@@ -1,0 +1,311 @@
+/* A bot's moods. The face is drawn in `botFace.ts`; `data-mood` on its tile picks the motion. */
+
+.bf {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+/* Stalks, hats and the propeller stand on the page itself, so they take its text colour. */
+.dark .bf {
+  --bf-ink: var(--foreground);
+}
+/* Only the moving parts: a part placed with a transform attribute is placed in user space. */
+.bf [class] {
+  transform-box: fill-box;
+}
+.bf-body {
+  transform-origin: 50% 100%;
+}
+.bf-blink {
+  transform-origin: 50% 50%;
+  animation: bf-blink 4.6s infinite;
+}
+@keyframes bf-blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+
+/* Idle: asleep, breathing, z's drifting up. Awake is idle with its eyes open, while selected. */
+[data-mood="idle"] .bf-body,
+[data-mood="awake"] .bf-body {
+  animation: bf-breathe 3.6s ease-in-out infinite;
+}
+@keyframes bf-breathe {
+  50% {
+    transform: scale(1.025, 0.965);
+  }
+}
+.bf-z {
+  opacity: 0;
+  animation: bf-z 3s ease-out infinite;
+}
+.bf-z2 {
+  animation-delay: 1.5s;
+}
+@keyframes bf-z {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.7);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(2px, -3px) scale(1);
+  }
+}
+
+/* Working: bobbing, eyes going over the work, the head piece busy. */
+[data-mood="working"] .bf-body {
+  animation: bf-bob 0.5s ease-in-out infinite alternate;
+}
+@keyframes bf-bob {
+  to {
+    transform: translateY(-0.8px);
+  }
+}
+[data-mood="working"] .bf-look {
+  animation: bf-scan 1.6s ease-in-out infinite;
+}
+@keyframes bf-scan {
+  0%,
+  100% {
+    transform: translateX(-0.7px);
+  }
+  50% {
+    transform: translateX(0.7px);
+  }
+}
+[data-mood="working"] .bf-glow,
+[data-mood="thinking"] .bf-glow {
+  animation: bf-glow 0.8s ease-in-out infinite alternate;
+}
+@keyframes bf-glow {
+  to {
+    opacity: 0.45;
+  }
+}
+.bf-prop {
+  transform-origin: 50% 50%;
+}
+[data-mood="working"] .bf-prop,
+[data-mood="done"] .bf-prop {
+  animation: bf-prop 0.3s linear infinite;
+}
+[data-mood="thinking"] .bf-prop {
+  animation: bf-prop 1.2s linear infinite;
+}
+[data-mood="waiting"] .bf-prop {
+  animation: bf-prop 0.6s linear infinite;
+}
+@keyframes bf-prop {
+  50% {
+    transform: scaleX(0.15);
+  }
+}
+
+/* Thinking: head tilting, eyes up, a thought forming. */
+[data-mood="thinking"] .bf-body {
+  animation: bf-tilt 3s ease-in-out infinite;
+}
+@keyframes bf-tilt {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+.bf-d {
+  animation: bf-dot 1.5s infinite;
+}
+.bf-d2 {
+  animation-delay: 0.2s;
+}
+.bf-d3 {
+  animation-delay: 0.4s;
+}
+@keyframes bf-dot {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+/* Waiting on the user: hopping, the head piece perking up. */
+[data-mood="waiting"] .bf-body {
+  animation: bf-hop 1.8s ease-in-out infinite;
+}
+@keyframes bf-hop {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  68% {
+    transform: translateY(0) scale(1.06, 0.92);
+  }
+  78% {
+    transform: translateY(-2.2px) scale(0.96, 1.05);
+  }
+  88% {
+    transform: translateY(0) scale(1.03, 0.97);
+  }
+}
+
+/* Done: happy eyes, swaying, sparkles. */
+[data-mood="done"] .bf-body {
+  animation: bf-sway 2.4s ease-in-out infinite;
+}
+@keyframes bf-sway {
+  0%,
+  100% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(5deg);
+  }
+}
+.bf-tw {
+  transform-origin: 50% 50%;
+  animation: bf-tw 1.6s ease-in-out infinite;
+}
+.bf-tw2 {
+  animation-delay: 0.8s;
+}
+@keyframes bf-tw {
+  0%,
+  100% {
+    transform: scale(0.3);
+    opacity: 0.3;
+  }
+  50% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* Failed: greyed, slumped, a tear running. */
+/* The face greys, the tile keeps its colour. */
+[data-mood="failed"] .bf {
+  filter: saturate(0.45);
+}
+[data-mood="failed"] .bf-body {
+  animation: bf-slump 2.6s ease-in-out infinite;
+}
+@keyframes bf-slump {
+  0%,
+  100% {
+    transform: translateY(0.6px) rotate(-5deg);
+  }
+  50% {
+    transform: translateY(0.9px) rotate(-6.5deg);
+  }
+}
+.bf-tear {
+  animation: bf-tear 2s ease-in infinite;
+}
+@keyframes bf-tear {
+  0% {
+    opacity: 0;
+    transform: translateY(-1px);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* The head piece: busy at work, leaning while thinking, perking up when it needs the user.
+   Ears and horns also twitch on their own. */
+.bf-top,
+.bf-ear {
+  transform-origin: 50% 100%;
+}
+[data-mood="working"] .bf-top {
+  animation: bf-top-work 0.5s ease-in-out infinite alternate;
+}
+@keyframes bf-top-work {
+  from {
+    transform: rotate(-5deg);
+  }
+  to {
+    transform: rotate(5deg);
+  }
+}
+[data-mood="working"] .bf-ear {
+  animation: bf-ear-twitch 1.4s ease-in-out infinite;
+}
+@keyframes bf-ear-twitch {
+  0%,
+  70%,
+  100% {
+    transform: rotate(0);
+  }
+  80% {
+    transform: rotate(-12deg);
+  }
+  90% {
+    transform: rotate(6deg);
+  }
+}
+[data-mood="thinking"] .bf-top {
+  animation: bf-top-think 3s ease-in-out infinite;
+}
+@keyframes bf-top-think {
+  0%,
+  100% {
+    transform: rotate(-9deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+[data-mood="waiting"] .bf-top {
+  animation: bf-top-wait 1.8s ease-in-out infinite;
+}
+@keyframes bf-top-wait {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+  }
+  74% {
+    transform: translateY(-1.6px) scaleY(1.12);
+  }
+  86% {
+    transform: translateY(0.3px) scaleY(0.95);
+  }
+}
+[data-mood="waiting"] .bf-glow {
+  animation: bf-glow 0.4s ease-in-out infinite alternate;
+}
+.bf-blush {
+  animation: bf-blush 0.6s ease-out;
+}
+@keyframes bf-blush {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bf,
+  .bf * {
+    animation: none !important;
+  }
+}

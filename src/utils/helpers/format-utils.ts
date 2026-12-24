@@ -156,3 +156,20 @@ export function formatCost(amount: number, currency = "USD"): string {
     return `${amount.toFixed(2)} ${currency}`;
   }
 }
+
+/** "today at 09:00", "tomorrow at 09:00", "Monday at 09:00". */
+export function describeNextRun(next: Date, now: Date): string {
+  const time = next.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  const days = Math.round(
+    (new Date(next).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86_400_000,
+  );
+  if (days === 0) return `today at ${time}`;
+  if (days === 1) return `tomorrow at ${time}`;
+  if (days < 7) return `${next.toLocaleDateString([], { weekday: "long" })} at ${time}`;
+  return `${next.toLocaleDateString([], { day: "numeric", month: "short" })} at ${time}`;
+}
+
+/** The zone a schedule is read in by default: the one the user is sitting in. */
+export function localTimezone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+}

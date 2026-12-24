@@ -3,6 +3,7 @@ import { Fragment, useEffect } from "react";
 import {
   LayoutDashboard,
   Bot,
+  BotMessageSquare,
   SquarePlay,
   FileDiff,
   ScrollText,
@@ -21,7 +22,8 @@ import { Popover, PopoverTrigger } from "@/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
 import type { SidePanelTab, TabKind } from "./useSidePanelTabs";
 
-const KIND_ICON: Record<TabKind, React.ElementType> = {
+export const KIND_ICON: Record<TabKind, React.ElementType> = {
+  bot: BotMessageSquare,
   overview: LayoutDashboard,
   plan: ScrollText,
   subagents: Bot,

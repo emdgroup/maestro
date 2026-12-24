@@ -1,7 +1,13 @@
 import { useCallback, useEffect } from "react";
 import { join, tempDir } from "@tauri-apps/api/path";
 import { open as openDirPicker } from "@tauri-apps/plugin-dialog";
-import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import {
+  useQuery,
+  useQueries,
+  useMutation,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { connectionKeyStr } from "@/lib/connection-utils";
 import { api } from "@/lib/tauri-utils";
@@ -75,6 +81,23 @@ export function useConnectionFileQuery(
     enabled: !!path,
     staleTime: 10_000,
     refetchInterval: options?.refetchInterval,
+  });
+}
+
+/** Several text files at once, as `useConnectionFileQuery` reads one. A missing file reads as `""`. */
+export function useConnectionFilesQuery(
+  connection: ConnectionKey,
+  paths: string[],
+  refetchInterval?: RefetchInterval,
+) {
+  return useQueries({
+    queries: paths.map((path) => ({
+      queryKey: connectionQueryKeys.file(connection, path, false),
+      queryFn: () => api.readFile(connection, path),
+      staleTime: 10_000,
+      refetchInterval,
+    })),
+    combine: (results) => results.map((r) => (r.isError ? "" : (r.data ?? null))),
   });
 }
 

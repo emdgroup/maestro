@@ -46,3 +46,28 @@ describe("opening files in the side panel", () => {
     expect(filesTabs(r)).toHaveLength(1);
   });
 });
+
+describe("a bot's session", () => {
+  it("leads with the Bot tab, opened once its row says it is a bot's", () => {
+    const r = renderHook(
+      ({ isBot }) =>
+        useSidePanelTabs({
+          isBot,
+          hasPlan: false,
+          canvasMap: new Map(),
+          hasArtifacts: false,
+          changedFilesCount: null,
+        }),
+      { initialProps: { isBot: false } },
+    );
+    expect(r.result.current.activeTabId).toBe("overview");
+
+    r.rerender({ isBot: true });
+    expect(r.result.current.tabs.map((t) => t.kind)).toEqual(["bot", "overview"]);
+    expect(r.result.current.activeTabId).toBe("bot");
+
+    act(() => r.result.current.setActiveTabId("overview"));
+    r.rerender({ isBot: true });
+    expect(r.result.current.activeTabId).toBe("overview");
+  });
+});

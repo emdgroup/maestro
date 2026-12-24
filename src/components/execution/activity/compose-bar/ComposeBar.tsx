@@ -31,6 +31,7 @@ import { AddMenu } from "./AddMenu";
 import { MentionSuggestionsPanel } from "./MentionSuggestionsPanel";
 import { CommandSuggestionsPanel } from "./CommandSuggestionsPanel";
 import { basename } from "@/lib/path-utils";
+import type { Bot } from "@/types/bindings";
 
 /** Share of its bounds the input may grow to before it scrolls internally. */
 const MAX_HEIGHT_RATIO = 0.75;
@@ -92,6 +93,13 @@ interface ComposeBarProps {
   variant?: "centered" | "docked";
   onContentChange?: (width: number | null) => void;
   ref?: React.Ref<ComposeBarHandle>;
+  /** Bots the `@` popup offers above the files. */
+  bots?: Bot[];
+  /**
+   * Hands the whole message to each bot mentioned in it. A message that mentions a bot is the
+   * bots' alone: the session's agent never sees it.
+   */
+  onMentionBots?: (bots: Bot[], brief: string) => void;
 }
 
 export function ComposeBar({
@@ -110,6 +118,8 @@ export function ComposeBar({
   variant = "docked",
   onContentChange,
   ref,
+  bots,
+  onMentionBots,
 }: ComposeBarProps) {
   const blocked = isProcessing;
   const [value, setValue] = useState("");
@@ -150,7 +160,8 @@ export function ComposeBar({
   // the card in the sent message failed with "cannot find the file specified".
   const { data: sessionMeta } = useAcpSessionMeta(sessionId ?? null);
 
-  const mentionAC = useMentionAutocomplete({ sessionId });
+  const mentionAC = useMentionAutocomplete({ sessionId, bots });
+  const [botMentions, setBotMentions] = useState<Bot[]>([]);
   const commandAC = useCommandAutocomplete({ commands });
   const attach = useAttachments({ promptCapabilities, sessionId });
   const panelPos = usePanelPositioner(
@@ -185,6 +196,7 @@ export function ComposeBar({
 
   const resetForm = useCallback(() => {
     setValue("");
+    setBotMentions([]);
     mentionAC.reset();
     commandAC.reset();
     attach.reset();
@@ -197,7 +209,7 @@ export function ComposeBar({
       const newMention = { id: crypto.randomUUID(), displayName: basename(filePath), filePath };
       const before = value.slice(0, mentionAC.mentionTriggerOffset);
       const after = value.slice(textareaRef.current?.selectionStart ?? value.length);
-      const insertion = `@${basename} `;
+      const insertion = `@${newMention.displayName} `;
       const newValue = `${before}${insertion}${after.trimStart()}`;
       flushSync(() => {
         setValue(newValue);
@@ -213,6 +225,26 @@ export function ComposeBar({
       }
     },
     [value, mentionAC, commandAC],
+  );
+
+  const selectBot = useCallback(
+    (bot: Bot) => {
+      const before = value.slice(0, mentionAC.mentionTriggerOffset);
+      const after = value.slice(textareaRef.current?.selectionStart ?? value.length);
+      const insertion = `@${bot.name} `;
+      flushSync(() => {
+        setValue(`${before}${insertion}${after.trimStart()}`);
+        setBotMentions((prev) => (prev.some((b) => b.id === bot.id) ? prev : [...prev, bot]));
+        mentionAC.closeMentions();
+      });
+      if (textareaRef.current) {
+        textareaRef.current.focus();
+        const cursorPos = before.length + insertion.length;
+        textareaRef.current.setSelectionRange(cursorPos, cursorPos);
+        autoGrow(textareaRef.current);
+      }
+    },
+    [value, mentionAC],
   );
 
   const selectCommand = useCallback(
@@ -239,6 +271,12 @@ export function ComposeBar({
   const handleSend = useCallback(async () => {
     const trimmed = value.trim();
     if (!trimmed || isSending) return;
+
+    if (botMentions.length > 0 && onMentionBots) {
+      onMentionBots(botMentions, trimmed);
+      resetForm();
+      return;
+    }
 
     const { mentions } = mentionAC;
     const { attachments } = attach;
@@ -331,6 +369,8 @@ export function ComposeBar({
   }, [
     value,
     isSending,
+    botMentions,
+    onMentionBots,
     mentionAC,
     attach,
     sessionId,
@@ -351,7 +391,7 @@ export function ComposeBar({
       onConfigChange(modeOption.id, modeOption.options[next].value);
       return;
     }
-    if (mentionAC.handleKeyDown(e, selectMention)) return;
+    if (mentionAC.handleKeyDown(e, selectMention, selectBot)) return;
     if (commandAC.handleKeyDown(e, selectCommand)) return;
     if (e.key === "Escape" && isProcessing) {
       e.preventDefault();
@@ -382,6 +422,7 @@ export function ComposeBar({
     setValue(newValue);
     if (sendError) setSendError(null);
     mentionAC.setMentions((prev) => prev.filter((m) => newValue.includes(`@${m.displayName}`)));
+    setBotMentions((prev) => prev.filter((bot) => newValue.includes(`@${bot.name}`)));
     const commandDetected = commandAC.onInputChange(newValue, cursor);
     if (commandDetected) mentionAC.closeMentions();
     else mentionAC.onInputChange(newValue, cursor);
@@ -410,6 +451,8 @@ export function ComposeBar({
         }}
       />
       <MentionSuggestionsPanel
+        bots={mentionAC.botSuggestions}
+        onSelectBot={selectBot}
         suggestions={mentionAC.mentionSuggestions}
         highlight={mentionAC.mentionHighlight}
         panelPos={mentionAC.showMentions ? panelPos : null}

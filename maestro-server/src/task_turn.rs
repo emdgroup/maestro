@@ -166,10 +166,14 @@ pub(crate) async fn resolve(
     // A window-loaded session's binding holds the app's spelling of the path.
     let project_path = &crate::project_path::canonical_project_path(project_path);
     let is_git_repo = crate::worktree::is_repository(project_path).await;
-    let (task, worktree) = {
+    let (task, worktree, asked) = {
         let conn = store.lock().await;
         match crate::task_store::get(&conn, project_path, task_id) {
-            Ok(Some(task)) => (task, task_worktree(&conn, project_path, task_id)),
+            Ok(Some(task)) => (
+                task,
+                task_worktree(&conn, project_path, task_id),
+                crate::asks::open_for_task(&conn, project_path, task_id),
+            ),
             Ok(None) => return (None, pushes),
             Err(e) => {
                 send_diag("warn", format!("[task] cannot read task {task_id}: {e}"));
@@ -208,6 +212,13 @@ pub(crate) async fn resolve(
         return (None, pushes);
     }
 
+    // A bot runs its task whole, so the end of its turn is the end of the work: no marker is
+    // needed, and a turn that changed nothing closes the task as Done rather than waiting on the
+    // user as a coder that stopped early would.
+    let facts = TurnFacts {
+        declared_complete: facts.declared_complete || task.bot_id.is_some(),
+        ..facts
+    };
     let has_changes = if !facts.user_interrupted
         && writes(task.phase)
         && is_git_repo
@@ -223,13 +234,23 @@ pub(crate) async fn resolve(
         &facts,
         is_git_repo,
         has_changes,
-        maestro_protocol::profiles::reviewer_should_run(
-            task.review_rounds,
-            task.profile_overrides.as_deref(),
-            &crate::profiles::read_profiles(project_path),
-        ),
+        // A bot's task has no self review: the bot runs it, and the user approves it.
+        task.bot_id.is_none()
+            && maestro_protocol::profiles::reviewer_should_run(
+                task.review_rounds,
+                task.profile_overrides.as_deref(),
+                &crate::profiles::read_profiles(project_path),
+            ),
     );
 
+    // A question left for the user keeps the task open, done or not: it waits on the answer, which
+    // goes back to the session that asked.
+    let resolution = match resolution {
+        Resolution::End(TurnEnding::Completed { .. }) if asked => {
+            Resolution::End(TurnEnding::Stalled)
+        }
+        resolution => resolution,
+    };
     let written = match resolution {
         Resolution::Ignore => return (None, pushes),
         Resolution::PushCiFix => {

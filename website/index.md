@@ -41,6 +41,9 @@ features:
   - title: Automations
     details: Agents run on a schedule, from a webhook or on demand, even with no window open.
     link: /guide/collections#automations
+  - title: Bots
+    details: Named agents with a memory and a purpose, that do their jobs and suggest what to do next.
+    link: /guide/bots
   - title: Any ACP agent
     details: Claude Code, Codex, Gemini CLI, Copilot, Cursor, OpenCode and more, or your own.
     link: /guide/custom-agents

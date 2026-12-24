@@ -27,7 +27,7 @@ import { CronEditor } from "./cron/CronEditor";
 import { WebhookSection } from "./WebhookSection";
 import { describeExpression } from "./cron/describe";
 import { DEFAULT_CRON } from "./cron/templates";
-import { localTimezone } from "./schedule";
+import { localTimezone } from "@/lib/format-utils";
 import type {
   Automation,
   ConnectionKey,
@@ -174,14 +174,18 @@ function TriggerSection({
 }) {
   const trigger = triggerOf(automation);
   const [lastCron, setLastCron] = useState(automation.cron);
+  const [lastCheck, setLastCheck] = useState(automation.check);
   const { data: server } = useBackgroundServerQuery(connection);
 
   const choose = (next: Trigger) => {
     if (automation.cron != null) setLastCron(automation.cron);
+    if (automation.check != null) setLastCheck(automation.check);
     onChange({
       // Starting a schedule with nothing remembered lands somewhere valid rather than on five
       // stars, which is a schedule that fires every minute.
       cron: next === "schedule" ? (lastCron ?? DEFAULT_CRON) : null,
+      // Only a scheduled run is checked, so the check goes with the schedule.
+      check: next === "schedule" ? lastCheck : null,
       webhook_enabled: next === "webhook",
     });
   };
@@ -225,6 +229,23 @@ function TriggerSection({
             It runs in the background whether or not Maestro is open, but a time that passes while
             that machine is off is skipped rather than caught up.
           </p>
+          {!template && (
+            <label className="block space-y-1">
+              <span className="field-label">Only run when</span>
+              <Input
+                value={automation.check ?? ""}
+                onChange={(e) => onChange({ check: e.target.value || null })}
+                placeholder={`gh pr list --search "status:failure" --json number,title --jq '.[]'`}
+                className="h-8 font-mono text-xs"
+                aria-label="Command that decides whether a scheduled run starts"
+              />
+              <span className="block text-[11px] text-muted-foreground/70">
+                Optional. A command run in the project first, within 60 seconds. Exit 0 starts the
+                run and passes on what the command printed; any other exit, or the same output as
+                the last run started with, skips it.
+              </span>
+            </label>
+          )}
         </>
       )}
 
@@ -358,7 +379,9 @@ export function AutomationEditorDialog({
       <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            {template ? "Edit template" : editing ? "Edit automation" : "New automation"}
+            {template
+              ? "Edit template"
+              : `${editing ? "Edit" : "New"} ${draft.bot_id ? "job" : "automation"}`}
           </DialogTitle>
           <DialogDescription>
             {template

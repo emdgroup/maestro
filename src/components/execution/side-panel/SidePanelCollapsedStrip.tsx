@@ -1,31 +1,9 @@
-import {
-  LayoutDashboard,
-  Bot,
-  SquarePlay,
-  FileDiff,
-  ScrollText,
-  Paperclip,
-  FileText,
-  Terminal,
-  ChevronLeft,
-  Maximize2,
-  Plus,
-} from "lucide-react";
+import { ChevronLeft, Maximize2, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverTrigger } from "@/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
-import type { SidePanelTab, TabKind } from "./useSidePanelTabs";
-
-const KIND_ICON: Record<TabKind, React.ElementType> = {
-  overview: LayoutDashboard,
-  plan: ScrollText,
-  subagents: Bot,
-  canvas: SquarePlay,
-  review: FileDiff,
-  artifacts: Paperclip,
-  files: FileText,
-  terminal: Terminal,
-};
+import type { SidePanelTab } from "./useSidePanelTabs";
+import { KIND_ICON } from "./SidePanelTabBar";
 
 interface SidePanelCollapsedStripProps {
   tabs: SidePanelTab[];

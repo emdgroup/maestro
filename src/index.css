@@ -441,6 +441,11 @@
   pointer-events: auto;
   transition: opacity 0.15s 0.1s;
 }
+/* A bot's card keeps only its avatar on the folded rail, like a row. */
+.session-sidebar[data-state="collapsed"]:not(:hover) .bot-card {
+  border-color: transparent;
+  background: transparent;
+}
 /* Row geometry is identical collapsed and expanded, so hover-expanding never
    shifts an avatar: the avatar column is exactly the collapsed rail width. */
 /* Fixed, not min-height: while the rail animates, the text column is squeezed
@@ -494,6 +499,23 @@
   box-shadow:
     inset 0 1px 0 color-mix(in oklab, white 22%, transparent),
     0 2px 8px color-mix(in oklab, black 20%, transparent);
+}
+
+/* The selected row's pill in the session and bot lists. In light mode the backdrop is nearly white
+   low in the window, where the pill's white fill cannot be seen, so a rim and a deeper shadow draw
+   its shape there. The fill stays translucent, with the backdrop frosted through it. */
+:root:not(.dark) .glass-pill-raised {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in oklab, white 50%, transparent),
+    color-mix(in oklab, white 30%, transparent)
+  );
+  box-shadow:
+    inset 0 1px 0 white,
+    inset 0 0 0 1px color-mix(in oklab, white 60%, transparent),
+    inset 0 -2px 3px color-mix(in oklab, var(--foreground) 10%, transparent),
+    0 1px 2px color-mix(in oklab, var(--foreground) 16%, transparent),
+    0 4px 12px -2px color-mix(in oklab, var(--foreground) 22%, transparent);
 }
 
 .pr-avatar-col {

@@ -26,7 +26,7 @@ use crate::worktree::git;
 
 mod commit;
 mod seal;
-mod shell;
+pub(crate) mod shell;
 
 use commit::commit;
 use seal::remove_sealed;

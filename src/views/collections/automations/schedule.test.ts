@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { describeNextRun, describeSchedule } from "./schedule";
+import { describeSchedule } from "./schedule";
+import { describeNextRun } from "@/lib/format-utils";
 
 describe("describeSchedule", () => {
   it("says what the row's schedule means, in the editor's words", () => {

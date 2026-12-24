@@ -1,9 +1,12 @@
 import {
+  AtSign,
+  BellRing,
   CalendarClock,
   CornerDownRight,
   FolderGit2,
   MessageCircleQuestion,
   Play,
+  Reply,
   Trash2,
   Webhook,
 } from "lucide-react";
@@ -11,7 +14,9 @@ import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 import { Button } from "@/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { relativeAge } from "@/lib/format-utils";
+import { formatTimeOfDay, relativeAge } from "@/lib/format-utils";
+import { useOpenAgentGateMutation } from "@/services/loop.service";
+import { useSelectedProject } from "@/store/projectStore";
 import { TRIGGER_LABEL, keptWorkspace, runDuration, waitDuration, type RunEntry } from "./runs";
 import type { RunTrigger, WebhookDelivery } from "@/types/bindings";
 import { OUTCOME } from "./deliveries";
@@ -32,7 +37,32 @@ const TRIGGER_ICON: Record<RunTrigger, typeof Play> = {
   schedule: CalendarClock,
   manual: Play,
   webhook: Webhook,
+  answer: MessageCircleQuestion,
+  wake: BellRing,
+  handoff: AtSign,
+  reply: Reply,
 };
+
+/** Open the agent's usage-limit gate now, so this run and every other waiting on it start. */
+export function TryNow({ agentId }: { agentId: string | null | undefined }) {
+  const projectId = useSelectedProject()?.id;
+  const open = useOpenAgentGateMutation();
+  if (projectId == null || !agentId) return null;
+  return (
+    <Button
+      variant="ghost"
+      size="xs"
+      disabled={open.isPending}
+      onClick={(event: MouseEvent) => {
+        event.stopPropagation();
+        open.mutate({ projectId, agentId });
+      }}
+      className="h-5 shrink-0 border border-accent px-1.5 text-[10px] text-accent hover:bg-accent/10 hover:text-accent"
+    >
+      Try now
+    </Button>
+  );
+}
 
 export function TriggerIcon({ trigger }: { trigger: RunTrigger }) {
   const Icon = TRIGGER_ICON[trigger];
@@ -58,6 +88,18 @@ function Outcome({ entry, now }: { entry: RunEntry; now: number }) {
     return (
       <span className="min-w-0 flex-1 truncate text-amber-600">
         waiting on you for {waitDuration(entry, now)}
+      </span>
+    );
+  }
+  if (state === "gated") {
+    return (
+      <span
+        className="min-w-0 flex-1 truncate text-accent"
+        title="Its agent's usage limit is spent. The run starts when it resets."
+      >
+        {run.gated_until
+          ? `waits until ${formatTimeOfDay(run.gated_until)}`
+          : "waits for its agent"}
       </span>
     );
   }
@@ -110,9 +152,12 @@ export function RunCard({
 }) {
   const { run, state } = entry;
   const live = state === "running" || state === "awaiting";
+  const gated = state === "gated";
   const kept = keptWorkspace(run);
 
-  const action = live ? (
+  const action = gated ? (
+    <TryNow agentId={run.agent_id} />
+  ) : live ? (
     entry.live && (
       <Button
         variant="ghost"
@@ -165,7 +210,7 @@ export function RunCard({
   );
 
   // Only a finished run opens anything; a live one's way in is its button.
-  const showable = !live;
+  const showable = !live && !gated;
   const interactive = showable
     ? {
         role: "button" as const,

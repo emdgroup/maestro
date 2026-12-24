@@ -37,6 +37,10 @@ import { useOpenProject } from "@/components/home/useOpenProject";
 import { zoomIntoProject } from "@/components/layout/project-transition/projectTransition";
 import { UsageTile } from "@/views/usage/UsageTile";
 import { UsageView } from "@/views/usage/UsageView";
+import { BotsDashboard } from "@/views/bots/BotsDashboard";
+import { useNavigationStore, type NavigationTarget } from "@/store/navigationStore";
+import { getSelectedProject } from "@/store/projectStore";
+import { connectionKeyStr } from "@/lib/connection-utils";
 
 const LOCAL: ConnectionKey = { type: "local" };
 const VIEW_TRANSITION = { duration: 0.22, ease: [0.22, 1, 0.36, 1] } as const;
@@ -65,6 +69,8 @@ export function HomeView() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState({ up: false, down: false });
   const [usageOpen, setUsageOpen] = useState(false);
+  /** The connection whose Bots dashboard is showing, by id. */
+  const [botsFor, setBotsFor] = useState<string | null>(null);
 
   // Which edges of the page have more past them: those fade out and get a chevron.
   useEffect(() => {
@@ -149,6 +155,22 @@ export function HomeView() {
     return useHomeStore.getState().phases[connection.id]?.kind === "up";
   };
 
+  const withBots = up.filter((connection) => summaries.get(connection.id)?.bots.length);
+  const botsConnection = withBots.find((connection) => connection.id === botsFor);
+
+  /** From the Bots dashboard into a project, then to what the row named once it shows. */
+  const openInProject = async (projectId: number, target: NavigationTarget) => {
+    const connection = botsConnection;
+    await openProject(
+      projectId,
+      undefined,
+      connection && connection.key.type !== "local" ? () => reconnect(connection) : undefined,
+    );
+    if (getSelectedProject()?.id === projectId) {
+      useNavigationStore.getState().navigate(target);
+    }
+  };
+
   const openCard = (connection: HomeConnection, card: ProjectCard) =>
     card.projectId !== null
       ? openProject(
@@ -225,7 +247,23 @@ export function HomeView() {
           <main className="relative z-10 mx-auto max-w-[1200px] px-12 pt-8 pb-10">
             {/* Into the charts and back: the Usage view rises in, Home recedes behind it. */}
             <AnimatePresence mode="wait" initial={false}>
-              {usageOpen ? (
+              {botsConnection ? (
+                <motion.div
+                  key="bots"
+                  initial={{ opacity: 0, scale: 0.97, y: 16 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.97, y: 16 }}
+                  transition={VIEW_TRANSITION}
+                >
+                  <BotsDashboard
+                    connection={botsConnection}
+                    choices={withBots}
+                    onSwitch={(key) => setBotsFor(connectionKeyStr(key))}
+                    onBack={() => setBotsFor(null)}
+                    onOpen={(projectId, target) => void openInProject(projectId, target)}
+                  />
+                </motion.div>
+              ) : usageOpen ? (
                 <motion.div
                   key="usage"
                   initial={{ opacity: 0, scale: 0.97, y: 16 }}
@@ -282,6 +320,17 @@ export function HomeView() {
                           phase={phase}
                           projects={cardsFor(connection)}
                           runningAutomations={summary?.runningAutomations ?? 0}
+                          bots={
+                            summary && {
+                              list: summary.bots,
+                              questions: summary.botQuestions,
+                              suggestions: summary.botSuggestions,
+                            }
+                          }
+                          onOpenBots={() => {
+                            scrollRef.current?.scrollTo({ top: 0 });
+                            setBotsFor(connection.id);
+                          }}
                           minimized={minimized.includes(connection.id)}
                           onToggleMinimized={() => toggleMinimized(connection.id)}
                           openingProject={opening}

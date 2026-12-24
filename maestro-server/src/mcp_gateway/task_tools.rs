@@ -188,6 +188,8 @@ pub(super) async fn task_tool(
     name: &str,
     arguments: &Value,
     draft: Option<TaskDraft>,
+    // The bot whose session this is: its task runs on the bot's agent and model, and is its.
+    bot: Option<maestro_protocol::Bot>,
 ) -> Result<(Value, Vec<ServerResponse>), String> {
     let binding =
         binding.ok_or_else(|| "this session is not attached to a Maestro project".to_string())?;
@@ -224,14 +226,14 @@ pub(super) async fn task_tool(
                 skills: Vec::new(),
                 labels: string_list_argument(arguments, "labels")?.unwrap_or_default(),
                 base_branch,
-                agent_id: None,
+                agent_id: bot.as_ref().map(|bot| bot.agent_id.clone()),
                 priority,
                 auto_approve: false,
                 workspace_mode,
                 workspace_worktree_id: None,
                 workspace_branch_mode: maestro_protocol::BranchMode::Create,
                 workspace_branch: None,
-                model_override: None,
+                model_override: bot.as_ref().and_then(|bot| bot.model.clone()),
                 run_mode: fields.run_mode.unwrap_or_default(),
                 loop_config,
             });
@@ -240,6 +242,9 @@ pub(super) async fn task_tool(
             else {
                 return Err(UNEXPECTED.to_string());
             };
+            if let Some(bot) = &bot {
+                crate::task_store::set_bot(&conn, &task.project_path, task.id, Some(&bot.id))?;
+            }
             if let Some(checks) = fields.checks.filter(|_| looping) {
                 let request =
                     ServerRequest::SetLoopChecks(maestro_protocol::SetLoopChecksRequest {
@@ -435,7 +440,7 @@ pub(super) async fn task_tool(
             }
             task_summary(&task)
         }
-        // Always a `note`, and always authored `agent`: the typed kinds are the pipeline's own
+        // Always a `note`, authored `agent` or as the session's bot: the typed kinds are the pipeline's own
         // record of what a phase concluded, and a gate pointing at "the plan that was approved"
         // must not be something a tool call can forge afterwards.
         "comment_task" => {
@@ -448,7 +453,10 @@ pub(super) async fn task_tool(
                 task_id,
                 comment: NewTaskComment {
                     kind: "note".to_string(),
-                    author: "agent".to_string(),
+                    // A bot's note shows as the bot's.
+                    author: bot
+                        .as_ref()
+                        .map_or("agent".to_string(), |bot| format!("bot:{}", bot.id)),
                     body: Some(body),
                     external_ref: None,
                     phase: None,
@@ -563,7 +571,7 @@ fn parse_priority(arguments: &Value) -> Result<Option<TaskPriority>, String> {
 /// A new task's base branch and workspace mode, as the create dialog resolves them: the project's
 /// configured defaults, else whatever the repository is on and a worktree of its own. The daemon
 /// is on the project's machine, so both are read here.
-async fn task_defaults(project_path: &str) -> (String, WorkspaceMode) {
+pub(crate) async fn task_defaults(project_path: &str) -> (String, WorkspaceMode) {
     let settings = crate::project_settings::read(project_path);
     let workspace_mode =
         settings

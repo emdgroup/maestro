@@ -12,7 +12,7 @@ pub mod loops;
 pub mod project_import;
 pub mod requests;
 pub mod reviews;
-mod threads;
+pub(crate) mod threads;
 pub mod transition;
 pub mod worktrees;
 
@@ -232,6 +232,7 @@ fn from_row(row: &rusqlite::Row) -> rusqlite::Result<Task> {
                 run: row.get("drafted_run").ok().flatten(),
             })
         }),
+        bot_id: optional_text("bot_id")?,
     })
 }
 
@@ -299,6 +300,21 @@ pub fn set_drafted_by(
     )
     .map(|_| ())
     .map_err(|e| format!("Failed to record where task {task_id} came from: {e}"))
+}
+
+/// Hand a task to a bot, or take it back with `None`. `project_path` is canonical.
+pub fn set_bot(
+    conn: &Connection,
+    project_path: &str,
+    task_id: i32,
+    bot_id: Option<&str>,
+) -> Result<(), String> {
+    conn.execute(
+        "UPDATE tasks SET bot_id = ?3 WHERE project_path = ?1 AND id = ?2",
+        params![project_path, task_id, bot_id],
+    )
+    .map(|_| ())
+    .map_err(|e| format!("Failed to hand task {task_id} to its bot: {e}"))
 }
 
 /// The project's next task id. Counted from what the project ever minted, not from what is left.

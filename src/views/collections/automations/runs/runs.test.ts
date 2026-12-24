@@ -22,3 +22,10 @@ describe("waitDuration", () => {
     expect(waitDuration(entry, 55_000)).toBe("5s");
   });
 });
+
+describe("runState", () => {
+  it("reads a run waiting on a left question as awaiting, with no live session", () => {
+    const [entry] = entriesOf([{ ...run, status: "waiting" }], [], {});
+    expect(entry.state).toBe("awaiting");
+  });
+});

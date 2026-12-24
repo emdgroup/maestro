@@ -53,6 +53,7 @@ export default defineConfig({
           { text: "Loops", link: "/guide/loops" },
           { text: "Agents", link: "/guide/agents" },
           { text: "Collections", link: "/guide/collections" },
+          { text: "Bots", link: "/guide/bots" },
           { text: "Workspaces", link: "/guide/workspaces" },
         ],
       },

@@ -13,6 +13,7 @@ pub(crate) async fn handle_agent_restart(
     sessions: &mut SessionMap,
     agents_with_spawn: &[agent::registry::DiscoveredAgentWithSpawn],
     project_store: Option<&crate::project_store::Store>,
+    automation_store: Option<&crate::automation_runner::Store>,
     stdout: &crate::ClientOut,
 ) {
     send_diag("warn", format!("[agent] {dead_agent_id:?} connection dead"));
@@ -115,16 +116,18 @@ pub(crate) async fn handle_agent_restart(
     if new_conn.capabilities.supports_session_load {
         let conn_handle = AgentConnectionHandle::from(&new_conn);
         for (maestro_sid, acp_session_id, session_cwd, session_roots) in &to_restore {
-            // A task stage's instructions come back with it.
-            let instructions = carried
-                .get(maestro_sid)
-                .and_then(Option::as_ref)
-                .and_then(|b| {
-                    crate::task_prompt::session_instructions(
-                        &b.project_path,
-                        b.meta.role.as_deref(),
-                    )
-                });
+            // A task stage's instructions come back with it, and a bot's soul and memory with it.
+            let binding = carried.get(maestro_sid).and_then(Option::as_ref);
+            let bot = crate::bots::for_session(
+                automation_store,
+                binding.and_then(|b| b.meta.bot_id.as_deref()),
+            )
+            .await;
+            let instructions = crate::task_prompt::reload_instructions(
+                binding.map(|b| b.project_path.as_str()).unwrap_or_default(),
+                binding.and_then(|b| b.meta.role.as_deref()),
+                bot.as_ref().map(|(_, preamble)| preamble.as_str()),
+            );
             let result = load_session_on_connection(
                 &conn_handle,
                 maestro_sid.clone(),
@@ -133,6 +136,7 @@ pub(crate) async fn handle_agent_restart(
                 session_cwd,
                 session_roots,
                 instructions.as_deref(),
+                bot.as_ref().map(|(bot, _)| bot.id.as_str()),
                 &[],
                 Arc::clone(stdout),
             )

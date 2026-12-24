@@ -301,6 +301,11 @@ async fn resume(
     .ok_or_else(|| format!("the agent {} could not be started", row.agent_id))?;
     let session_id = uuid::Uuid::new_v4().to_string();
     let requested_at = chrono::Utc::now();
+    let bot = crate::bots::for_session(
+        crate::automation_runner::SHARED.get(),
+        row.meta.bot_id.as_deref(),
+    )
+    .await;
     // A reloaded session comes up in the agent's defaults, so the stage's settings go with it.
     let task = crate::task_store::get(&*driver.store.lock().await, path, task_id)?
         .ok_or_else(|| "the task is gone".to_string())?;
@@ -311,7 +316,13 @@ async fn resume(
         &row.agent_id,
         &row.cwd,
         &[],
-        crate::task_prompt::session_instructions(path, row.meta.role.as_deref()).as_deref(),
+        crate::task_prompt::reload_instructions(
+            path,
+            row.meta.role.as_deref(),
+            bot.as_ref().map(|(_, preamble)| preamble.as_str()),
+        )
+        .as_deref(),
+        bot.as_ref().map(|(bot, _)| bot.id.as_str()),
         &crate::profiles::initial_settings(path, &task, role),
         Arc::clone(everyone),
     )
@@ -456,6 +467,7 @@ mod tests {
             },
             can_reload,
             closed,
+            created_at: None,
             live: None,
         }
     }

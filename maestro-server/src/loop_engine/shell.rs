@@ -108,11 +108,13 @@ where
 
 /// How one command went.
 #[derive(Debug)]
-struct Ran {
-    passed: bool,
-    timed_out: bool,
+pub(crate) struct Ran {
+    pub(crate) passed: bool,
+    pub(crate) timed_out: bool,
+    /// Its exit code. `None` for one that could not be started, waited for, or was killed.
+    pub(crate) code: Option<i32>,
     /// The last lines of stdout and stderr, interleaved as they arrived.
-    tail: String,
+    pub(crate) tail: String,
 }
 
 impl Ran {
@@ -127,10 +129,11 @@ impl Ran {
 }
 
 /// The user's shell runs `command` in `dir`. Past `limit` it is killed, with everything it started.
-async fn run_shell(dir: &str, command: &str, limit: Duration) -> Ran {
+pub(crate) async fn run_shell(dir: &str, command: &str, limit: Duration) -> Ran {
     let failed = |tail: String| Ran {
         passed: false,
         timed_out: false,
+        code: None,
         tail,
     };
     let mut shell = shell(command);
@@ -160,21 +163,21 @@ async fn run_shell(dir: &str, command: &str, limit: Duration) -> Ran {
     .flatten()
     .collect();
 
-    let (passed, timed_out) = match tokio::time::timeout(limit, child.wait()).await {
-        Ok(Ok(status)) => (status.success(), false),
+    let (passed, timed_out, code) = match tokio::time::timeout(limit, child.wait()).await {
+        Ok(Ok(status)) => (status.success(), false, status.code()),
         Ok(Err(e)) => {
             lines
                 .lock()
                 .unwrap()
                 .push_back(format!("cannot wait for the command: {e}"));
-            (false, false)
+            (false, false, None)
         }
         Err(_) => {
             if let Some(pid) = child.id() {
                 kill_tree(pid).await;
             }
             let _ = child.kill().await;
-            (false, true)
+            (false, true, None)
         }
     };
     for reader in readers {
@@ -193,6 +196,7 @@ async fn run_shell(dir: &str, command: &str, limit: Duration) -> Ran {
     Ran {
         passed,
         timed_out,
+        code,
         tail,
     }
 }

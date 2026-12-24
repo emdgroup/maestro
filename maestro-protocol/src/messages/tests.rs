@@ -69,6 +69,9 @@ fn id_samples() -> Vec<AnyMessage> {
             webhook_enabled: false,
             webhook_overlap: WebhookOverlap::default(),
             webhook_secret: None,
+            bot_id: None,
+            kind: Default::default(),
+            check: None,
             next_due_at: None,
         })),
         AnyMessage::Response(ServerResponse::TakeoverRequested(TakeoverRequested {
@@ -512,6 +515,7 @@ fn sample_task() -> Task {
         loop_summary: None,
         gate: None,
         drafted_by: None,
+        bot_id: None,
         mcp_allowlist: Some(vec!["maestro".to_string()]),
         skills_override: None,
         labels: vec!["bug".to_string()],
@@ -916,6 +920,7 @@ fn sample_meta() -> SessionMeta {
         branch_name: Some("maestro/login".to_string()),
         session_start_sha: Some("abc123".to_string()),
         role: Some("Coder".to_string()),
+        bot_id: Some("bot".to_string()),
         name_origin: Some(NameOrigin::User),
         suggested_title: Some("Fix the login loop".to_string()),
     }
@@ -929,6 +934,7 @@ fn project_session_messages() -> Vec<AnyMessage> {
         meta: sample_meta(),
         can_reload: true,
         closed: false,
+        created_at: Some("2026-12-15T18:27:40+00:00".to_string()),
         live: Some(LiveSessionState {
             session_id: "routing-1".to_string(),
             turn_active: true,
@@ -1038,6 +1044,9 @@ fn roundtrip_home_summary() {
                 ..ProjectSummary::default()
             },
         ],
+        bots: Vec::new(),
+        bot_questions: 1,
+        bot_suggestions: 4,
     });
     assert!(response.is_reply());
     for message in [request, AnyMessage::Response(response)] {

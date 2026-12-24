@@ -21,6 +21,11 @@ pub struct HomeSummary {
     /// This machine's name, for This computer only.
     pub hostname: Option<String>,
     pub projects: Vec<HomeProject>,
+    /// Every bot on the connection, by name.
+    pub bots: Vec<maestro_protocol::Bot>,
+    /// The bots' questions nobody has answered yet.
+    pub bot_questions: u32,
+    pub bot_suggestions: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -111,5 +116,8 @@ pub async fn get_home_summary(
             .flatten()
             .map(str::to_string),
         projects,
+        bots: summary.bots,
+        bot_questions: summary.bot_questions,
+        bot_suggestions: summary.bot_suggestions,
     })
 }

@@ -34,7 +34,7 @@ use crate::helpers::send_diag;
 pub const DEFAULT_PORT: u16 = 7433;
 const BODY_LIMIT: usize = 1024 * 1024;
 /// What of the body goes into the prompt. The rest is in the sender's own records.
-const PAYLOAD_LIMIT: usize = 100 * 1024;
+pub const PAYLOAD_LIMIT: usize = 100 * 1024;
 const RATE_PER_MINUTE: usize = 30;
 const QUEUE_CAP: i64 = 10;
 const DELIVERIES_KEPT: i64 = 20;
@@ -372,15 +372,20 @@ pub fn format_payload(headers: &HeaderMap, body: &[u8]) -> String {
         text.push_str("\n\nThe request had no body.");
         return text;
     }
-    // A fence longer than any run of tildes in the body, so the body cannot close it.
+    text.push_str(&format!("\n\n{}", fenced(language, &content)));
+    text
+}
+
+/// `content` fenced as quoted data: the fence is longer than any run of tildes in it, so the
+/// content cannot close it.
+pub fn fenced(language: &str, content: &str) -> String {
     let longest = content
         .split(|character| character != '~')
         .map(str::len)
         .max()
         .unwrap_or(0);
     let fence = "~".repeat(longest.max(2) + 1);
-    text.push_str(&format!("\n\n{fence}{language}\n{content}\n{fence}"));
-    text
+    format!("{fence}{language}\n{content}\n{fence}")
 }
 
 fn respond(status: StatusCode, body: serde_json::Value) -> Response<Full<Bytes>> {
@@ -776,6 +781,9 @@ mod tests {
             webhook_enabled: false,
             webhook_overlap: WebhookOverlap::Queue,
             webhook_secret: None,
+            bot_id: None,
+            kind: Default::default(),
+            check: None,
         };
         automations::save(&conn, "/p", &automation).expect("save");
         // Off: no secret has been made yet, so nothing can authenticate.

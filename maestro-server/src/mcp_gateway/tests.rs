@@ -58,6 +58,7 @@ fn session_in(project_path: &str, task_id: Option<i32>) -> crate::sessions::Acti
         }),
         turn_active: Default::default(),
         idle_marked: false,
+        preamble: None,
     }
 }
 
@@ -725,4 +726,168 @@ async fn cancel_fails_only_the_closing_session() {
     assert_eq!(failed.error.as_deref(), Some("session closed"));
     // The surviving call is still waiting, not answered.
     assert!(receivers[0].try_recv().is_err());
+}
+
+#[tokio::test]
+async fn memory_tools_write_the_bot_s_memory_and_refuse_a_plain_session() {
+    let dir = tempfile::tempdir().expect("dir");
+    let project = dir.path().join("project");
+    std::fs::create_dir(&project).expect("project");
+    let project_path = project.to_string_lossy().into_owned();
+    let automations = crate::automations::open(dir.path()).expect("store");
+    let bot = crate::bots::save(
+        &automations,
+        &project_path,
+        &maestro_protocol::Bot {
+            id: "bot".to_string(),
+            project_path: project_path.clone(),
+            slug: String::new(),
+            name: "Scout".to_string(),
+            purpose: "Watch CI".to_string(),
+            mascot: "face".to_string(),
+            agent_id: "claude".to_string(),
+            model: None,
+            permission_mode: None,
+            effort: None,
+            created_at: String::new(),
+            title: "Bot".to_string(),
+            refuses_handoffs: false,
+        },
+    )
+    .expect("bot");
+    let automations: crate::automation_runner::Store =
+        Arc::new(tokio::sync::Mutex::new(automations));
+
+    let answer = |sessions: SessionMap, name: &'static str, arguments: Value| {
+        let automations = Arc::clone(&automations);
+        async move {
+            let (reply_tx, reply_rx) = oneshot::channel();
+            let call = HostToolCall {
+                session_id: "session".to_string(),
+                request_id: "request".to_string(),
+                name: name.to_string(),
+                arguments,
+            };
+            let sink = crate::client_sink::ClientSink::detached();
+            let mut pending = PendingHostTools::new();
+            handle_host_tool_call(
+                call,
+                reply_tx,
+                &sessions,
+                None,
+                Some(&automations),
+                &mut pending,
+                &sink,
+            )
+            .await;
+            reply_rx.await.expect("an answer")
+        }
+    };
+
+    let mut plain = SessionMap::new();
+    plain.insert("session".to_string(), session_in(&project_path, None));
+    let refused = answer(plain, "remember", json!({ "text": "x" })).await;
+    assert!(refused.error.unwrap().contains("not a bot's"));
+
+    let session = || {
+        let mut session = session_in(&project_path, None);
+        let meta = &mut session.project.as_mut().unwrap().meta;
+        meta.bot_id = Some("bot".to_string());
+        meta.session_name = Some("Triage".to_string());
+        let mut sessions = SessionMap::new();
+        sessions.insert("session".to_string(), session);
+        sessions
+    };
+    let line = ok(answer(session(), "remember", json!({ "text": "CI flakes" })).await);
+    let line = line["line"].as_str().unwrap().to_string();
+    assert!(line.ends_with(" · CI flakes · session Triage"), "{line}");
+    let memory = crate::bots::home(&project_path, &bot.slug).join("MEMORY.md");
+    assert_eq!(
+        std::fs::read_to_string(&memory).unwrap(),
+        format!("{line}\n")
+    );
+
+    ok(answer(session(), "forget", json!({ "text": "flakes" })).await);
+    assert_eq!(std::fs::read_to_string(&memory).unwrap(), "");
+
+    // What it writes in a task's thread is signed as the bot, not as any agent.
+    let tasks: Store = Arc::new(tokio::sync::Mutex::new(
+        crate::project_store::open(dir.path()).expect("project store"),
+    ));
+    let write = |name: &'static str, arguments: Value| {
+        let (tasks, automations, sessions) = (&tasks, &automations, session());
+        async move {
+            let (reply_tx, reply_rx) = oneshot::channel();
+            let call = HostToolCall {
+                session_id: "session".to_string(),
+                request_id: "request".to_string(),
+                name: name.to_string(),
+                arguments,
+            };
+            let sink = crate::client_sink::ClientSink::detached();
+            let mut pending = PendingHostTools::new();
+            handle_host_tool_call(
+                call,
+                reply_tx,
+                &sessions,
+                Some(tasks),
+                Some(automations),
+                &mut pending,
+                &sink,
+            )
+            .await;
+            ok(reply_rx.await.expect("an answer"))
+        }
+    };
+    let task = write("create_task", json!({ "title": "Fix the flake" })).await;
+    write(
+        "comment_task",
+        json!({ "id": task["id"], "body": "Found it" }),
+    )
+    .await;
+    let task = write("get_task", json!({ "id": task["id"] })).await;
+    assert_eq!(task["thread"][0]["author"], "bot:bot");
+}
+
+#[test]
+fn an_automation_tool_from_a_bot_session_is_stamped_with_the_bot() {
+    let bot = maestro_protocol::Bot {
+        id: "b1".into(),
+        project_path: "/p".into(),
+        slug: "scout".into(),
+        name: "Scout".into(),
+        purpose: String::new(),
+        mascot: String::new(),
+        agent_id: "claude-acp".into(),
+        model: Some("opus".into()),
+        permission_mode: None,
+        effort: None,
+        created_at: String::new(),
+        title: "Bot".to_string(),
+        refuses_handoffs: false,
+    };
+
+    let mut made = json!({ "name": "CI", "bot_id": "someone-else" });
+    stamp_bot("create_automation", &mut made, Some(&bot));
+    assert_eq!(
+        made["bot_id"], "b1",
+        "the session's bot, not the agent's say"
+    );
+    assert_eq!(made["agent_id"], "claude-acp");
+    assert_eq!(made["model"], "opus");
+
+    let mut named = json!({ "agent_id": "codex", "model": "o5" });
+    stamp_bot("create_automation", &mut named, Some(&bot));
+    assert_eq!(
+        named["agent_id"], "codex",
+        "an agent the caller named stays"
+    );
+    assert_eq!(named["model"], "o5");
+
+    let mut plain = json!({ "id": "a", "bot_id": "b1" });
+    stamp_bot("delete_automation", &mut plain, None);
+    assert!(
+        plain.get("bot_id").is_none(),
+        "a plain session cannot claim a bot"
+    );
 }

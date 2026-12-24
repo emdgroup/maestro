@@ -19,6 +19,9 @@ import {
   ImageProxyContext,
 } from "@/components/common/markdown/MarkdownBlock";
 import { CreateTaskFromTextContext } from "../activity/task-draft";
+import type { Bot } from "@/types/bindings";
+import { BotNoteCard } from "../activity/BotNoteCard";
+import { placeNotes, type BotNote } from "../activity/botNotes";
 
 /* Keys the scroller itself treats as scroll input. */
 const SCROLL_KEYS = new Set(["ArrowDown", "ArrowUp", "End", "Home", "PageDown", "PageUp", " "]);
@@ -71,6 +74,7 @@ const AgentSectionRow = memo(function AgentSectionRow({
   thinkingHidden,
   toolCallsHidden,
   onAuthLogin,
+  bot,
 }: {
   section: Extract<AgentSectionItem, { type: "agentSection" }>;
   sectionKey: string;
@@ -79,6 +83,7 @@ const AgentSectionRow = memo(function AgentSectionRow({
   thinkingHidden: boolean;
   toolCallsHidden: boolean;
   onAuthLogin?: () => void;
+  bot?: Bot;
 }) {
   const visibleItems = section.items.filter((gi) => {
     if (gi.type === "toolGroup") {
@@ -92,7 +97,7 @@ const AgentSectionRow = memo(function AgentSectionRow({
 
   return (
     <MessageScrollerItem messageId={sectionKey} className="px-3">
-      <AgentResponseSection>
+      <AgentResponseSection bot={bot}>
         {visibleItems.map((gi, i) => (
           <MemoAgentStreamItem
             key={getItemKey(gi)}
@@ -126,7 +131,16 @@ interface AgentStreamContentProps {
   workspacePath?: string;
   /** Drafts a task from a message or a selection inside one. Omitted: the action is hidden. */
   onCreateTaskFromText?: (text: string) => void;
+  /** The bot whose session this is: its face stands beside the replies instead of the agent's. */
+  bot?: Bot;
+  /** Bots mentioned in this session, each shown where it was mentioned. */
+  notes?: BotNote[];
+  /** Sends a bot's reply on to the session's agent. */
+  onForwardNote?: (text: string) => void;
+  forwardDisabled?: boolean;
 }
+
+const NO_NOTES: BotNote[] = [];
 
 export function AgentStreamContent({
   agentSections,
@@ -139,6 +153,10 @@ export function AgentStreamContent({
   projectId,
   workspacePath,
   onCreateTaskFromText,
+  bot,
+  notes = NO_NOTES,
+  onForwardNote,
+  forwardDisabled,
 }: AgentStreamContentProps) {
   const { data: appSettings } = useSettings();
   const isCompact = appSettings?.agent_stream_width === "compact";
@@ -199,6 +217,53 @@ export function AgentStreamContent({
     would re-create it and defeat the memo bail-outs below. The proxy fetch itself is cached by
     `useProxyImageQuery` on (projectId, path), so a re-render never re-fetches either way.
   */
+  const noteSlots = useMemo(
+    () =>
+      placeNotes(
+        notes,
+        agentSections.flatMap((section) =>
+          section.type === "standalone" &&
+          section.item.type === "solo" &&
+          section.item.item.type === "userMessage"
+            ? [section.item.item.item.sentAt]
+            : [],
+        ),
+      ),
+    [notes, agentSections],
+  );
+  let messageIndex = 0;
+  // The user's mention is their message like any other, though only the bot got it.
+  const renderNotes = (slot: BotNote[]) =>
+    slot.flatMap((note) => [
+      <MessageScrollerItem
+        key={`mention-${note.handoff.id}`}
+        messageId={`mention-${note.handoff.id}`}
+        className="px-3"
+      >
+        <MemoActivityUserMessage
+          message={{
+            id: `mention-${note.handoff.id}`,
+            content: note.handoff.brief,
+            sentAt: Date.parse(note.handoff.created_at),
+          }}
+          onOpenFile={onOpenFile}
+          projectId={projectId}
+        />
+      </MessageScrollerItem>,
+      <MessageScrollerItem
+        key={`handoff-${note.handoff.id}`}
+        messageId={`handoff-${note.handoff.id}`}
+        className="px-3"
+      >
+        <BotNoteCard
+          note={note}
+          projectId={projectId}
+          onForward={onForwardNote}
+          forwardDisabled={forwardDisabled}
+        />
+      </MessageScrollerItem>,
+    ]);
+
   const imageProxy = useMemo(
     () =>
       projectId !== undefined ? { projectId, baseDir: workspacePath || undefined } : undefined,
@@ -232,15 +297,16 @@ export function AgentStreamContent({
                       const gi = section.item;
                       if (gi.type !== "solo" || gi.item.type !== "userMessage") return null;
                       const msgId = gi.item.item.id;
-                      return (
+                      return [
+                        ...renderNotes(noteSlots[messageIndex++]),
                         <MessageScrollerItem key={msgId} messageId={msgId} className="px-3">
                           <MemoActivityUserMessage
                             message={gi.item.item}
                             onOpenFile={onOpenFile}
                             projectId={projectId}
                           />
-                        </MessageScrollerItem>
-                      );
+                        </MessageScrollerItem>,
+                      ];
                     }
 
                     // Derived here rather than in the row because it is also the React key, which
@@ -257,9 +323,11 @@ export function AgentStreamContent({
                         thinkingHidden={thinkingHidden}
                         toolCallsHidden={toolCallsHidden}
                         onAuthLogin={onAuthLogin}
+                        bot={bot}
                       />
                     );
                   })}
+                  {renderNotes(noteSlots[noteSlots.length - 1])}
                 </MessageScrollerContent>
               </MessageScrollerViewport>
             </MessageScroller>

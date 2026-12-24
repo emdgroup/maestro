@@ -1,4 +1,7 @@
 import { useEffect, useState, useRef, lazy, Suspense, useCallback, useMemo } from "react";
+import { useAsksQuery, useBotsQuery, useSuggestionsQuery } from "@/services/bot.service";
+import { useAskNotifications } from "@/hooks/useAskNotifications";
+import { useSuggestionNotifications } from "@/hooks/useSuggestionNotifications";
 import { useQueryClient } from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { toast } from "sonner";
@@ -99,6 +102,11 @@ function App() {
   // whole point of a scheduled run is that nobody is watching it.
   const { data: sessions = [] } = useActiveSessionsQuery(currentProject?.id);
   useSessionNotifications(sessions, appSettings);
+  const { data: asks } = useAsksQuery(currentProject?.id ?? null);
+  useAskNotifications(currentProject?.id, asks, sessions, appSettings);
+  const { data: suggestions } = useSuggestionsQuery(currentProject?.id ?? null);
+  const { data: bots } = useBotsQuery(currentProject?.id ?? null);
+  useSuggestionNotifications(currentProject?.id, suggestions, bots);
 
   // Page routing backed by navigationStore
   const activeTab = useActiveTab();

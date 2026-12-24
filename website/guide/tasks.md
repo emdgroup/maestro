@@ -89,6 +89,6 @@ A task is Done with a record of how: merged, merged through a pull request, comm
 
 ## The task screen
 
-Click a card to open it. A loop opens on its **Loop** tab, described in [Loops](./loops). **Details** edits the title, description, attachments, labels, workspace and priority while the task has not started. **Outcome** is the task's thread: each agent's closing message when its phase ends (the proposal, the plan, the review verdict, the outcome), and notes you add yourself. Agents can read and comment on this thread too.
+Click a card to open it. A loop opens on its **Loop** tab, described in [Loops](./loops). **Details** edits the title, description, attachments, labels, workspace and priority while the task has not started. **Outcome** is the task's thread: each agent's closing message when its phase ends (the proposal, the plan, the review verdict, the outcome), and notes you add yourself. Agents can read and comment on this thread too. **Assign to bot** gives the task to one of the project's [bots](./bots#talking-to-a-bot).
 
 **Start over** throws away the work of a task that has run and is not running now, and puts it back in Planning or Queue to begin again from the base branch. **Cancel task** moves it to the archive and keeps its worktree and branch. **Delete task** (**Ctrl+D**) removes it.

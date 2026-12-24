@@ -99,6 +99,36 @@ pub enum ServerRequest {
     RollWebhookSecret(AutomationIdRequest),
     /// An automation's last deliveries, newest first.
     ListWebhookDeliveries(AutomationIdRequest),
+    /// Every bot of one project, by name.
+    ListBots(ListBotsRequest),
+    /// Create or replace one bot, by id. The first save makes its home on disk.
+    SaveBot(SaveBotRequest),
+    /// Delete a bot and its home, and its automations or only their link to it.
+    DeleteBot(DeleteBotRequest),
+    /// The questions agents left for the user in one project, newest first.
+    ListAsks(ListAsksRequest),
+    /// Answer or dismiss one, and deliver that to the agent that asked.
+    AnswerAsk(AnswerAskRequest),
+    /// The open suggestions of a project's bots, newest first.
+    ListSuggestions(ListSuggestionsRequest),
+    /// Start a suggestion: a task in Queue, the bot's, with the suggestion's ask as its prompt.
+    StartSuggestion(SettleSuggestionRequest),
+    /// Dismiss a suggestion, so its bot never suggests it again.
+    DismissSuggestion(SettleSuggestionRequest),
+    /// Give a bot work: one run of it, whose reply goes to the task's thread when there is one.
+    HandOff(HandOffRequest),
+    /// A project's hand-offs still working and those finished in the last week, newest first.
+    ListHandOffs(ListHandOffsRequest),
+    /// Cancel a hand-off still working, and stop its run.
+    CancelHandOff(CancelHandOffRequest),
+    /// Assign a task to a bot, which runs it when it is executed, or take it back.
+    SetTaskBot(SetTaskBotRequest),
+    /// Every bot on this machine, what they wait on, suggest and started, and what they did today.
+    BotsSummary(BotsSummaryRequest),
+    /// A bot's last memory tidy-up that changed anything.
+    LastMemoryTidy(MemoryTidyRequest),
+    /// Put back what a bot's last tidy-up changed, keeping lines remembered since.
+    UndoMemoryTidy(MemoryTidyRequest),
     /// What a conversation's recorded turns used, oldest first.
     SessionUsage(SessionUsageRequest),
     /// Recorded turns after a turn id, oldest first, a page at a time: how the app mirrors usage.
@@ -283,6 +313,21 @@ pub enum ServerResponse {
     WebhookSettingsOk(WebhookStatus),
     RollWebhookSecretOk(Automation),
     ListWebhookDeliveriesOk(ListWebhookDeliveriesResponse),
+    ListBotsOk(ListBotsResponse),
+    SaveBotOk(Bot),
+    DeleteBotOk,
+    ListAsksOk(AskList),
+    AnswerAskOk(Ask),
+    ListSuggestionsOk(SuggestionList),
+    StartSuggestionOk(Task),
+    DismissSuggestionOk,
+    HandOffOk(Handoff),
+    ListHandOffsOk(HandoffList),
+    CancelHandOffOk(Handoff),
+    SetTaskBotOk(Task),
+    BotsSummaryOk(BotsSummary),
+    LastMemoryTidyOk(LastMemoryTidy),
+    UndoMemoryTidyOk,
     SessionUsageOk(SessionUsageResponse),
     UsageTurnsOk(UsageTurnsResponse),
     UsageHoursOk(UsageHoursResponse),
@@ -381,6 +426,12 @@ pub enum ServerResponse {
     WorktreesChanged(ProjectRef),
     /// Some prompt of the project's collection changed.
     PromptsChanged(ProjectRef),
+    /// A question was left, answered or dismissed in the project.
+    AsksChanged(ProjectRef),
+    /// A look-around suggested something, or a suggestion was started, dismissed or retired.
+    SuggestionsChanged(ProjectRef),
+    /// A hand-off was made, or its bot replied or failed.
+    HandOffsChanged(ProjectRef),
     GetCapacityOk(CapacityStatus),
     SetCapacityOk,
     AutoModeOk(AutoModeSetting),
@@ -429,6 +480,9 @@ impl ServerResponse {
             | Self::TaskCommentsChanged(_)
             | Self::WorktreesChanged(_)
             | Self::PromptsChanged(_)
+            | Self::AsksChanged(_)
+            | Self::SuggestionsChanged(_)
+            | Self::HandOffsChanged(_)
             | Self::PipelineSettingsChanged(_)
             | Self::TaskSessionStarted(_)
             | Self::SessionTitleSuggested(_)
@@ -452,6 +506,21 @@ impl ServerResponse {
             | Self::WebhookSettingsOk(_)
             | Self::RollWebhookSecretOk(_)
             | Self::ListWebhookDeliveriesOk(_)
+            | Self::ListBotsOk(_)
+            | Self::SaveBotOk(_)
+            | Self::DeleteBotOk
+            | Self::ListAsksOk(_)
+            | Self::AnswerAskOk(_)
+            | Self::ListSuggestionsOk(_)
+            | Self::StartSuggestionOk(_)
+            | Self::DismissSuggestionOk
+            | Self::HandOffOk(_)
+            | Self::ListHandOffsOk(_)
+            | Self::CancelHandOffOk(_)
+            | Self::SetTaskBotOk(_)
+            | Self::BotsSummaryOk(_)
+            | Self::LastMemoryTidyOk(_)
+            | Self::UndoMemoryTidyOk
             | Self::SessionUsageOk(_)
             | Self::UsageTurnsOk(_)
             | Self::UsageHoursOk(_)

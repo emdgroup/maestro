@@ -195,10 +195,11 @@ pub(crate) fn begin(
 
     // The planner runs first from a standing start when the project has one and the task has not
     // turned it off. Not at the plan gate, where approving calls this with the coder. Never for a
-    // loop, whose goal and checks are its spec.
+    // loop, whose goal and checks are its spec, nor for a bot's task, which its bot runs itself.
     let planner_first = request.role == AgentRole::Coder
         && task.phase.is_none()
         && task.run_mode == maestro_protocol::RunMode::Pipeline
+        && task.bot_id.is_none()
         && !profiles::role_is_skipped(task.profile_overrides.as_deref(), AgentRole::Planner)
         && profiles::read_profiles(&project_path)
             .resolve(
@@ -213,6 +214,12 @@ pub(crate) fn begin(
         AgentRole::Coder if looping => AgentRole::Worker,
         role => role,
     };
+    if role == AgentRole::Refiner && task.bot_id.is_some() {
+        return Err(NotBegun::Other(format!(
+            "\"{}\" is its bot's to run, so it has no refinement stage",
+            task.title
+        )));
+    }
     // Both work the Refining phase: a loop is prepared, a pipeline task refined.
     if matches!(
         (role, looping),
@@ -640,9 +647,12 @@ async fn run(
 
     // The role prompt and protocol line go in the system prompt where the agent takes one, and
     // `prepare` puts them in the first prompt where it does not.
+    let bot_prompt = bot_role_prompt(&task).await;
     let system_prompt = connection.capabilities.supports_system_prompt.then(|| {
         let profile_id = profiles::profile_id_for(&task, role);
-        let role_prompt = profiles::role_prompt(&project_path, role, profile_id.as_deref());
+        let role_prompt = bot_prompt
+            .clone()
+            .or_else(|| profiles::role_prompt(&project_path, role, profile_id.as_deref()));
         crate::task_prompt::instructions(role, role_prompt.as_deref())
     });
 
@@ -655,6 +665,8 @@ async fn run(
         &workspace.cwd,
         &[],
         system_prompt.as_deref(),
+        // Lists the bot's own tools, which its preamble tells it to use.
+        bot_prompt.as_ref().and(task.bot_id.as_deref()),
         &profiles::initial_settings(&project_path, &task, role),
         Arc::clone(everyone),
     )
@@ -774,6 +786,8 @@ async fn run(
             branch_name: workspace.branch,
             session_start_sha: workspace.start_sha,
             role: Some(role_json),
+            // A bot's task runs as the bot: its tools, its mood, and its soul again on a reload.
+            bot_id: task.bot_id.clone(),
             name_origin: Some(maestro_protocol::NameOrigin::Maestro),
             suggested_title: None,
         },
@@ -796,6 +810,16 @@ async fn run(
         skipped_attachments,
         in_flight: None,
     })
+}
+
+/// A bot's task is run by the bot: its soul and memory stand where a profile's role prompt would.
+async fn bot_role_prompt(task: &Task) -> Option<String> {
+    crate::bots::for_session(
+        crate::automation_runner::SHARED.get(),
+        task.bot_id.as_deref(),
+    )
+    .await
+    .map(|(_, preamble)| preamble)
 }
 
 /// What the session says its agent can be set to.
@@ -858,6 +882,7 @@ async fn prepare(
     for warning in &settings.warnings {
         send_diag("warn", format!("[task] task {}: {warning}", task.id));
     }
+    let bot_prompt = bot_role_prompt(task).await;
     // The judge is shown what the loop changed, read before the store is locked.
     let stat = match role {
         AgentRole::Judge => crate::loop_engine::diff_stat(cwd, task).await,
@@ -887,7 +912,7 @@ async fn prepare(
             task,
             prior_phase,
             role,
-            settings.role_prompt.as_deref(),
+            bot_prompt.as_deref().or(settings.role_prompt.as_deref()),
             inline_instructions,
             feedback,
         )?;

@@ -1,15 +1,16 @@
 /**
  * What a run is, read off the row plus whatever the session it names is doing now.
  *
- * Running, Succeeded and Failed are all the database knows. Whether a run is stuck on a question
- * is live session state, held beside the request in the daemon and handed back on attach, so the
- * fourth state below is a join rather than a column.
+ * The database knows Running, Waiting (the turn ended on a `leave_question`), Succeeded and
+ * Failed. Whether a running run is stuck on a live question is session state, held beside the
+ * request in the daemon and handed back on attach, so for those "awaiting" is a join rather than a
+ * column. A waiting run reads as awaiting too.
  */
 
 import type { ActiveSessionInfo, AutomationRun, RunTrigger } from "@/types/bindings";
 import type { SessionActivityInfo } from "@/store/sessionActivityStore";
 
-export type RunState = "running" | "awaiting" | "succeeded" | "failed";
+export type RunState = "running" | "awaiting" | "gated" | "succeeded" | "failed";
 
 export interface RunEntry {
   run: AutomationRun;
@@ -24,6 +25,8 @@ export interface RunEntry {
 }
 
 export function runState(run: AutomationRun, activity: SessionActivityInfo | undefined): RunState {
+  // A run that left a question for the user waits on them like one stuck on a live question.
+  if (run.status === "waiting") return "awaiting";
   if (run.status !== "running") return run.status;
   return activity?.status === "awaiting_input" ? "awaiting" : "running";
 }
@@ -133,4 +136,8 @@ export const TRIGGER_LABEL: Record<RunTrigger, string> = {
   schedule: "Started by its schedule",
   manual: "Started with Run now",
   webhook: "Started by a webhook",
+  answer: "Started by your answer to an earlier run's question",
+  wake: "Started when a task its bot started finished",
+  handoff: "Started by a hand-off: work given to its bot",
+  reply: "Started when a bot its bot handed work to replied",
 };

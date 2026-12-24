@@ -1,3 +1,4 @@
+import { InlineCode } from "@/components/common/InlineCode";
 import {
   Fragment,
   useMemo,
@@ -12,7 +13,16 @@ import {
 } from "react";
 import { motion } from "framer-motion";
 import { useShallow } from "zustand/shallow";
-import { BotOff, ChevronDown, FolderOpen, GitBranch, RotateCw, Terminal, X } from "lucide-react";
+import {
+  BotOff,
+  ChevronDown,
+  ChevronLeft,
+  FolderOpen,
+  GitBranch,
+  RotateCw,
+  Terminal,
+  X,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/ui/button";
 import { Empty, EmptyDescription } from "@/ui/empty";
@@ -23,7 +33,7 @@ import { AgentActivityPanel } from "@/components/execution/agent-activity-panel/
 import { FileSessionPanel } from "./FileSessionPanel";
 import { SessionUsageMeters } from "./SessionUsageMeters";
 import { SuggestedTitle } from "./SuggestedTitle";
-import type { ConnectionKey } from "@/types/bindings";
+import type { AutomationRun, Bot, ConnectionKey } from "@/types/bindings";
 import type { FileSession, MonitorSession } from "@/store/fileSessionStore";
 import {
   useSessionActivity,
@@ -44,8 +54,21 @@ import {
 import { STAGE_NAMES } from "@/lib/default-profiles";
 import { useAgentProfilesQuery } from "@/services/project.service";
 import { useAutomationRunsQuery } from "@/services/automation.service";
+import { useAsksQuery, useBotsQuery } from "@/services/bot.service";
+import { BotAvatar, LiveBotAvatar } from "@/components/common/BotAvatar";
+import { awake, moodOfActivity } from "@/hooks/useBotMood";
 import { ACTIVITY_DOT } from "@/components/execution/shared/activityStatus";
+import {
+  DOCK_PAD,
+  DOCK_PAD_TOP,
+  DOCK_ROW,
+  dockMaxHeight,
+  readDockHeight,
+  saveDockHeight,
+} from "./dockHeight";
 import { ElapsedTime } from "@/components/execution/shared/ElapsedTime";
+import { useNavigate } from "@/store/navigationStore";
+import { homeChatOf, useTalkTo } from "@/hooks/useTalkTo";
 import { AgentIcon } from "@/components/common/AgentIcon";
 import { activityRank, groupSessions } from "./sessionGroups";
 
@@ -85,9 +108,17 @@ function getStatusLabelClass(activityInfo: SessionActivityInfo | undefined): str
   }
 }
 
-function getAvatarRingClass(activityInfo: SessionActivityInfo | undefined): string | null {
+/**
+ * The ring around a session's avatar. While an agent is busy it is a filled square that the opaque
+ * icon covers. A bot's face has nothing behind it and plays being busy itself, so it goes without.
+ */
+function getAvatarRingClass(
+  activityInfo: SessionActivityInfo | undefined,
+  isBot = false,
+): string | null {
   if (!activityInfo) return null;
   const { status, seen } = activityInfo;
+  if (isBot && (status === "thinking" || status === "acting" || status === "spawning")) return null;
   switch (status) {
     case "thinking":
       return "av-ring av-ring-thinking";
@@ -175,6 +206,8 @@ interface SessionRowProps {
    * that only repeats it gives way to the run number.
    */
   groupTitle?: string;
+  /** The bot that started this session's task, whose face it wears instead of its agent's. */
+  bot?: Bot;
 }
 
 const SessionRow = memo(function SessionRow({
@@ -186,9 +219,11 @@ const SessionRow = memo(function SessionRow({
   profileNames,
   runOrdinal,
   groupTitle,
+  bot,
 }: SessionRowProps) {
   const activityInfo = useSessionActivity(session.session_id);
-  const ringClass = session.execution_mode === "acp" ? getAvatarRingClass(activityInfo) : null;
+  const ringClass =
+    session.execution_mode === "acp" ? getAvatarRingClass(activityInfo, bot != null) : null;
   const fullName =
     session.session_name ?? session.task_name ?? session.branch_name ?? "Interactive session";
   const groupLabel =
@@ -227,8 +262,23 @@ const SessionRow = memo(function SessionRow({
             <div className="pr-avatar-col flex items-center justify-center shrink-0">
               <div className="pr-avatar-wrap relative w-8 h-8 shrink-0">
                 {ringClass && <div className={ringClass} />}
-                <div className="pr-avatar-icon w-8 h-8 rounded-md overflow-hidden relative bg-card">
-                  {session.execution_mode === "acp" && session.agent_id ? (
+                <div
+                  className={cn(
+                    "pr-avatar-icon w-8 h-8 rounded-md overflow-hidden relative",
+                    !bot && "bg-card",
+                  )}
+                >
+                  {bot ? (
+                    <BotAvatar
+                      bot={bot}
+                      mood={
+                        isSelected
+                          ? awake(moodOfActivity(activityInfo))
+                          : moodOfActivity(activityInfo)
+                      }
+                      className="size-8 rounded-md"
+                    />
+                  ) : session.execution_mode === "acp" && session.agent_id ? (
                     <AgentIcon
                       agent={{ id: session.agent_id, icon: agentIcons?.[session.agent_id] }}
                       className="size-8 rounded-md bg-muted/40"
@@ -256,7 +306,7 @@ const SessionRow = memo(function SessionRow({
                 )}
               >
                 <span ref={nameRef} className="session-item-name text-sm font-medium truncate">
-                  {name}
+                  <InlineCode text={name} />
                 </span>
                 {/* An automation's run number, which matches its entry in run history. */}
                 {groupLabel == null && runOrdinal != null && (
@@ -340,7 +390,6 @@ function ListHeader({
   className?: string;
   children: ReactNode;
 }) {
-  const waiting = ranks.filter((rank) => rank === 0).length;
   return (
     <li>
       <button
@@ -359,18 +408,277 @@ function ListHeader({
           <span className="flex min-w-0 flex-1 items-center gap-1.5 text-foreground/90">
             {children}
           </span>
-          {waiting > 0 ? (
-            <span className="shrink-0 rounded-full bg-warning/15 px-1.5 text-[11px] font-medium normal-case tracking-normal text-warning">
-              {waiting === 1 ? "1 needs you" : `${waiting} need you`}
-            </span>
-          ) : (
-            ranks.includes(1) && (
-              <span className={cn("size-2 shrink-0 rounded-full", ACTIVITY_DOT.thinking)} />
-            )
-          )}
+          <RankSummary ranks={ranks} />
         </span>
       </button>
     </li>
+  );
+}
+
+/** "2 need you" when something waits on the user, else a dot when something is at work. */
+function RankSummary({ ranks }: { ranks: number[] }) {
+  const waiting = ranks.filter((rank) => rank === 0).length;
+  if (waiting > 0)
+    return (
+      <span className="shrink-0 rounded-full bg-warning/15 px-1.5 text-[11px] font-medium normal-case tracking-normal text-warning">
+        {waiting === 1 ? "1 needs you" : `${waiting} need you`}
+      </span>
+    );
+  if (ranks.includes(1))
+    return <span className={cn("size-2 shrink-0 rounded-full", ACTIVITY_DOT.thinking)} />;
+  return null;
+}
+
+/** The dock's header, in pixels. */
+const DOCK_HEADER = 36;
+
+/** What a bot is doing now, in a few words, from its most pressing session. */
+function botDoing(bot: Bot, session: MonitorSession | undefined, run: AutomationRun | undefined) {
+  if (!session) return null;
+  if (!run) return "Replying";
+  if (run.automation_id === `look-around-${bot.id}`) return "Patrolling";
+  if (run.automation_id === `memory-tidy-${bot.id}`) return "Tidying its memory";
+  if (run.automation_id === `wake-${bot.id}`) return "Waking up";
+  return `Running ${run.automation_name}`;
+}
+
+/** One bot in the dock. Clicking it opens its Home chat. */
+function BotRow({
+  bot,
+  sessions,
+  asks,
+  rankOf,
+  runOf,
+  selected,
+  projectId,
+  onTalk,
+}: {
+  bot: Bot;
+  /** The bot's sessions, most pressing first. */
+  sessions: MonitorSession[];
+  /** Its open questions, which wait on the user with no session open. */
+  asks: number;
+  rankOf: (session: MonitorSession) => number;
+  runOf: (session: MonitorSession) => AutomationRun | undefined;
+  selected: boolean;
+  projectId: number;
+  onTalk: (bot: Bot) => void;
+}) {
+  const navigate = useNavigate();
+  const ringClass = getAvatarRingClass(useSessionActivity(sessions[0]?.session_id), true);
+  const waiting = sessions.filter((s) => rankOf(s) === 0).length + asks;
+  const busy = sessions.find((s) => rankOf(s) === 1);
+  const status =
+    waiting > 0
+      ? waiting === 1
+        ? "1 needs you"
+        : `${waiting} need you`
+      : (botDoing(bot, busy, busy && runOf(busy)) ?? "Idle");
+  return (
+    <li
+      data-bot-row={bot.id}
+      onClick={() => onTalk(bot)}
+      className={cn(
+        "relative mx-1 flex h-12 cursor-pointer items-center rounded-xl",
+        !selected && "hover:bg-foreground/6",
+      )}
+    >
+      <div
+        className="flex shrink-0 items-center justify-center"
+        style={{ width: "calc(var(--sidebar-width-icon, 52px) - 5px)" }}
+      >
+        <button
+          type="button"
+          aria-label={`Open ${bot.name}'s page`}
+          className="relative size-8"
+          onClick={(e) => {
+            e.stopPropagation();
+            navigate({ botId: bot.id });
+          }}
+        >
+          {ringClass && <div className={ringClass} />}
+          <LiveBotAvatar
+            bot={bot}
+            projectId={projectId}
+            selected={selected}
+            className="relative size-8 rounded-md"
+          />
+        </button>
+      </div>
+      <div className="session-text-col flex min-w-0 flex-1 items-center gap-1 pr-2">
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-medium">{bot.name}</div>
+          <div
+            className={cn(
+              "truncate text-xs text-muted-foreground",
+              waiting > 0 && "font-medium text-warning",
+              waiting === 0 && busy && "text-info",
+            )}
+          >
+            {status}
+          </div>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/**
+ * The project's bots, docked under the session list and apart from it, one row each. The handle
+ * above sets how much of the list they take, four rows to start with, kept across restarts. It grows
+ * by a row for each bot added after that.
+ */
+function BotDock({
+  bots,
+  sessionsOf,
+  asksOf,
+  rankOf,
+  runOf,
+  selectedBotId,
+  open,
+  onToggle,
+  projectId,
+  projectPath,
+  connection,
+}: {
+  bots: Bot[];
+  sessionsOf: (bot: Bot) => MonitorSession[];
+  asksOf: (bot: Bot) => number;
+  rankOf: (session: MonitorSession) => number;
+  runOf: (session: MonitorSession) => AutomationRun | undefined;
+  selectedBotId: string | undefined;
+  open: boolean;
+  onToggle: () => void;
+  projectId: number;
+  projectPath: string;
+  connection: ConnectionKey;
+}) {
+  const talkTo = useTalkTo(projectId, projectPath, connection);
+  const selectedIndex = bots.findIndex((bot) => bot.id === selectedBotId);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const [size, setSize] = useState(() => readDockHeight(projectId));
+  const startDrag = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const startY = e.clientY;
+    // From the height the list shows, not the stored cap: a cap above its content moves nothing
+    // until it is dragged below it. Nor does the list grow past its content.
+    const list = listRef.current;
+    const startHeight = list?.clientHeight ?? size.height;
+    const room = Math.min(
+      (dockRef.current?.parentElement?.clientHeight ?? 600) - DOCK_HEADER - 96,
+      list?.scrollHeight ?? Infinity,
+    );
+    let next = startHeight;
+    const move = (ev: PointerEvent) => {
+      next = Math.round(
+        Math.min(Math.max(startHeight - (ev.clientY - startY), DOCK_ROW + DOCK_PAD), room),
+      );
+      setSize({ height: next, bots: bots.length });
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      saveDockHeight(projectId, { height: next, bots: bots.length });
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
+  return (
+    <div ref={dockRef} className="relative shrink-0">
+      {/* An inset hairline rather than a full-width border, with a grip to drag while open. */}
+      <div
+        role={open ? "separator" : undefined}
+        aria-orientation={open ? "horizontal" : undefined}
+        aria-label={open ? "Resize the bots list" : undefined}
+        onPointerDown={open ? startDrag : undefined}
+        className={cn(
+          "group/grip absolute inset-x-0 -top-1.5 z-10 flex h-3 items-center justify-center",
+          open && "cursor-row-resize",
+        )}
+      >
+        <div className="absolute inset-x-3.5 h-px bg-foreground/8" />
+        {open && (
+          <div className="relative h-1 w-7 rounded-full bg-foreground/15 transition-colors group-hover/grip:bg-foreground/30 group-active/grip:bg-foreground/40" />
+        )}
+      </div>
+      <ul>
+        <ListHeader
+          open={open}
+          onToggle={onToggle}
+          ranks={bots.flatMap((bot) => sessionsOf(bot).map(rankOf))}
+          className="h-9 text-[11px] font-semibold uppercase tracking-wide"
+        >
+          Bots
+          <span className="font-normal opacity-70">{bots.length}</span>
+        </ListHeader>
+      </ul>
+      {open && (
+        <ul
+          ref={listRef}
+          className="relative overflow-y-auto"
+          style={{
+            maxHeight: dockMaxHeight(size, bots.length),
+            paddingTop: DOCK_PAD_TOP,
+            paddingBottom: DOCK_PAD - DOCK_PAD_TOP,
+          }}
+        >
+          {/* The same glass pill the session list slides under its selected row. */}
+          {selectedIndex >= 0 && (
+            <motion.li
+              aria-hidden
+              className="glass-pill glass-pill-raised absolute inset-x-1 h-12 rounded-xl"
+              style={{ top: DOCK_PAD_TOP }}
+              initial={false}
+              animate={{ y: selectedIndex * DOCK_ROW }}
+              transition={{ type: "spring", stiffness: 400, damping: 35 }}
+            />
+          )}
+          {bots.map((bot) => (
+            <BotRow
+              key={bot.id}
+              bot={bot}
+              sessions={sessionsOf(bot)}
+              asks={asksOf(bot)}
+              rankOf={rankOf}
+              runOf={runOf}
+              selected={bot.id === selectedBotId}
+              projectId={projectId}
+              onTalk={talkTo.talk}
+            />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** A run's way back to the bot's Home chat, ahead of its name. The label is fixed: a bot's name can be long, and its avatar is right beside it. */
+function BotBackButton({
+  bot,
+  projectId,
+  projectPath,
+  connection,
+}: {
+  bot: Bot;
+  projectId: number;
+  projectPath: string;
+  connection: ConnectionKey;
+}) {
+  const talkTo = useTalkTo(projectId, projectPath, connection);
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="h-8 shrink-0 gap-1 px-2 text-xs text-muted-foreground"
+      disabled={talkTo.starting}
+      title={`Back to ${bot.name}'s Home chat`}
+      onClick={() => talkTo.talk(bot)}
+    >
+      <ChevronLeft className="size-3.5" />
+      Home chat
+    </Button>
   );
 }
 
@@ -406,16 +714,16 @@ function ReloadSessionButton({
             className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
             onClick={() => {
               if (reloadSession.isPending) return;
-              reloadSession.mutate(
-                { sessionId, projectId },
-                {
-                  onSuccess: (reloaded) => {
-                    if (reloaded === sessionId) return;
-                    onReloaded(reloaded);
-                    releaseSession(sessionId);
-                  },
-                },
-              );
+              // Not `mutate`'s own callback: the reload drops the old session, whose header holds
+              // this button, so it unmounts first and that callback would never run.
+              reloadSession
+                .mutateAsync({ sessionId, projectId })
+                .then((reloaded) => {
+                  if (reloaded === sessionId) return;
+                  onReloaded(reloaded);
+                  releaseSession(sessionId);
+                })
+                .catch(() => {});
             }}
           />
         }
@@ -436,6 +744,8 @@ interface AgentMonitorProps {
   agentIcons?: Record<string, string>;
   agentNames?: Record<string, string>;
   projectId?: number;
+  /** The project's repository, where "Talk to" opens a bot's Home chat. */
+  projectPath?: string;
   newSessionId?: string | null;
   onSpawnShell?: (
     branchName: string | null,
@@ -446,6 +756,8 @@ interface AgentMonitorProps {
   connection: ConnectionKey;
   /** Shown in place of a conversation when no session is selected. */
   emptyState?: ReactNode;
+  /** A bot's runs, shown in its Home chat's Bot tab. The run UI belongs to the views. */
+  botRuns?: (bot: Bot) => ReactNode;
 }
 
 export function AgentMonitor({
@@ -457,10 +769,12 @@ export function AgentMonitor({
   agentIcons,
   agentNames,
   projectId,
+  projectPath,
   newSessionId,
   onSpawnShell,
   connection,
   emptyState,
+  botRuns,
 }: AgentMonitorProps) {
   const { state } = useSidebar();
   const [railExpanded, setRailExpanded] = useState(false);
@@ -496,6 +810,32 @@ export function AgentMonitor({
     (session: MonitorSession) =>
       session.acp_session_id ? runsBySession.get(session.acp_session_id) : undefined,
     [runsBySession],
+  );
+  const { data: bots } = useBotsQuery(projectId ?? null);
+  const { data: asks } = useAsksQuery(projectId ?? null);
+  // A deleted bot's sessions go back to where they would be without one.
+  const botOf = useCallback(
+    (session: MonitorSession) => {
+      const botId = "bot_id" in session ? session.bot_id : null;
+      return botId == null ? undefined : bots?.find((b) => b.id === botId);
+    },
+    [bots],
+  );
+  // A task's session stays with its task even when a bot started the task.
+  const botSessionOf = useCallback(
+    (session: MonitorSession) => (session.task_id == null ? botOf(session) : undefined),
+    [botOf],
+  );
+  // Each bot's Home chat, by session id: where its runs show between the messages.
+  const homeChats = useMemo(
+    () =>
+      new Map(
+        (bots ?? []).flatMap((bot) => {
+          const chat = homeChatOf(bot.id, sessions, runs ?? []);
+          return chat ? [[chat.session_id, bot] as const] : [];
+        }),
+      ),
+    [bots, sessions, runs],
   );
   // Ranks rather than the activity itself, so a status label ticking over does not re-render the
   // whole monitor: only a session starting or stopping work, or blocking on the user, does.
@@ -557,12 +897,13 @@ export function AgentMonitor({
   const filteredSessions = useMemo(() => {
     return sessions.filter(
       (s) =>
-        search.trim() === "" ||
-        (s.session_name ?? s.task_name ?? s.branch_name ?? "Interactive")
-          .toLowerCase()
-          .includes(search.toLowerCase()),
+        !botSessionOf(s) &&
+        (search.trim() === "" ||
+          (s.session_name ?? s.task_name ?? s.branch_name ?? "Interactive")
+            .toLowerCase()
+            .includes(search.toLowerCase())),
     );
-  }, [sessions, search]);
+  }, [sessions, search, botSessionOf]);
   const sections = useMemo(
     () =>
       groupSessions(
@@ -595,15 +936,39 @@ export function AgentMonitor({
   const selectedSession = sessions.find((s) => s.session_id === selectedSessionId);
 
   const renderSessionHeader = (session: MonitorSession) => {
-    // Out of the way while the user types a name of their own.
+    const bot = botSessionOf(session);
+    const asBot = botOf(session);
+    const isHomeChat = homeChats.has(session.session_id);
+    const botActions = bot && projectId != null && projectPath != null;
+    // Out of the way while the user types a name of their own. Never for a bot's session, which
+    // keeps its name.
     const suggestedTitle =
-      session.execution_mode === "acp" && renamingSessionId !== session.session_id
+      session.execution_mode === "acp" && !asBot && renamingSessionId !== session.session_id
         ? session.suggested_title
         : null;
     return (
       <div className="px-4 py-3 border-b border-accent/10 shrink-0">
         <div className="flex items-center justify-between gap-2">
-          {session.execution_mode === "acp" && session.agent_id ? (
+          {botActions && !isHomeChat && (
+            <BotBackButton
+              bot={bot}
+              projectId={projectId}
+              projectPath={projectPath}
+              connection={connection}
+            />
+          )}
+          {asBot ? (
+            // A bot's session wears the bot's face; its title and the agent it runs on are in the
+            // tooltip.
+            <BotAvatar
+              bot={asBot}
+              mood={awake(moodOfActivity(selectedActivityInfo))}
+              className="size-10 rounded-[11px]"
+              hint={`${asBot.title} on ${
+                agentNames?.[session.agent_id ?? ""] ?? session.agent_id ?? "its agent"
+              }`}
+            />
+          ) : session.execution_mode === "acp" && session.agent_id ? (
             <Tooltip>
               <TooltipTrigger render={<span className="shrink-0 inline-flex" />}>
                 <AgentIcon
@@ -633,7 +998,9 @@ export function AgentMonitor({
           )}
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 min-w-0">
-              {session.execution_mode === "acp" && session.acp_session_id ? (
+              {/* A bot's session keeps the name it was given: its Bot tab finds the memory lines
+                  the session wrote by that name. */}
+              {session.execution_mode === "acp" && session.acp_session_id && !asBot ? (
                 <Tooltip disabled={renamingSessionId === session.session_id} trackCursorAxis="x">
                   <TooltipTrigger
                     render={
@@ -762,7 +1129,9 @@ export function AgentMonitor({
                 connection={connection}
               />
             )}
-            {onClose && (
+            {/* A bot's session is not closed by hand: its Home chat lasts, and a finished run's
+                is ended by the idle sweep. Leaving it is picking anything else. */}
+            {onClose && !asBot && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -777,6 +1146,17 @@ export function AgentMonitor({
       </div>
     );
   };
+
+  const dockSessions = useMemo(() => {
+    const byBot = new Map<string, MonitorSession[]>();
+    for (const session of sessions) {
+      const bot = botSessionOf(session);
+      if (bot) byBot.set(bot.id, [...(byBot.get(bot.id) ?? []), session]);
+    }
+    for (const list of byBot.values()) list.sort((a, b) => rankOf(a) - rankOf(b));
+    return byBot;
+  }, [sessions, botSessionOf, rankOf]);
+  const selectedBotId = selectedSession && botSessionOf(selectedSession)?.id;
 
   return (
     <div className="flex h-full">
@@ -800,7 +1180,7 @@ export function AgentMonitor({
             {pillY != null && (
               <motion.div
                 aria-hidden
-                className="glass-pill absolute inset-x-1 top-1 h-12 rounded-xl"
+                className="glass-pill glass-pill-raised absolute inset-x-1 top-1 h-12 rounded-xl"
                 initial={false}
                 animate={{ y: pillY }}
                 transition={{ type: "spring", stiffness: 400, damping: 35 }}
@@ -839,6 +1219,7 @@ export function AgentMonitor({
                             profileNames={profileNames}
                             runOrdinal={runOf(session)?.ordinal ?? undefined}
                             groupTitle={groupTitle}
+                            bot={botOf(session)}
                           />
                         );
                         if (group.sessions.length === 1) return row(first);
@@ -867,6 +1248,22 @@ export function AgentMonitor({
             </SidebarMenu>
           </div>
         </SidebarContent>
+        {bots && bots.length > 0 && projectId != null && projectPath != null && (
+          <BotDock
+            key={projectId}
+            bots={bots}
+            sessionsOf={(bot) => dockSessions.get(bot.id) ?? []}
+            asksOf={(bot) => (asks ?? []).filter((ask) => ask.bot_id === bot.id).length}
+            rankOf={rankOf}
+            runOf={runOf}
+            selectedBotId={selectedBotId}
+            open={!collapsed.has("bots")}
+            onToggle={() => toggleCollapsed("bots")}
+            projectId={projectId}
+            projectPath={projectPath}
+            connection={connection}
+          />
+        )}
       </div>
 
       {/* Content pane */}
@@ -889,6 +1286,10 @@ export function AgentMonitor({
                 isSelected={s.session_id === selectedSessionId}
                 isNewSession={s.session_id === newSessionId}
                 headerSlot={s.session_id === selectedSessionId ? renderSessionHeader(s) : null}
+                botRuns={(() => {
+                  const bot = homeChats.get(s.session_id);
+                  return bot && botRuns?.(bot);
+                })()}
                 onSpawnShell={
                   onSpawnShell
                     ? () => onSpawnShell(s.branch_name ?? null, s.task_id ?? null, true, s.cwd)

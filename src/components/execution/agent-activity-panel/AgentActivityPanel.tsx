@@ -1,4 +1,13 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { AskCard } from "@/components/common/AskCard";
+import {
+  useAsksQuery,
+  useBotsQuery,
+  useHandOffMutation,
+  useHandOffsQuery,
+} from "@/services/bot.service";
+import { recentTurns, type BotNote } from "../activity/botNotes";
+import type { Bot } from "@/types/bindings";
 import { toast } from "sonner";
 import { useAcpActivity } from "../activity/useAcpActivity";
 import { useAcpSessionLifecycle } from "../activity/useAcpSessionLifecycle";
@@ -80,6 +89,8 @@ interface AgentActivityPanelProps {
   isNewSession?: boolean;
   onUsageChange?: (usage: UsageState | null) => void;
   headerSlot?: React.ReactNode;
+  /** A bot's runs, for its Home chat's Bot tab. */
+  botRuns?: React.ReactNode;
   onSpawnShell?: () => Promise<string | null>;
 }
 
@@ -94,12 +105,15 @@ export function AgentActivityPanel({
   isNewSession = false,
   onUsageChange,
   headerSlot,
+  botRuns,
   onSpawnShell,
 }: AgentActivityPanelProps) {
   const { markSeen } = useSessionActivityActions();
   const activityInfo = useSessionActivity(sessionId);
   const activeTab = useActiveTab();
   const selectedProject = useSelectedProject();
+  const { data: asks } = useAsksQuery(selectedProject?.id ?? null);
+  const sessionAsk = asks?.find((ask) => ask.session_id === sessionId);
 
   // The session lifecycle hook only invokes it from ACP event callbacks, well after commit.
   const onUsageChangeRef = useLatestRef(onUsageChange);
@@ -154,6 +168,33 @@ export function AgentActivityPanel({
   const { data: activeSessions } = useActiveSessionsQuery(selectedProject?.id);
   const sessionInfo = activeSessions?.find((s) => s.session_id === sessionId);
   const taskId = sessionInfo?.task_id ?? null;
+  const { data: bots } = useBotsQuery(selectedProject?.id ?? null);
+  const bot = bots?.find((b) => b.id === sessionInfo?.bot_id);
+  // Mentioning a bot hands it the message; in a bot's own chat, talking to it is not a mention.
+  const mentionable = useMemo(() => bots?.filter((b) => b.id !== bot?.id), [bots, bot]);
+  const { data: handOffs } = useHandOffsQuery(selectedProject?.id ?? null);
+  const notes = useMemo<BotNote[]>(
+    () =>
+      (handOffs ?? [])
+        .filter((h) => h.from_session === sessionId && h.from_bot_id == null)
+        .map((handoff) => ({ handoff, bot: bots?.find((b) => b.id === handoff.bot_id) }))
+        .reverse(),
+    [handOffs, bots, sessionId],
+  );
+  const handOff = useHandOffMutation();
+  const items = useLatestRef(liveState.items);
+  const projectId = selectedProject?.id;
+  const handleMentionBots = useCallback(
+    (mentioned: Bot[], brief: string) => {
+      if (projectId == null) return;
+      const context = recentTurns(items.current);
+      for (const b of mentioned) {
+        handOff.mutate({ projectId, botId: b.id, brief, taskId: null, sessionId, context });
+      }
+    },
+    [projectId, items, handOff, sessionId],
+  );
+  const botSession = bot && sessionInfo ? { bot, session: sessionInfo, runs: botRuns } : null;
   const startedAtMs = sessionInfo ? Date.parse(sessionInfo.started_at) : NaN;
 
   const isSessionActive = isSelected && activeTab === "agents";
@@ -255,6 +296,7 @@ export function AgentActivityPanel({
     unseenTabIds,
     markTabSeen,
   } = useSidePanelTabs({
+    isBot: botSession != null,
     hasPlan: !!sidePanelPlan,
     canvasMap: liveState.canvasMap,
     hasArtifacts: artifactFiles.length > 0,
@@ -299,7 +341,11 @@ export function AgentActivityPanel({
   // opens that way: its prompt came from the server rather than from this window, and the request
   // is not a stream item, so the centred composer drew over the card it had to give way to.
   const isCenteredCompose =
-    displayItems.length === 0 && !hasSentFirstMessage && !pendingElicitation && !pendingPermission;
+    displayItems.length === 0 &&
+    notes.length === 0 &&
+    !hasSentFirstMessage &&
+    !pendingElicitation &&
+    !pendingPermission;
 
   const removeAnnotations = useAnnotationStore((s) => s.removeAnnotations);
 
@@ -506,6 +552,10 @@ export function AgentActivityPanel({
       onOpenPlan={handleOpenPlanOverlay}
       onPermissionRespond={handlePermissionRespond}
     />
+  ) : sessionAsk && selectedProject ? (
+    // A question left with `leave_question` takes the composer's place the way a live question
+    // does, with the same card: the session is waiting on it. Decline gives the composer back.
+    <AskCard key={sessionAsk.id} ask={sessionAsk} projectId={selectedProject.id} />
   ) : null;
 
   const sharedComposeBarProps = {
@@ -522,6 +572,8 @@ export function AgentActivityPanel({
     usageState,
     onConfigChange: handleConfigChange,
     promptCapabilities,
+    bots: mentionable,
+    onMentionBots: handleMentionBots,
   };
 
   const streamContent = liveState.isInitializing ? (
@@ -573,6 +625,10 @@ export function AgentActivityPanel({
                 workspacePath={workspacePath}
                 onAuthLogin={auth.openSignIn}
                 onCreateTaskFromText={selectedProject ? handleCreateTaskFromText : undefined}
+                bot={bot}
+                notes={notes}
+                onForwardNote={handleSendWithTransition}
+                forwardDisabled={isProcessing}
               />
             )}
             <AgentBottomBar
@@ -684,6 +740,7 @@ export function AgentActivityPanel({
                   onImportCanvas: canvasImport.importFile,
                   workingFiles: artifactFiles,
                   taskId,
+                  botSession,
                   workspacePath,
                   connection,
                   planEntries: liveState.plan,

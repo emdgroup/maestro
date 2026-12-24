@@ -29,7 +29,7 @@ import type {
   AvailableCommand,
   UserMessageItem,
 } from "../activity/types";
-import type { Value } from "@/types/bindings";
+import type { Bot, Value } from "@/types/bindings";
 import { useSettings } from "@/services/settings.service";
 import type { AcpPromptCapabilities } from "../activity/useAcpSessionLifecycle";
 import {
@@ -144,6 +144,8 @@ interface AgentScrollOverlaysProps {
   usageState: UsageState | null;
   onConfigChange: (optionId: string, value: string) => Promise<void>;
   promptCapabilities: AcpPromptCapabilities | null;
+  bots?: Bot[];
+  onMentionBots?: (bots: Bot[], brief: string) => void;
 }
 
 export function AgentScrollOverlays({
@@ -165,6 +167,8 @@ export function AgentScrollOverlays({
   usageState,
   onConfigChange,
   promptCapabilities,
+  bots,
+  onMentionBots,
 }: AgentScrollOverlaysProps) {
   const { scrollToEnd } = useMessageScroller();
   const scrollable = useMessageScrollerScrollable();
@@ -210,6 +214,8 @@ export function AgentScrollOverlays({
                 usageState={usageState}
                 onConfigChange={onConfigChange}
                 promptCapabilities={promptCapabilities}
+                bots={bots}
+                onMentionBots={onMentionBots}
                 variant="centered"
               />
             </motion.div>

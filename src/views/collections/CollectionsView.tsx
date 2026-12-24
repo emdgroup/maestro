@@ -1,5 +1,14 @@
 import { useState, type ComponentType } from "react";
-import { BookOpen, ChevronDown, Cog, LayoutTemplate, MessageSquareText, Plus } from "lucide-react";
+import { usePendingBotId } from "@/store/navigationStore";
+import {
+  BookOpen,
+  Bot,
+  ChevronDown,
+  Cog,
+  LayoutTemplate,
+  MessageSquareText,
+  Plus,
+} from "lucide-react";
 import { motion } from "framer-motion";
 import { McpIcon } from "@/components/common/icons/McpIcon";
 import { Button } from "@/ui/button";
@@ -12,6 +21,7 @@ import {
 } from "@/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { AutomationsPanel, type AutomationsTab } from "./automations/AutomationsPanel";
+import { BotsPanel } from "./bots/BotsPanel";
 import { McpPanel, type McpDraft } from "./mcp/McpPanel";
 import { PromptsPanel } from "./prompts/PromptsPanel";
 import { SkillsPanel } from "./skills/SkillsPanel";
@@ -19,10 +29,11 @@ import { TemplatesPanel } from "./templates/TemplatesPanel";
 import { automationFieldsOf, type TemplateCard } from "./templates/templates";
 import type { Automation, ConnectionKey, Prompt, SkillInfo } from "@/types/bindings";
 
-type Section = "automations" | "prompts" | "skills" | "mcp";
+type Section = "automations" | "bots" | "prompts" | "skills" | "mcp";
 
 const TITLES: Record<Section, string> = {
   automations: "Automations",
+  bots: "Bots",
   prompts: "Prompts",
   skills: "Skills",
   mcp: "MCP servers",
@@ -83,6 +94,9 @@ export function CollectionsView({
   connection: ConnectionKey;
 }) {
   const [section, setSection] = useState<Section>("automations");
+  // A link to a bot opens Bots; `BotsPanel` opens the bot and clears the link.
+  const pendingBotId = usePendingBotId();
+  if (pendingBotId && section !== "bots") setSection("bots");
   const [tab, setTab] = useState<AutomationsTab>("dashboard");
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<Automation | null>(null);
@@ -95,6 +109,7 @@ export function CollectionsView({
   const [skillEditorOpen, setSkillEditorOpen] = useState(false);
   const [editingSkill, setEditingSkill] = useState<SkillInfo | null>(null);
   const [mcpDraft, setMcpDraft] = useState<McpDraft | null>(null);
+  const [creatingBot, setCreatingBot] = useState(false);
 
   function openSkillEditor(skill: SkillInfo | null) {
     setEditingSkill(skill);
@@ -128,7 +143,16 @@ export function CollectionsView({
           rounded corner so no line runs under the sidebar. */}
       <div className="flex h-12 shrink-0 items-center justify-between gap-2 px-4">
         <span className="text-sm font-medium">{TITLES[section]}</span>
-        {section === "skills" ? (
+        {section === "bots" ? (
+          <Button
+            size="sm"
+            className="h-8 rounded-xl px-4 bg-clip-border text-xs"
+            onClick={() => setCreatingBot(true)}
+          >
+            <Plus className="mr-1 size-3.5" />
+            New bot
+          </Button>
+        ) : section === "skills" ? (
           <Button
             size="sm"
             className="h-8 rounded-xl px-4 bg-clip-border text-xs"
@@ -198,6 +222,12 @@ export function CollectionsView({
             }}
           />
           <NavItem
+            icon={Bot}
+            label="Bots"
+            active={section === "bots"}
+            onClick={() => setSection("bots")}
+          />
+          <NavItem
             icon={MessageSquareText}
             label="Prompts"
             active={section === "prompts"}
@@ -220,7 +250,15 @@ export function CollectionsView({
         {/* The inset surface is the panel's own, not this one's: it rounds away from the runs
             column when that is open, which this cannot know. Same shape as Worktrees. */}
         <div className="flex min-h-0 flex-1 overflow-hidden">
-          {section === "skills" ? (
+          {section === "bots" ? (
+            <BotsPanel
+              projectId={projectId}
+              projectPath={projectPath}
+              connection={connection}
+              creating={creatingBot}
+              onCreatingChange={setCreatingBot}
+            />
+          ) : section === "skills" ? (
             <SkillsPanel
               connection={connection}
               projectPath={projectPath}

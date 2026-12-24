@@ -33,6 +33,7 @@ import { promptQueryKeys } from "./prompt.service";
 import { loopQueryKeys } from "./loop.service";
 import { projectQueryKeys } from "./project.service";
 import { settingsQueryKeys } from "./settings.service";
+import { botQueryKeys } from "./bot.service";
 import { useTauriEvent } from "./tauri-events";
 
 // The module is mocked above for `useQueryClient`; the key matcher is wanted for real.
@@ -70,6 +71,9 @@ describe("useServerEventSync", () => {
       "automations-changed",
       "templates-changed",
       "prompts-changed",
+      "asks-changed",
+      "suggestions-changed",
+      "hand-offs-changed",
       "automation-run-changed",
       "project-locks-changed",
       "sessions-changed",
@@ -177,6 +181,18 @@ describe("useServerEventSync", () => {
     expect(invalidateQueries).toHaveBeenCalledTimes(3);
   });
 
+  it("refetches the asks of the project named, or of every project, and Home", async () => {
+    renderHook(() => useServerEventSync(7));
+    await flush();
+
+    fire("asks-changed", { project_id: 8 });
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: botQueryKeys.asks(8) });
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: projectQueryKeys.home() });
+
+    fire("asks-changed", { project_id: null });
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: botQueryKeys.asksAll() });
+  });
+
   /**
    * The sessions key is per project, so there is nothing to ask about until one is open. The other
    * two invalidate prefixes and stay armed through the project picker.
@@ -191,6 +207,9 @@ describe("useServerEventSync", () => {
       "automations-changed",
       "templates-changed",
       "prompts-changed",
+      "asks-changed",
+      "suggestions-changed",
+      "hand-offs-changed",
       "automation-run-changed",
       "project-locks-changed",
     ]);
@@ -224,6 +243,9 @@ describe("useServerEventSync", () => {
       "automations-changed",
       "templates-changed",
       "prompts-changed",
+      "asks-changed",
+      "suggestions-changed",
+      "hand-offs-changed",
       "automation-run-changed",
       "project-locks-changed",
       "sessions-changed",
@@ -247,6 +269,9 @@ describe("useServerEventSync", () => {
       "automations-changed",
       "templates-changed",
       "prompts-changed",
+      "asks-changed",
+      "suggestions-changed",
+      "hand-offs-changed",
       "automation-run-changed",
       "project-locks-changed",
       "sessions-changed",

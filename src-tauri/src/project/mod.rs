@@ -1,4 +1,5 @@
 pub mod automations;
+pub mod bots;
 pub mod crud;
 pub mod git_ops;
 pub mod home;
