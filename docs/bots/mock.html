@@ -4443,9 +4443,8 @@
             .replace(" (recommended)", "");
           ask.className = "ask done";
           ask.innerHTML =
-            '<div class="who"><svg class="i" style="color:var(--green)"><use href="#i-check" /></svg><b>Answered</b> · "' +
-            pick +
-            '" · sent to Morning CI digest #21</div>';
+            '<div class="who"><svg class="i" style="color:var(--green)"><use href="#i-check" /></svg><b>Answered</b> · "<span class="pick"></span>" · sent to Morning CI digest #21</div>';
+          ask.querySelector(".pick").textContent = pick;
         }
       });
     </script>
