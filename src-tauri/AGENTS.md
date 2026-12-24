@@ -78,7 +78,14 @@ refused with `SshError::HostKeyError`, never retried, and reaches the frontend w
 ## The dev data directory (`MAESTRO_DATA_DIR`)
 
 `bun run tauri:dev` sets `MAESTRO_DATA_DIR=$PWD/.maestro/dev-data`, so a development build keeps
-its `maestro.db` and its `locks/` inside the checkout instead of the OS app-data directory.
+its `maestro.db`, its `locks/`, its `daemon/` and its cached `bin/maestro-server` inside the
+checkout instead of the OS app-data directory.
+
+**A debug build refuses the installed app's directory.** `paths::refuse_installed_data` in
+`maestro-protocol` rejects any path through `com.maestro.app`, both in `resolve_data_dir` and for
+the server's `MAESTRO_DAEMON_DIR`, so a plain `tauri dev` stops instead of migrating real data. A
+release-profile build is not checked, because it cannot be told from the installed one: set
+`MAESTRO_DATA_DIR` yourself when running one from a checkout.
 
 This is not a convenience. A database is only readable by the build that wrote it or a newer one —
 `initialize_schema` refuses a `user_version` above `SCHEMA_VERSION`. Without the override every

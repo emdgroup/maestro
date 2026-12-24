@@ -65,6 +65,8 @@ fn install_default_logging(handle: &tauri::AppHandle, level: log::LevelFilter) -
 ///
 /// A blank value is treated as unset, matching `logging::resolve_log_dir` — an empty string used
 /// as a path would put the database in the process working directory.
+///
+/// A debug build that ends up on the installed app's directory is refused.
 fn resolve_data_dir(app: &tauri::App) -> Result<std::path::PathBuf, String> {
     if let Some(custom) = std::env::var("MAESTRO_DATA_DIR")
         .ok()
@@ -73,14 +75,18 @@ fn resolve_data_dir(app: &tauri::App) -> Result<std::path::PathBuf, String> {
         .filter(|value| !value.is_empty())
     {
         let dir = std::path::PathBuf::from(custom);
+        maestro_protocol::paths::refuse_installed_data(&dir)?;
         std::fs::create_dir_all(&dir)
             .map_err(|e| format!("MAESTRO_DATA_DIR {custom} is unusable: {e}"))?;
         return Ok(dir);
     }
 
-    app.path()
+    let dir = app
+        .path()
         .app_data_dir()
-        .map_err(|e| format!("Failed to get app data directory: {}", e))
+        .map_err(|e| format!("Failed to get app data directory: {}", e))?;
+    maestro_protocol::paths::refuse_installed_data(&dir)?;
+    Ok(dir)
 }
 
 /// Drop this instance's relays to the resident servers, before the app exits.

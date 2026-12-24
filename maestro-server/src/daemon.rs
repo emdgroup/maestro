@@ -78,13 +78,33 @@ const STARTUP_WAIT: Duration = Duration::from_secs(10);
 /// in time is treated as busy: asking the user is recoverable, ending their sessions is not.
 const STATUS_WAIT: Duration = Duration::from_secs(2);
 
-/// Where the lock and runtime files live.
+/// The daemon directory this process was started with. See [`claim_dir`].
+static CLAIMED_DIR: std::sync::OnceLock<Result<PathBuf, String>> = std::sync::OnceLock::new();
+
+/// Read the daemon directory once, then drop it from the environment.
+///
+/// Everything this process starts inherits its environment: agents, their terminals, loop checks.
+/// A development `maestro-server` run from one of those would take the variable as its own, open
+/// this daemon's databases and migrate them past what this build can read.
+///
+/// Called before any runtime exists, so nothing else is reading the environment.
+pub(crate) fn claim_dir() {
+    CLAIMED_DIR.get_or_init(read_dir);
+    std::env::remove_var(DAEMON_DIR_ENV);
+}
+
+/// Where the lock and runtime files live, as claimed at startup.
+pub(crate) fn dir() -> Result<PathBuf, String> {
+    CLAIMED_DIR.get().cloned().unwrap_or_else(read_dir)
+}
+
+/// Where the environment says the lock and runtime files live.
 ///
 /// The host sets `MAESTRO_DAEMON_DIR` for a local connection so a development build pointed at its
 /// own `MAESTRO_DATA_DIR` gets its own daemon instead of contending with the installed app. On a
 /// remote machine there is no such directory and the home-relative default applies, which means
 /// one daemon per machine whichever build reached it.
-pub(crate) fn dir() -> Result<PathBuf, String> {
+fn read_dir() -> Result<PathBuf, String> {
     if let Some(custom) = std::env::var(DAEMON_DIR_ENV)
         .ok()
         .as_deref()
@@ -92,6 +112,7 @@ pub(crate) fn dir() -> Result<PathBuf, String> {
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
     {
+        maestro_protocol::paths::refuse_installed_data(&custom)?;
         return Ok(custom);
     }
     Ok(maestro_protocol::paths::home_dir()?.join(DAEMON_DIR_DEFAULT))
@@ -509,7 +530,7 @@ async fn connect(dir: &Path, replace: bool) -> Result<TcpStream, String> {
     // than deleting the stale file: another attach may have started a daemon since the lock check.
     let stale = read_runtime(dir).map(|runtime| runtime.token);
     drop(lock);
-    start_daemon().await?;
+    start_daemon(dir).await?;
     let runtime = wait_for_runtime(dir, stale.as_deref()).await?;
     open(runtime.port, &runtime.token, MODE_ATTACH).await
 }
@@ -546,12 +567,14 @@ async fn query_activity(runtime: &DaemonRuntime) -> Result<DaemonActivity, Strin
 /// Start a daemon that outlives us.
 ///
 /// Deliberately not `kill_on_drop`: the whole point is a server that survives the process that
-/// started it. Its standard streams go nowhere, so it holds no pipe belonging to the app.
-async fn start_daemon() -> Result<(), String> {
+/// started it. Its standard streams go nowhere, so it holds no pipe belonging to the app. It is
+/// told the directory outright, because [`claim_dir`] took it out of the environment.
+async fn start_daemon(dir: &Path) -> Result<(), String> {
     use maestro_protocol::command_ext::NoConsoleWindow;
     let exe = std::env::current_exe().map_err(|e| format!("cannot locate this binary: {e}"))?;
     tokio::process::Command::new(exe)
         .arg("daemon")
+        .env(DAEMON_DIR_ENV, dir)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
@@ -626,10 +649,16 @@ mod tests {
     fn dir_prefers_the_environment_over_home() {
         let tmp = tempfile::tempdir().unwrap();
         std::env::set_var(DAEMON_DIR_ENV, tmp.path());
-        assert_eq!(dir().unwrap(), tmp.path());
+        assert_eq!(read_dir().unwrap(), tmp.path());
         // A blank value is not a path to the process working directory.
         std::env::set_var(DAEMON_DIR_ENV, "   ");
-        assert!(dir().unwrap().ends_with(DAEMON_DIR_DEFAULT));
+        assert!(read_dir().unwrap().ends_with(DAEMON_DIR_DEFAULT));
+        // A test build is a debug build, which leaves the installed app's stores alone.
+        #[cfg(debug_assertions)]
+        {
+            std::env::set_var(DAEMON_DIR_ENV, tmp.path().join("com.maestro.app/daemon"));
+            assert!(read_dir().is_err());
+        }
         std::env::remove_var(DAEMON_DIR_ENV);
     }
 
