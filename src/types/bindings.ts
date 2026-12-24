@@ -490,6 +490,38 @@ export const commands = {
 	/** Replace an automation's webhook secret. Every sender using the old one stops working. */
 	rollWebhookSecret: (projectId: number, automationId: string, options?: InvokeOptions) => typedError<Automation, string>(__TAURI_INVOKE("roll_webhook_secret", { projectId, automationId }, options)),
 	listWebhookDeliveries: (projectId: number, automationId: string, options?: InvokeOptions) => typedError<WebhookDelivery[], string>(__TAURI_INVOKE("list_webhook_deliveries", { projectId, automationId }, options)),
+	listBots: (projectId: number, options?: InvokeOptions) => typedError<Bot[], string>(__TAURI_INVOKE("list_bots", { projectId }, options)),
+	/** Create or replace one bot. The first save makes its home, `.maestro/bots/<slug>/`. */
+	saveBot: (projectId: number, bot: Bot, options?: InvokeOptions) => typedError<Bot, string>(__TAURI_INVOKE("save_bot", { projectId, bot }, options)),
+	/** Delete a bot, its home and its automations. */
+	deleteBot: (projectId: number, botId: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("delete_bot", { projectId, botId }, options)),
+	/** The project's questions still open, left with `leave_question` by any session, a bot's or not. */
+	listAsks: (projectId: number, options?: InvokeOptions) => typedError<Ask[], string>(__TAURI_INVOKE("list_asks", { projectId }, options)),
+	/** Answer one, an answer per question, or dismiss it with `None`. The daemon delivers it. */
+	answerAsk: (projectId: number, askId: number, answers: string[] | null, options?: InvokeOptions) => typedError<Ask, string>(__TAURI_INVOKE("answer_ask", { projectId, askId, answers }, options)),
+	/** The project's open suggestions, made by its bots' look-arounds, newest first. */
+	listSuggestions: (projectId: number, options?: InvokeOptions) => typedError<Suggestion[], string>(__TAURI_INVOKE("list_suggestions", { projectId }, options)),
+	/** Queue a task from one, the bot's, with the suggestion's `ask` as its description. Returns its id. */
+	startSuggestion: (projectId: number, suggestionId: number, options?: InvokeOptions) => typedError<number, string>(__TAURI_INVOKE("start_suggestion", { projectId, suggestionId }, options)),
+	/** Dismiss one, so the bot's next look-around is told never to suggest it again. */
+	dismissSuggestion: (projectId: number, suggestionId: number, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("dismiss_suggestion", { projectId, suggestionId }, options)),
+	/** Give a bot work: one run of it. With a task, the bot's reply is written into the task's thread. */
+	handOff: (projectId: number, botId: string, brief: string, taskId: number | null, sessionId: string | null, context: string | null, options?: InvokeOptions) => typedError<Handoff, string>(__TAURI_INVOKE("hand_off", { projectId, botId, brief, taskId, sessionId, context }, options)),
+	/** The project's hand-offs still working and those finished in the last week, newest first. */
+	listHandOffs: (projectId: number, options?: InvokeOptions) => typedError<Handoff[], string>(__TAURI_INVOKE("list_hand_offs", { projectId }, options)),
+	/** Cancel a hand-off still working, and stop its run. */
+	cancelHandOff: (projectId: number, handoffId: number, options?: InvokeOptions) => typedError<Handoff, string>(__TAURI_INVOKE("cancel_hand_off", { projectId, handoffId }, options)),
+	/** Assign a task to a bot, which runs it when it is executed, or take it back with `None`. */
+	setTaskBot: (projectId: number, taskId: number, botId: string | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("set_task_bot", { projectId, taskId, botId }, options)),
+	/**
+	 * Every bot on one connection, for the Bots dashboard. One round trip: the daemon answers from
+	 * every project it holds.
+	 */
+	getBotsSummary: (connection: ConnectionKey, options?: InvokeOptions) => typedError<BotsDashboard, string>(__TAURI_INVOKE("get_bots_summary", { connection }, options)),
+	/** The bot's last memory tidy-up that changed anything, undone or not. */
+	lastMemoryTidy: (projectId: number, botId: string, options?: InvokeOptions) => typedError<MemoryTidy | null, string>(__TAURI_INVOKE("last_memory_tidy", { projectId, botId }, options)),
+	/** Put back what the bot's last tidy-up changed, keeping the lines remembered since. */
+	undoMemoryTidy: (projectId: number, botId: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("undo_memory_tidy", { projectId, botId }, options)),
 	listTemplates: (options?: InvokeOptions) => typedError<Template[], string>(__TAURI_INVOKE("list_templates", undefined, options)),
 	/** Create a template, or replace the one `id` names. */
 	saveTemplate: (id: number | null, name: string, tag: string | null, body: TemplateBody, options?: InvokeOptions) => typedError<Template, string>(__TAURI_INVOKE("save_template", { id, name, tag, body }, options)),
@@ -777,7 +809,7 @@ export const commands = {
 	 * here — a local-only repository would otherwise report a failure on every refresh.
 	 */
 	fetchProjectRemote: (projectId: number, force: boolean, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("fetch_project_remote", { projectId, force }, options)),
-	spawnAcpSession: (agentId: string, cwd: string, sessionName: string | null, nameChosen: boolean, projectId: number, connection: ConnectionKey, worktreeBranch: string | null, taskId: number | null, taskName: string | null, role: SessionRole | null, options?: InvokeOptions) => typedError<SpawnSessionResult, string>(__TAURI_INVOKE("spawn_acp_session", { agentId, cwd, sessionName, nameChosen, projectId, connection, worktreeBranch, taskId, taskName, role }, options)),
+	spawnAcpSession: (agentId: string, cwd: string, sessionName: string | null, nameChosen: boolean, projectId: number, connection: ConnectionKey, worktreeBranch: string | null, taskId: number | null, taskName: string | null, role: SessionRole | null, botId: string | null, options?: InvokeOptions) => typedError<SpawnSessionResult, string>(__TAURI_INVOKE("spawn_acp_session", { agentId, cwd, sessionName, nameChosen, projectId, connection, worktreeBranch, taskId, taskName, role, botId }, options)),
 	sendAcpPrompt: (sessionId: string, content: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("send_acp_prompt", { sessionId, content }, options)),
 	sendAcpPromptStructured: (sessionId: string, contentBlocks: Value, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("send_acp_prompt_structured", { sessionId, contentBlocks }, options)),
 	respondAcpPermission: (sessionId: string, requestId: string, optionId: string | null, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("respond_acp_permission", { sessionId, requestId, optionId }, options)),
@@ -1195,6 +1227,8 @@ export type ActiveSessionInfo = {
 	 *  ad-hoc session, and for every PTY shell.
 	 */
 	task_role?: SessionRole | null,
+	/**  The bot an ACP session runs as, which the Agents tab groups it under. */
+	bot_id?: string | null,
 	branch_name?: string | null,
 	acp_session_id?: string | null,
 	/**
@@ -1404,6 +1438,40 @@ export type ArtifactFile = {
 	modified_ms: number,
 };
 
+/**  A question left by an agent, open until the user answers or dismisses it. */
+export type Ask = {
+	id: number,
+	project_path: string,
+	/**  The routing id of the session that asked. The answer goes to it while it is still open. */
+	session_id: string,
+	/**  The automation run it was asked in. */
+	run_id?: string | null,
+	task_id?: number | null,
+	bot_id?: string | null,
+	context?: string | null,
+	questions: AskQuestion[],
+	created_at: string,
+	answered_at?: string | null,
+	/**  One answer per question, absent while open and when dismissed. */
+	answers?: string[] | null,
+	dismissed?: boolean,
+};
+
+/**  One choice of a question. */
+export type AskOption = {
+	label: string,
+	detail?: string | null,
+};
+
+export type AskQuestion = {
+	prompt: string,
+	options?: AskOption[],
+	/**  The label of the option the agent recommends. */
+	recommended?: string | null,
+	/**  Whether more than one option may be picked. */
+	multi?: boolean,
+};
+
 export type AttachmentValidation = {
 	size_bytes: number,
 	/**
@@ -1472,11 +1540,45 @@ export type Automation = {
 	 */
 	webhook_secret?: string | null,
 	/**
+	 *  The bot this belongs to, whose soul and memory then open every run. `None` for a plain
+	 *  automation, and for one whose bot was deleted while it was kept.
+	 */
+	bot_id?: string | null,
+	/**  Ignored on save of an automation that already exists. */
+	kind?: AutomationKind,
+	/**
+	 *  A shell command run before each scheduled run, in the project on its host: exit 0 runs it,
+	 *  with what the command printed as the run's payload; any other exit skips it, and so does
+	 *  output identical to the last that started a run. Only a schedule has one.
+	 */
+	check?: string | null,
+	/**
 	 *  When this next comes round, RFC 3339. Computed on read and never stored — a stored one
 	 *  would be wrong the moment the clock or the timezone database moved.
 	 */
 	next_due_at?: string | null,
 };
+
+/**  What an automation is for. Set when it is created and never changed after. */
+export type AutomationKind = 
+/**  One the user made, run as its prompt says. */
+"plain" | 
+/**
+ *  A bot's look-around: read-only, its prompt the focus, its output suggestions. One per bot,
+ *  left out of the Automations page. See phase 3 of `docs/bots-plan.md`.
+ */
+"look_around" | 
+/**
+ *  A bot's memory tidy-up: its only tool `rewrite_memory`, its prompt composed from the bot's
+ *  memory files when it runs. One per bot, made with the bot, left out of the Automations
+ *  page. See phase 4 of `docs/bots-plan.md`.
+ */
+"memory_tidy" | 
+/**
+ *  A bot's wake: run when a task the bot started reaches Review, Done or a halt, with a note
+ *  saying which. One per bot, never scheduled. See phase 5 of `docs/bots-plan.md`.
+ */
+"wake";
 
 export type AutomationRun = {
 	id: string,
@@ -1540,10 +1642,30 @@ export type AutomationRun = {
 	 *  What a finished run is read by, so nobody has to open a session to see what it concluded.
 	 */
 	result?: string | null,
+	/**
+	 *  When a gated run's agent is expected to answer again, RFC 3339. Kept after it starts, as
+	 *  the record of why it started late.
+	 */
+	gated_until?: string | null,
+	/**
+	 *  The bot whose automation this was, copied when it opened. Its runs show on the bot's page,
+	 *  not in the Automations page's history, and a deleted bot's stay out of that history too.
+	 */
+	bot_id?: string | null,
 };
 
 /**  What happened to one firing of an automation. */
-export type AutomationRunStatus = "running" | "succeeded" | "failed";
+export type AutomationRunStatus = "running" | 
+/**
+ *  The turn ended on a question left for the user. Not running: the schedule fires again
+ *  regardless, and the answer goes back to the run's session.
+ */
+"waiting" | "succeeded" | "failed" | 
+/**
+ *  Due while its agent's usage-limit gate was closed, or refused for a usage limit. Starts on
+ *  its own once the gate opens; `gated_until` says when that is expected.
+ */
+"gated";
 
 /**
  *  What an automation template keeps: what to do and what starts it.
@@ -1636,6 +1758,127 @@ export type BitbucketRepoOption = {
 	name: string,
 	description?: string | null,
 	clone_url?: string | null,
+};
+
+/**
+ *  One bot, whole.
+ * 
+ *  Its agent settings are defaults: they fill in a new automation of the bot and drive a session
+ *  started as the bot. Each automation keeps its own once saved.
+ */
+export type Bot = {
+	id: string,
+	/**  Canonicalized path of the project this belongs to, as the daemon resolved it. */
+	project_path: string,
+	/**
+	 *  Names its home, `.maestro/bots/<slug>/`. Made by the server when the bot is first saved
+	 *  and never changed after, so a rename leaves the folder where it is. Ignored on save.
+	 */
+	slug?: string,
+	/**  What the user calls it, and what `@` and `hand_off` name it by. */
+	name: string,
+	/**  Its role, "PR reviewer": the template's name, shown when its face is hovered. */
+	title: string,
+	/**  One line saying what the bot is for. Seeds `SOUL.md`, and is what lists show. */
+	purpose: string,
+	/**  The seed its face, colour included, is drawn from. */
+	mascot: string,
+	agent_id: string,
+	model?: string | null,
+	permission_mode?: string | null,
+	effort?: string | null,
+	/**  RFC 3339, set by the server. Ignored on save. */
+	created_at?: string,
+	/**  Other bots' `hand_off` to it is refused. The user's own hand-offs always reach it. */
+	refuses_handoffs?: boolean,
+};
+
+export type BotEvent = {
+	/**  RFC 3339. */
+	at: string,
+	bot_id: string,
+	kind: BotEventKind,
+	label?: string,
+	count?: number,
+};
+
+export type BotEventKind = 
+/**  `label` is the run, `Nightly #3`. */
+"run_started" | 
+/**  `count` is what it suggested. */
+"looked_around" | 
+/**  `label` is the first question. */
+"asked" | 
+/**  `count` is the lines added to its memory today, `at` when the last was written. */
+"remembered" | 
+/**  `label` is the lines it took out and put in, `−3 +1`. */
+"tidied_memory" | 
+/**  A task it started finished, and it was woken. `label` is the note it was woken with. */
+"woke" | 
+/**
+ *  A hand-off it sent, or one it took from the user. `label` is the whole line: who to or
+ *  from, the brief's first line, and where it stands.
+ */
+"handed_off";
+
+export type BotGlance = {
+	bot: Bot,
+	/**  When the run going now started. */
+	running_since?: string | null,
+	last_run_at?: string | null,
+	/**  The next scheduled run of any of its automations, its look-around included. */
+	next_run_at?: string | null,
+	next_look_around_at?: string | null,
+	/**  It has automations and every one is switched off. */
+	paused?: boolean,
+	/**  What its sessions cost each of the last 7 days, today last. */
+	cost: (number | null)[],
+};
+
+export type BotTask = {
+	project_path: string,
+	id: number,
+	title: string,
+	bot_id: string,
+	status: TaskStatus,
+	/**
+	 *  Where it is in the pipeline, for the live chip: the stage, and whether it runs, waits or
+	 *  failed.
+	 */
+	phase?: TaskPhase | null,
+	phase_status?: PhaseStatus | null,
+	ball?: TaskBall | null,
+	pull_request_number?: number | null,
+	pull_request_ci?: PullRequestCi | null,
+};
+
+export type BotsDashboard = {
+	summary: BotsSummary,
+	/**  Every project the summary's bots are in. */
+	projects: BotsProject[],
+};
+
+/**  A project the Bots dashboard names, and this app's id for it when it has one. */
+export type BotsProject = {
+	project_id?: number | null,
+	path: string,
+	/**  The folder's name. */
+	name: string,
+};
+
+export type BotsSummary = {
+	/**  By name. */
+	bots: BotGlance[],
+	/**  The bots' questions nobody has answered or dismissed, newest first. */
+	asks: Ask[],
+	/**  Open, newest first. */
+	suggestions: Suggestion[],
+	/**  Tasks a bot started that are not done, cancelled or archived. */
+	tasks: BotTask[],
+	/**  What the bots did today, by this machine's clock, newest first. */
+	today: BotEvent[],
+	/**  The run each open ask was asked in, `Nightly #3`, by run id. */
+	runs?: { [key in string]: string },
 };
 
 export type BranchList = {
@@ -2011,6 +2254,48 @@ export type GitLabProjectOption = {
 	clone_url?: string | null,
 };
 
+/**  Work given to a bot by the user or by another bot. See `docs/bots/collaboration.md`. */
+export type Handoff = {
+	id: number,
+	project_path: string,
+	/**  The bot given the work. */
+	bot_id: string,
+	/**  The bot that handed it off; none when the user did. */
+	from_bot_id?: string | null,
+	/**  The task it is about, whose thread gets the reply. */
+	task_id?: number | null,
+	brief: string,
+	status: HandoffStatus,
+	/**  The bot's run doing the work. */
+	run_id?: string | null,
+	reply?: string | null,
+	/**  0 from the user, one more than the sender's from a bot. */
+	depth: number,
+	created_at: string,
+	finished_at?: string | null,
+	/**
+	 *  The session it was handed off from: the sending bot's chat, which gets the reply while it
+	 *  is open, or the user's session a bot was mentioned in, which shows the reply as a card.
+	 */
+	from_session?: string | null,
+	/**
+	 *  When the sender was told how it ended: the sending bot, or for a mention the agent of the
+	 *  session it was made in, with the user's next prompt there.
+	 */
+	delivered_at?: string | null,
+};
+
+/**  Where a hand-off stands. */
+export type HandoffStatus = 
+/**  Its run is going, waits on its agent's usage limit, or waits on a question to the user. */
+"working" | 
+/**  The run ended and `reply` is what it said. */
+"replied" | 
+/**  The run could not start or did not finish, and `reply` says why. */
+"failed" | 
+/**  The user cancelled it, and its run was stopped. */
+"canceled";
+
 export type HomeProject = {
 	/**  `None` for a project only the server knows, which opening registers here. */
 	project_id?: number | null,
@@ -2041,6 +2326,11 @@ export type HomeSummary = {
 	/**  This machine's name, for This computer only. */
 	hostname?: string | null,
 	projects: HomeProject[],
+	/**  Every bot on the connection, by name. */
+	bots: Bot[],
+	/**  The bots' questions nobody has answered yet. */
+	bot_questions: number,
+	bot_suggestions: number,
 };
 
 /**  Returned to frontend via IPC — NEVER includes raw token (per D-01 security constraint) */
@@ -2375,6 +2665,17 @@ export type McpTestResult = {
 	ok: boolean,
 	tools: string[],
 	error?: string | null,
+};
+
+/**  What a memory tidy-up did, kept in the bot's `.history/` for Undo. */
+export type MemoryTidy = {
+	run_id: string,
+	/**  RFC 3339. */
+	at: string,
+	/**  What the bot says it did, in a sentence. */
+	note: string,
+	files: TidiedFile[],
+	undone?: boolean,
 };
 
 /**  Typed response for approve_task_and_merge IPC command */
@@ -2743,7 +3044,15 @@ export type RunRetention = {
 };
 
 /**  What started a run. */
-export type RunTrigger = "schedule" | "manual" | "webhook";
+export type RunTrigger = "schedule" | "manual" | "webhook" | 
+/**  The user answered a question an earlier run left, after that run's session had closed. */
+"answer" | 
+/**  A task the bot started reached Review, Done or a halt. */
+"wake" | 
+/**  The user or another bot handed the bot work. */
+"handoff" | 
+/**  A bot it handed work to replied, after the session that handed it off had closed. */
+"reply";
 
 /**  TS-exportable version of maestro_protocol::SessionListEntry (protocol crate doesn't derive Type) */
 export type SessionListEntryDto = {
@@ -2860,6 +3169,36 @@ export type StartTaskResult = {
 	skipped_attachments: string[],
 };
 
+/**  Something a bot's look-around suggests the user do next. */
+export type Suggestion = {
+	id: number,
+	bot_id: string,
+	project_path: string,
+	/**  The look-around run that made it. */
+	run_id?: string | null,
+	title: string,
+	why: string,
+	/**
+	 *  The prompt the user would send, written as them. A started suggestion's task gets it as
+	 *  its description.
+	 */
+	ask: string,
+	link?: string | null,
+	created_at: string,
+	state: SuggestionState,
+	settled_at?: string | null,
+	task_id?: number | null,
+};
+
+/**  Where a suggestion stands. */
+export type SuggestionState = "open" | 
+/**  The user pressed Start, and `task_id` is the task it became. */
+"started" | 
+/**  The user dismissed it, so it is never suggested again. */
+"dismissed" | 
+/**  A later look-around of the bot did not repeat it. */
+"retired";
+
 export type Task = {
 	id: number,
 	project_id: number,
@@ -2964,6 +3303,11 @@ export type Task = {
 	gate?: AgentGateState | null,
 	/**  The automation run that created this task, if one did. */
 	drafted_by?: TaskDraft | null,
+	/**
+	 *  The bot that owns this task: it came from the bot's suggestion or session, or the user
+	 *  assigned it to the bot.
+	 */
+	bot_id?: string | null,
 };
 
 export type TaskAttachment = {
@@ -3061,6 +3405,14 @@ export type TemplateBody = {
 } & AutomationTemplate;
 
 export type TerminalColorMode = "follow_theme" | "default";
+
+/**  One file a tidy-up changed. `None` is a file that did not exist on that side. */
+export type TidiedFile = {
+	/**  `MEMORY.md` or `memory/<topic>.md`, in the bot's home. */
+	path: string,
+	before?: string | null,
+	after?: string | null,
+};
 
 export type ToolCheckEntry = {
 	tool: string,

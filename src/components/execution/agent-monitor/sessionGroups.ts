@@ -36,7 +36,7 @@ const SECTIONS: { key: SectionKey; label: string }[] = [
 
 /**
  * Sort the sessions into Yours, Tasks and Automations, an automation's live runs gathered under
- * it. A task's sessions are not gathered: starting a stage closes the one before it
+ * it. A bot's sessions are not here: they sit in the bots dock below the list. A task's sessions are not gathered: starting a stage closes the one before it
  * (`finish_spawn`), so a task never has two. Inside a group, and between groups, a session waiting
  * on the user comes first, then one at work, then the newest. Empty sections are left out.
  */

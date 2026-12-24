@@ -28,6 +28,7 @@ pub async fn spawn_acp_session(
     task_id: Option<i32>,
     task_name: Option<String>,
     role: Option<crate::project::profiles::SessionRole>,
+    bot_id: Option<String>,
 ) -> Result<SpawnSessionResult, String> {
     // First, because the worktree and the task below are read through the same server.
     crate::acp::discovery_handlers::ensure_connection_server(&app_state, connection).await?;
@@ -109,6 +110,8 @@ pub async fn spawn_acp_session(
             branch_name,
             session_start_sha,
             role,
+            bot_id,
+            created_at: None,
         },
         &req,
     )

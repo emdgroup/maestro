@@ -1,3 +1,4 @@
+import { InlineCode } from "@/components/common/InlineCode";
 import { useState, useMemo } from "react";
 import { SegmentThumb } from "@/components/common/SegmentThumb";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/ui/dialog";
@@ -128,7 +129,7 @@ export function ArchiveModal({ isOpen, onClose, projectId }: ArchiveModalProps) 
                 >
                   <div className="flex-1 min-w-0">
                     <span className="text-sm font-medium text-foreground truncate block">
-                      {task.title}
+                      <InlineCode text={task.title} />
                     </span>
                   </div>
 

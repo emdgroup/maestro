@@ -400,5 +400,9 @@ session gets them too.
 
 ## Deferred, not scheduled
 
+A check before each scheduled run, which skips it when there is nothing to do and hands the run
+what the check printed, was built as phase 5b of [`bots-plan.md`](bots-plan.md), for every
+automation.
+
 - The trigger unit list from the earlier design sketch.
 - An MCP `create_automation` tool, so an agent can write an automation.

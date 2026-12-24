@@ -118,6 +118,10 @@ pub struct Task {
     /// The automation run that created this task, if one did.
     #[specta(optional)]
     pub drafted_by: Option<maestro_protocol::TaskDraft>,
+    /// The bot that owns this task: it came from the bot's suggestion or session, or the user
+    /// assigned it to the bot.
+    #[specta(optional)]
+    pub bot_id: Option<String>,
 }
 
 impl Task {
@@ -170,6 +174,7 @@ impl Task {
             loop_summary: task.loop_summary.map(|summary| *summary),
             gate: task.gate.map(|gate| *gate),
             drafted_by: task.drafted_by.map(|draft| *draft),
+            bot_id: task.bot_id,
         }
     }
 }

@@ -8,6 +8,7 @@ export type NavigationTarget =
   | { agentId: string }
   | { sessionId: string }
   | { worktreeId: string }
+  | { botId: string }
   | { view: "tasks" | "agents" | "worktree" | "collections" | "settings" };
 
 const PAGE_ORDER: Record<ViewType, number> = {
@@ -45,6 +46,8 @@ interface NavigationState {
    */
   pendingSessionId: string | null;
   pendingWorktreeId: string | null;
+  /** A bot whose page Collections opens on arrival, on its Home tab. */
+  pendingBotId: string | null;
   /**
    * A page in the settings sidebar to open on arrival, by its id in `settings-registry`.
    *
@@ -66,6 +69,7 @@ interface NavigationState {
   clearPendingAgent: () => void;
   clearPendingSession: () => void;
   clearPendingWorktree: () => void;
+  clearPendingBot: () => void;
   clearPendingSettingsPage: () => void;
 }
 
@@ -77,6 +81,7 @@ export const useNavigationStore = create<NavigationState>()(
     pendingAgentId: null,
     pendingSessionId: null,
     pendingWorktreeId: null,
+    pendingBotId: null,
     pendingSettingsPage: null,
     settingsOpen: false,
 
@@ -94,6 +99,9 @@ export const useNavigationStore = create<NavigationState>()(
         } else if ("worktreeId" in target) {
           slideTo(state, "worktrees");
           state.pendingWorktreeId = target.worktreeId;
+        } else if ("botId" in target) {
+          slideTo(state, "collections");
+          state.pendingBotId = target.botId;
         } else if ("view" in target) {
           // Settings no longer has a tab to slide to, so it opens over whatever is showing.
           if (target.view === "settings") {
@@ -143,6 +151,11 @@ export const useNavigationStore = create<NavigationState>()(
         state.pendingWorktreeId = null;
       }),
 
+    clearPendingBot: () =>
+      set((state) => {
+        state.pendingBotId = null;
+      }),
+
     clearPendingSettingsPage: () =>
       set((state) => {
         state.pendingSettingsPage = null;
@@ -157,6 +170,7 @@ export const useActiveTaskId = () => useNavigationStore((s) => s.activeTaskId);
 export const usePendingAgentId = () => useNavigationStore((s) => s.pendingAgentId);
 export const usePendingSessionKey = () => useNavigationStore((s) => s.pendingSessionId);
 export const usePendingWorktreeId = () => useNavigationStore((s) => s.pendingWorktreeId);
+export const usePendingBotId = () => useNavigationStore((s) => s.pendingBotId);
 export const usePendingSettingsPage = () => useNavigationStore((s) => s.pendingSettingsPage);
 export const useSettingsOpen = () => useNavigationStore((s) => s.settingsOpen);
 export const useNavigate = () => useNavigationStore((s) => s.navigate);
@@ -170,6 +184,7 @@ export const useNavigationActions = () =>
       clearPendingAgent: s.clearPendingAgent,
       clearPendingSession: s.clearPendingSession,
       clearPendingWorktree: s.clearPendingWorktree,
+      clearPendingBot: s.clearPendingBot,
       clearPendingSettingsPage: s.clearPendingSettingsPage,
     })),
   );

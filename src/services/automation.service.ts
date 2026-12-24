@@ -10,6 +10,7 @@ import { useNavigationStore } from "@/store/navigationStore";
 import { useHomeStore } from "@/store/homeStore";
 import type {
   Automation,
+  AutomationKind,
   AutomationRun,
   ConnectionKey,
   RunRetention,
@@ -44,6 +45,45 @@ export function useAutomationsQuery(projectId: number | null) {
     // The list is only stale in one way that matters — `next_due_at` moves past — and a run
     // arriving invalidates it anyway.
     staleTime: 60_000,
+    // A bot's look-around and tidy-up are its own settings on the bot's Home, not automations the
+    // user made.
+    select: (list) => ({
+      ...list,
+      automations: list.automations.filter(
+        (automation) => (automation.kind ?? "plain") === "plain",
+      ),
+    }),
+  });
+}
+
+/** A bot's look-around, the hidden automation its Home rail turns on and edits, if it has one. */
+export function useLookAroundQuery(projectId: number | null, botId: string) {
+  return useBotAutomationQuery(projectId, botId, "look_around");
+}
+
+/** Every bot's look-around and tidy-up, for the chips on the Bots list. */
+export function useBotSettingsQuery(projectId: number | null) {
+  return useQuery({
+    queryKey: automationQueryKeys.list(projectId),
+    queryFn: () => api.listAutomations(projectId!),
+    enabled: projectId != null,
+    staleTime: 60_000,
+    select: (list) => list.automations.filter((a) => (a.kind ?? "plain") !== "plain"),
+  });
+}
+
+/** One of a bot's hidden automations, its look-around or its memory tidy-up. */
+export function useBotAutomationQuery(
+  projectId: number | null,
+  botId: string,
+  kind: AutomationKind,
+) {
+  return useQuery({
+    queryKey: automationQueryKeys.list(projectId),
+    queryFn: () => api.listAutomations(projectId!),
+    enabled: projectId != null,
+    staleTime: 60_000,
+    select: (list) => list.automations.find((a) => a.kind === kind && a.bot_id === botId) ?? null,
   });
 }
 

@@ -55,7 +55,8 @@ import { WebhookCreatedDialog } from "./WebhookSection";
 import { SaveAsTemplateDialog } from "@/views/collections/templates/SaveAsTemplateDialog";
 import { useNow } from "@/hooks/useNow";
 import { useOpenRun, useRunEntries } from "./runs/useRunEntries";
-import { describeNextRun, describeSchedule, localTimezone } from "./schedule";
+import { describeSchedule } from "./schedule";
+import { describeNextRun, localTimezone } from "@/lib/format-utils";
 import { keptCount, runDuration, waitDuration, type RunEntry } from "./runs/runs";
 import type { Automation, AutomationRun, ConnectionKey } from "@/types/bindings";
 import { plural } from "@/lib/format-utils";
@@ -423,7 +424,7 @@ export function AutomationsPanel({
 
   // One query feeds the rows and the panel, so the two can never disagree about a run they both
   // show. The panel groups all of it; a row filters it to its own.
-  const entries = useRunEntries(projectId);
+  const allEntries = useRunEntries(projectId);
   const { open: openRun, loading: loadingRun } = useOpenRun(projectId, connection);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [filter, setFilter] = useState<RunFilter>("all");
@@ -432,8 +433,10 @@ export function AutomationsPanel({
   const [shownRunId, setShownRunId] = useState<string | null>(null);
   const [webhookCreated, setWebhookCreated] = useState<Automation | null>(null);
   const [templateFrom, setTemplateFrom] = useState<Automation | null>(null);
+  // A bot's jobs, and its look-around, tidy-up and wake, are on the bot's page, runs and all.
+  const automations = list?.automations.filter((automation) => !automation.bot_id);
+  const entries = allEntries.filter(({ run }) => !run.bot_id);
   const shownRun = entries.find((entry) => entry.run.id === shownRunId) ?? null;
-  const automations = list?.automations;
   const agents = discovery?.agents ?? [];
   const running = new Map(
     (runs ?? []).filter((r) => r.status === "running").map((r) => [r.automation_id, r]),
@@ -483,7 +486,7 @@ export function AutomationsPanel({
               </p>
             </div>
           ) : (
-            <div className="usage-pane divide-y divide-foreground/7 rounded-[14px]">
+            <div className="usage-pane divide-y divide-foreground/7 overflow-hidden rounded-[14px]">
               <AnimatePresence initial={false}>
                 {(automations ?? []).map((automation) => (
                   <RevealRow key={automation.id}>

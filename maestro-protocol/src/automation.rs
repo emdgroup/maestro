@@ -22,6 +22,26 @@ pub enum AutomationWorkspace {
     NewWorktree { base_branch: String },
 }
 
+/// What an automation is for. Set when it is created and never changed after.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum AutomationKind {
+    /// One the user made, run as its prompt says.
+    #[default]
+    Plain,
+    /// A bot's look-around: read-only, its prompt the focus, its output suggestions. One per bot,
+    /// left out of the Automations page. See phase 3 of `docs/bots-plan.md`.
+    LookAround,
+    /// A bot's memory tidy-up: its only tool `rewrite_memory`, its prompt composed from the bot's
+    /// memory files when it runs. One per bot, made with the bot, left out of the Automations
+    /// page. See phase 4 of `docs/bots-plan.md`.
+    MemoryTidy,
+    /// A bot's wake: run when a task the bot started reaches Review, Done or a halt, with a note
+    /// saying which. One per bot, never scheduled. See phase 5 of `docs/bots-plan.md`.
+    Wake,
+}
+
 /// One automation, whole.
 ///
 /// The agent settings are the automation's own rather than a reference to an agent profile.
@@ -66,6 +86,18 @@ pub struct Automation {
     /// client never touches it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub webhook_secret: Option<String>,
+    /// The bot this belongs to, whose soul and memory then open every run. `None` for a plain
+    /// automation, and for one whose bot was deleted while it was kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bot_id: Option<String>,
+    /// Ignored on save of an automation that already exists.
+    #[serde(default)]
+    pub kind: AutomationKind,
+    /// A shell command run before each scheduled run, in the project on its host: exit 0 runs it,
+    /// with what the command printed as the run's payload; any other exit skips it, and so does
+    /// output identical to the last that started a run. Only a schedule has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub check: Option<String>,
     /// When this next comes round, RFC 3339. Computed on read and never stored — a stored one
     /// would be wrong the moment the clock or the timezone database moved.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -78,8 +110,14 @@ pub struct Automation {
 #[serde(rename_all = "snake_case")]
 pub enum AutomationRunStatus {
     Running,
+    /// The turn ended on a question left for the user. Not running: the schedule fires again
+    /// regardless, and the answer goes back to the run's session.
+    Waiting,
     Succeeded,
     Failed,
+    /// Due while its agent's usage-limit gate was closed, or refused for a usage limit. Starts on
+    /// its own once the gate opens; `gated_until` says when that is expected.
+    Gated,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -143,6 +181,14 @@ pub struct AutomationRun {
     /// What a finished run is read by, so nobody has to open a session to see what it concluded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub result: Option<String>,
+    /// When a gated run's agent is expected to answer again, RFC 3339. Kept after it starts, as
+    /// the record of why it started late.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gated_until: Option<String>,
+    /// The bot whose automation this was, copied when it opened. Its runs show on the bot's page,
+    /// not in the Automations page's history, and a deleted bot's stay out of that history too.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bot_id: Option<String>,
 }
 
 /// Every request below names a project by the path the client knows it by. The daemon
@@ -252,6 +298,14 @@ pub enum RunTrigger {
     #[default]
     Manual,
     Webhook,
+    /// The user answered a question an earlier run left, after that run's session had closed.
+    Answer,
+    /// A task the bot started reached Review, Done or a halt.
+    Wake,
+    /// The user or another bot handed the bot work.
+    Handoff,
+    /// A bot it handed work to replied, after the session that handed it off had closed.
+    Reply,
 }
 
 /// What a webhook delivery does while a run of the same automation is already going.

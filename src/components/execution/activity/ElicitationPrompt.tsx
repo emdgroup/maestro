@@ -1,3 +1,4 @@
+import { InlineCode } from "@/components/common/InlineCode";
 import { useState, type ReactNode } from "react";
 import {
   MessageCircleQuestionMark,
@@ -267,7 +268,7 @@ export function ElicitationPrompt({
           <MessageCircleQuestionMark className="w-4 h-4 text-accent" />
         </div>
         <div className="text-sm font-semibold text-foreground truncate min-w-0 flex-1">
-          {message}
+          <InlineCode text={message} />
         </div>
         {isMultiField && (
           <div className="flex gap-1.5 shrink-0">
@@ -319,12 +320,12 @@ export function ElicitationPrompt({
                   <div className="space-y-1.5">
                     {currentField.title && (
                       <div className="text-xs font-medium text-foreground">
-                        {currentField.title}
+                        <InlineCode text={currentField.title} />
                       </div>
                     )}
                     {currentField.description && (
                       <div className="text-xs text-muted-foreground">
-                        {currentField.description}
+                        <InlineCode text={currentField.description} />
                       </div>
                     )}
 
@@ -348,7 +349,7 @@ export function ElicitationPrompt({
                               advanceAfterPick();
                             }}
                           >
-                            {opt.title}
+                            <InlineCode text={opt.title} />
                           </OptionRow>
                         ))}
                         {showOtherInput && (
@@ -396,7 +397,7 @@ export function ElicitationPrompt({
                                 );
                               }}
                             >
-                              {opt.title}
+                              <InlineCode text={opt.title} />
                             </OptionRow>
                           );
                         })}

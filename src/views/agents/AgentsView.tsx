@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useShortcuts } from "@/hooks/useShortcuts";
 import { cn } from "@/lib/utils";
 import { AgentMonitor } from "@/components/execution/agent-monitor/AgentMonitor";
+import { BotRuns } from "@/views/collections/bots/BotJobs";
 import { SidebarProvider } from "@/ui/sidebar";
 import { SessionHistoryModal } from "@/components/execution/session-history/SessionHistoryModal";
 import {
@@ -143,7 +144,8 @@ export const AgentsView: React.FC<AgentsViewProps> = ({ projectId, repoPath, con
     },
     "agents-close": () => {
       const session = visibleSessions.find((s) => s.session_id === selectedSessionId);
-      if (session) handleCloseSession(session);
+      // A bot's session has no close button, and the shortcut keeps to that.
+      if (session && !("bot_id" in session && session.bot_id)) handleCloseSession(session);
     },
   });
   const spawnMutation = useSpawnInteractiveExecutionMutation();
@@ -177,6 +179,7 @@ export const AgentsView: React.FC<AgentsViewProps> = ({ projectId, repoPath, con
         projectId: meta.project_id ?? projectId,
         connection,
         worktreeBranch: session.branch_name ?? null,
+        botId: "bot_id" in session ? (session.bot_id ?? null) : null,
       });
       setSelectedSessionId(result.session_id);
       if (lastPrompt != null) {
@@ -470,8 +473,14 @@ export const AgentsView: React.FC<AgentsViewProps> = ({ projectId, repoPath, con
           agentNames={agentNames}
           onClose={handleCloseSession}
           projectId={projectId}
+          projectPath={repoPath}
           onSpawnShell={spawnShell}
           connection={connection}
+          botRuns={
+            projectId != null
+              ? (bot) => <BotRuns bot={bot} projectId={projectId} connection={connection} />
+              : undefined
+          }
           emptyState={
             projectId != null && repoPath != null ? (
               <AgentsEmptyState

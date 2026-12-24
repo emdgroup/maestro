@@ -1,3 +1,4 @@
+import { InlineCode } from "@/components/common/InlineCode";
 import { memo, useRef, useEffect, useState } from "react";
 import { Task, TaskStatus, type Value, type WorktreeWithStatus } from "@/types/bindings";
 import { useKanban } from "@/contexts/KanbanContext";
@@ -9,6 +10,8 @@ import {
   useTaskWorkspace,
 } from "@/contexts/BoardActionsContext";
 import { useTaskHold } from "@/hooks/useTaskHold";
+import { BotAvatar } from "@/components/common/BotAvatar";
+import { useBotsQuery } from "@/services/bot.service";
 import { ProposalGate } from "./ProposalGate";
 import { PlanGate } from "./PlanGate";
 import { TaskProfilesDialog } from "./TaskProfilesDialog";
@@ -441,6 +444,8 @@ function TaskCardImpl({ task, index, dndGroup }: TaskCardProps) {
   const resumeLoop = useResumeLoopMutation();
   const rerunChecks = useRerunLoopChecksMutation();
   const openGate = useOpenAgentGateMutation();
+  const { data: bots } = useBotsQuery(task.bot_id ? task.project_id : null);
+  const owner = bots?.find((bot) => bot.id === task.bot_id);
   // What the card says of a loop, of a task its agent's usage limit holds, of a queued loop the
   // waiting cap holds back, or of an automation's draft, in place of the phase line, with the
   // border that goes with it.
@@ -526,7 +531,7 @@ function TaskCardImpl({ task, index, dndGroup }: TaskCardProps) {
           zoomCardToDialog(e.currentTarget, () => setActiveTaskId(task.id));
         }}
       >
-        {/* Header: title + agent avatar right */}
+        {/* Header: title + its bot, or its agent, right */}
         <div className="flex items-center justify-between mb-1.5">
           <div className="flex items-center gap-1">
             <span className="font-mono text-[10.5px] text-muted-foreground">
@@ -542,12 +547,16 @@ function TaskCardImpl({ task, index, dndGroup }: TaskCardProps) {
               </span>
             )}
           </div>
-          {task.agent_id && <AgentAvatar agentId={task.agent_id} />}
+          {owner ? (
+            <BotAvatar bot={owner} size="xs" />
+          ) : (
+            task.agent_id && <AgentAvatar agentId={task.agent_id} />
+          )}
         </div>
 
         {/* Title */}
         <p className="text-[13.5px] leading-[1.3] font-semibold tracking-[-0.015em] text-foreground line-clamp-2 mb-1.5">
-          {task.title}
+          <InlineCode text={task.title} />
         </p>
 
         {/* Pipeline phase — persisted, so it renders with or without a live session */}

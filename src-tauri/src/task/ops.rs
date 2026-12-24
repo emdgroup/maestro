@@ -247,11 +247,13 @@ pub async fn send_task_to_review(
     let profiles = crate::project::profiles::read_profiles(&app_state, project_id)
         .await
         .unwrap_or_default();
-    let reviewer_pending = maestro_protocol::profiles::reviewer_should_run(
-        task.review_rounds,
-        task.profile_overrides.as_deref(),
-        &profiles,
-    );
+    // A bot's task has no self review, by hand or otherwise: its bot ran it whole.
+    let reviewer_pending = task.bot_id.is_none()
+        && maestro_protocol::profiles::reviewer_should_run(
+            task.review_rounds,
+            task.profile_overrides.as_deref(),
+            &profiles,
+        );
 
     apply_transition_on_server(
         &app_state,

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { User, MousePointerClick, BookmarkPlus } from "lucide-react";
+import { User, MousePointerClick, BookmarkPlus, Bot, ChevronDown } from "lucide-react";
 import type { UserMessageItem } from "./types";
 import { parseCanvasPrompt } from "./canvas/canvas-prompt";
 import type { CanvasPrompt } from "./canvas/canvas-prompt";
@@ -22,6 +22,8 @@ import { Button } from "@/ui/button";
 import { usePromptsQuery } from "@/services/prompt.service";
 import { PromptEditorDialog } from "@/components/common/PromptEditorDialog";
 import { deriveTaskDraft } from "./task-draft";
+import { PREAMBLE_END, splitBotPreamble, type BotPreamble } from "./botPreamble";
+import { cn } from "@/lib/utils";
 
 function fileTypeLabel(name: string): string {
   const ext = name.split(".").pop()?.toLowerCase() ?? "";
@@ -210,6 +212,47 @@ function CanvasPromptRow({ prompt }: { prompt: CanvasPrompt }) {
   );
 }
 
+/**
+ * The bot preamble, folded to one line: the user did not write it, and it can run to hundreds of
+ * lines of soul and memory. Opens to show what the bot was told.
+ */
+function BotPreambleRow({ preamble }: { preamble: BotPreamble }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="flex items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground"
+      >
+        <Bot className="size-3 shrink-0" />
+        <span>
+          Started as {preamble.name} · soul + memory ({plural(preamble.memoryLines, "line")})
+        </span>
+        <ChevronDown className={cn("size-3 transition-transform", !open && "-rotate-90")} />
+      </button>
+      {open && (
+        <div className="w-full rounded-[14px] border border-foreground/7 bg-background/40 px-3.5 py-2.5 text-xs">
+          <MarkdownBlock text={preamble.text} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The message without the bot preamble the daemon put ahead of it, and the preamble on its own. */
+function withoutBotPreamble(parsed: ParsedUserContent): [ParsedUserContent, BotPreamble | null] {
+  const preamble = splitBotPreamble(parsed.text);
+  if (!preamble) return [parsed, null];
+  const blocks = parsed.blocks.map((block) =>
+    block.type === "text" && block.text.includes(PREAMBLE_END)
+      ? { type: "text" as const, text: splitBotPreamble(block.text)?.rest ?? "" }
+      : block,
+  );
+  return [{ ...parsed, text: preamble.rest, blocks }, preamble];
+}
+
 /** Opens the prompt editor on the message, titled from its first line like a task draft. */
 function SaveAsPromptButton({ projectId, text }: { projectId: number; text: string }) {
   const [open, setOpen] = useState(false);
@@ -247,8 +290,25 @@ function SaveAsPromptButton({ projectId, text }: { projectId: number; text: stri
   );
 }
 
-export function ActivityUserMessage({ message, onOpenFile, projectId }: ActivityUserMessageProps) {
-  const parsed = parseUserContent(message.content);
+export function ActivityUserMessage(props: ActivityUserMessageProps) {
+  const [parsed, preamble] = withoutBotPreamble(parseUserContent(props.message.content));
+  if (!preamble) return <UserMessage {...props} parsed={parsed} />;
+  return (
+    <div className="flex flex-col gap-3">
+      <BotPreambleRow preamble={preamble} />
+      {(parsed.text.trim() || parsed.blocks.some((b) => b.type !== "text")) && (
+        <UserMessage {...props} parsed={parsed} />
+      )}
+    </div>
+  );
+}
+
+function UserMessage({
+  message,
+  onOpenFile,
+  projectId,
+  parsed,
+}: ActivityUserMessageProps & { parsed: ParsedUserContent }) {
   const canvasPrompt = parseCanvasPrompt(parsed.text);
   if (canvasPrompt) return <CanvasPromptRow prompt={canvasPrompt} />;
   const hasAttachments = parsed.blocks.some((b) => b.type === "attachment");

@@ -32,6 +32,8 @@ const useStore = create<ProjectState>()(
 );
 
 export const useSelectedProject = () => useStore((state) => state.selectedProject);
+/** Outside render: whether an open that just resolved actually switched to the project. */
+export const getSelectedProject = () => useStore.getState().selectedProject;
 export const useIsGitRepo = () => useStore((state) => state.isGitRepo);
 export const useSelectedProjectActions = () =>
   useStore(

@@ -102,6 +102,7 @@ pub(crate) async fn load(
     agent_connections: &SharedAgentConnections,
     agents_with_spawn: &[agent::registry::DiscoveredAgentWithSpawn],
     spawn_result_tx: &tokio::sync::mpsc::Sender<(String, ActiveSession)>,
+    automation_store: Option<&crate::automation_runner::Store>,
     stdout: &Stdout,
 ) -> bool {
     // Reported here in the agent's place, since neither reaches the agent. Named for the session,
@@ -141,9 +142,11 @@ pub(crate) async fn load(
     let stdout_task = Arc::clone(stdout);
     let agent_connections_task = Arc::clone(agent_connections);
     let spawn_result_tx = spawn_result_tx.clone();
+    let automation_store = automation_store.cloned();
     // Offloaded so the dispatch loop keeps answering while the agent starts and replays the
     // session, which can take as long as the transcript is.
     tokio::spawn(async move {
+        let mut req = req;
         let conn_handle = ensure_and_get_connection(
             &req.agent_id,
             &agent_connections_task,
@@ -157,10 +160,26 @@ pub(crate) async fn load(
         let Some(conn_handle) = conn_handle else {
             return;
         };
-        // A task stage's instructions come back with it.
-        let instructions = req.project_path.as_deref().and_then(|project_path| {
-            crate::task_prompt::session_instructions(project_path, req.meta.role.as_deref())
-        });
+        // A task stage's instructions come back with it, and a bot's soul and memory with it. A
+        // load that does not name the bot takes the one its row keeps.
+        if req.meta.bot_id.is_none() {
+            if let Some(store) = crate::project_store::SHARED.get() {
+                req.meta.bot_id = crate::project_store::bot_of(
+                    &*store.lock().await,
+                    &req.agent_id,
+                    &req.resume_session_id,
+                );
+            }
+        }
+        let (bot, preamble) =
+            crate::bots::for_session(automation_store.as_ref(), req.meta.bot_id.as_deref())
+                .await
+                .unzip();
+        let instructions = crate::task_prompt::reload_instructions(
+            req.project_path.as_deref().unwrap_or_default(),
+            req.meta.role.as_deref(),
+            preamble.as_deref(),
+        );
         let result = load_session_on_connection(
             &conn_handle,
             req.session_id.clone(),
@@ -169,6 +188,7 @@ pub(crate) async fn load(
             &req.cwd,
             &req.additional_directories,
             instructions.as_deref(),
+            bot.as_ref().map(|bot| bot.id.as_str()),
             &[],
             Arc::clone(&stdout_task),
         )
@@ -185,6 +205,19 @@ pub(crate) async fn load(
             }
             Ok(None) => {}
             Ok(Some((mut session, models, modes, prompt_caps, config_options, _))) => {
+                // A load starts on the agent's defaults, so a bot's session gets its settings
+                // again, as at spawn.
+                if let Some(bot) = &bot {
+                    for command in crate::sessions::settings_commands(
+                        bot.model.clone(),
+                        bot.effort.clone(),
+                        bot.permission_mode.clone(),
+                        config_options.as_ref(),
+                        &[],
+                    ) {
+                        let _ = session.cmd_tx.send(command).await;
+                    }
+                }
                 session.agent_id = req.agent_id;
                 session.cwd = req.cwd;
                 session.additional_directories = req.additional_directories;

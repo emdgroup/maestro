@@ -27,7 +27,7 @@ use crate::sessions::SessionMap;
 
 mod loop_tools;
 mod prompt_tools;
-mod task_tools;
+pub(crate) mod task_tools;
 
 use prompt_tools::{prompt_call, PROMPT_TOOLS};
 use task_tools::{task_tool, TASK_TOOLS};
@@ -47,6 +47,10 @@ pub struct GatewayRequest {
 pub const MCP_GATEWAY_PORT_ENV: &str = "MAESTRO_MCP_PORT";
 pub const MCP_GATEWAY_TOKEN_ENV: &str = "MAESTRO_MCP_TOKEN";
 pub const MCP_GATEWAY_SESSION_ENV: &str = "MAESTRO_MCP_SESSION";
+/// Set, to the bot's id, only for a session that runs as a bot: the shim lists the memory tools
+/// then. Carried on the entry because `tools/list` comes while `session/new` is still in flight,
+/// before the session is in the map for the gateway to look up.
+pub const MCP_GATEWAY_BOT_ENV: &str = "MAESTRO_MCP_BOT";
 
 /// Name of the MCP server Maestro injects. A `.mcp.json` entry using it is skipped.
 pub const MCP_SERVER_NAME: &str = "maestro";
@@ -199,6 +203,110 @@ pub(crate) async fn handle_host_tool_call(
         return;
     };
 
+    if crate::look_around::is(&call.session_id) {
+        if !crate::look_around::ALLOWED_TOOLS.contains(&call.name.as_str()) {
+            let message = "A look-around only reads and suggests; this tool is refused";
+            let _ = reply_tx.send(fail(&call, message));
+            return;
+        }
+        if call.name == "suggest" {
+            let answer = crate::look_around::suggest_call(&call, automation_store).await;
+            let _ = reply_tx.send(match answer {
+                Ok(()) => HostToolResult {
+                    session_id: call.session_id.clone(),
+                    request_id: call.request_id.clone(),
+                    result: serde_json::json!({ "text": "Suggested." }),
+                    error: None,
+                },
+                Err(message) => fail(&call, &message),
+            });
+            return;
+        }
+    } else if call.name == "suggest" {
+        let _ = reply_tx.send(fail(&call, "Only a look-around can suggest"));
+        return;
+    }
+
+    if crate::memory_tidy::is(&call.session_id) {
+        let answer = match call.name.as_str() {
+            "rewrite_memory" => crate::memory_tidy::rewrite_call(&call, automation_store).await,
+            _ => Err("A memory tidy-up may only call rewrite_memory; this tool is refused".into()),
+        };
+        let _ = reply_tx.send(match answer {
+            Ok(text) => HostToolResult {
+                session_id: call.session_id.clone(),
+                request_id: call.request_id.clone(),
+                result: serde_json::json!({ "text": text }),
+                error: None,
+            },
+            Err(message) => fail(&call, &message),
+        });
+        return;
+    } else if call.name == "rewrite_memory" {
+        let _ = reply_tx.send(fail(&call, "Only a memory tidy-up can rewrite memory"));
+        return;
+    }
+
+    if crate::bot_memory::MEMORY_TOOLS.contains(&call.name.as_str()) {
+        let meta = session.project.as_ref().map(|project| &project.meta);
+        let answer = memory_call(
+            &call,
+            meta.and_then(|meta| meta.bot_id.as_deref()),
+            meta.and_then(|meta| meta.session_name.as_deref()),
+            automation_store,
+        )
+        .await;
+        let _ = reply_tx.send(match answer {
+            Ok(line) => HostToolResult {
+                session_id: call.session_id.clone(),
+                request_id: call.request_id.clone(),
+                result: serde_json::json!({ "line": line }),
+                error: None,
+            },
+            Err(message) => fail(&call, &message),
+        });
+        return;
+    }
+
+    if call.name == "list_bots" {
+        let bot_id = session
+            .project
+            .as_ref()
+            .and_then(|project| project.meta.bot_id.as_deref());
+        let answer = crate::handoffs::list_bots_call(bot_id, automation_store).await;
+        let _ = reply_tx.send(match answer {
+            Ok(text) => HostToolResult {
+                session_id: call.session_id.clone(),
+                request_id: call.request_id.clone(),
+                result: serde_json::json!({ "text": text }),
+                error: None,
+            },
+            Err(message) => fail(&call, &message),
+        });
+        return;
+    }
+
+    if call.name == "leave_question" {
+        let answer = leave_question(&call, session, project_store, automation_store).await;
+        let _ = reply_tx.send(match answer {
+            Ok(project_path) => {
+                crate::helpers::broadcast(
+                    stdout,
+                    ServerResponse::AsksChanged(maestro_protocol::ProjectRef { project_path }),
+                )
+                .await;
+                HostToolResult {
+                    session_id: call.session_id.clone(),
+                    request_id: call.request_id.clone(),
+                    result: serde_json::json!({ "text": "Asked. End your turn." }),
+                    error: None,
+                }
+            }
+            Err(message) => fail(&call, &message),
+        });
+        return;
+    }
+
     if PROMPT_TOOLS.contains(&call.name.as_str()) {
         let project_path = session
             .project
@@ -226,21 +334,28 @@ pub(crate) async fn handle_host_tool_call(
         let store = project_store.cloned();
         let automations = automation_store.cloned();
         let stdout = Arc::clone(stdout);
+        let bot_id = session
+            .project
+            .as_ref()
+            .and_then(|project| project.meta.bot_id.clone());
         tokio::spawn(async move {
-            // A task an automation's agent creates says which run it came from.
-            let draft = match (&automations, call.name.as_str()) {
-                (Some(automations), "create_task") => {
-                    let conn = automations.lock().await;
-                    crate::automations::run_for_session(&conn, &call.session_id).map(|run| {
-                        maestro_protocol::TaskDraft {
-                            automation: run.automation_name,
-                            run: run.ordinal,
-                        }
-                    })
-                }
-                _ => None,
-            };
-            let answered = task_tool(store, binding, &call.name, &call.arguments, draft).await;
+            // A task an automation's agent creates says which run it came from. One a bot creates
+            // is the bot's, and so is a comment it writes.
+            let (draft, bot) =
+                match (&automations, call.name.as_str()) {
+                    (Some(automations), "create_task" | "comment_task") => {
+                        let conn = automations.lock().await;
+                        let draft = crate::automations::run_for_session(&conn, &call.session_id)
+                            .map(|run| maestro_protocol::TaskDraft {
+                                automation: run.automation_name,
+                                run: run.ordinal,
+                            });
+                        let bot = bot_id.and_then(|id| crate::bots::get(&conn, &id).ok().flatten());
+                        (draft, bot)
+                    }
+                    _ => (None, None),
+                };
+            let answered = task_tool(store, binding, &call.name, &call.arguments, draft, bot).await;
             let result = match answered {
                 Ok((result, pushes)) => {
                     for push in pushes {
@@ -279,8 +394,124 @@ pub(crate) async fn handle_host_tool_call(
         }
     }
 
-    let arguments = call.arguments.clone();
+    let mut arguments = call.arguments.clone();
+    if AUTOMATION_WRITE_TOOLS.contains(&call.name.as_str()) {
+        let bot_id = session
+            .project
+            .as_ref()
+            .and_then(|project| project.meta.bot_id.clone());
+        let bot = match (bot_id, automation_store) {
+            (Some(id), Some(store)) => crate::bots::get(&*store.lock().await, &id).ok().flatten(),
+            _ => None,
+        };
+        stamp_bot(&call.name, &mut arguments, bot.as_ref());
+    }
     forward(&call, arguments, reply_tx, pending_host_tools, stdout).await;
+}
+
+/// The automation tools that make, change or delete one.
+const AUTOMATION_WRITE_TOOLS: [&str; 3] = [
+    "create_automation",
+    "update_automation",
+    "delete_automation",
+];
+
+/// Say which bot, if any, the session calling an automation tool runs as, in `bot_id`: the host
+/// makes the automation that bot's, and lets it change only the bot's own. Never the agent's say,
+/// so whatever it passed there goes. A bot's new automation runs on the bot's agent unless the
+/// agent named one.
+fn stamp_bot(tool: &str, arguments: &mut Value, bot: Option<&maestro_protocol::Bot>) {
+    let Some(object) = arguments.as_object_mut() else {
+        return;
+    };
+    object.remove("bot_id");
+    let Some(bot) = bot else {
+        return;
+    };
+    object.insert("bot_id".into(), bot.id.clone().into());
+    if tool == "create_automation" && !object.contains_key("agent_id") {
+        object.insert("agent_id".into(), bot.agent_id.clone().into());
+        for (field, value) in [
+            ("model", &bot.model),
+            ("effort", &bot.effort),
+            ("permission_mode", &bot.permission_mode),
+        ] {
+            if let Some(value) = value {
+                object.entry(field).or_insert_with(|| value.clone().into());
+            }
+        }
+    }
+}
+
+/// Record a `leave_question` and mark the session waiting. Answers with the project's path.
+async fn leave_question(
+    call: &HostToolCall,
+    session: &crate::sessions::ActiveSession,
+    project_store: Option<&Store>,
+    automation_store: Option<&crate::automation_runner::Store>,
+) -> Result<String, String> {
+    let project = session
+        .project
+        .as_ref()
+        .ok_or("This session has no project, so it cannot leave a question")?;
+    let (context, questions) = crate::asks::parse(&call.arguments)?;
+    let run = match automation_store {
+        Some(store) => crate::automations::run_for_session(&*store.lock().await, &call.session_id),
+        None => None,
+    };
+    let project_path = crate::project_path::canonical_project_path(&project.project_path);
+    let store = project_store.ok_or(crate::project_store::UNAVAILABLE)?;
+    crate::asks::insert(
+        &*store.lock().await,
+        crate::asks::NewAsk {
+            project_path: &project_path,
+            session_id: &call.session_id,
+            run_id: run.as_ref().map(|run| run.id.as_str()),
+            task_id: project.meta.task_id,
+            bot_id: project.meta.bot_id.as_deref(),
+            context,
+            questions,
+        },
+    )?;
+    crate::asks::set_waiting(&call.session_id, true);
+    Ok(project_path)
+}
+
+/// `remember` or `forget` for the bot a session runs as. Answers with the line written or removed.
+async fn memory_call(
+    call: &HostToolCall,
+    bot_id: Option<&str>,
+    session_name: Option<&str>,
+    automation_store: Option<&crate::automation_runner::Store>,
+) -> Result<String, String> {
+    let bot_id = bot_id.ok_or("This session is not a bot's, so it has no memory")?;
+    let store = automation_store.ok_or(crate::automations::UNAVAILABLE)?;
+    let (bot, run) = {
+        let conn = store.lock().await;
+        let bot = crate::bots::get(&conn, bot_id)?;
+        (
+            bot,
+            crate::automations::run_for_session(&conn, &call.session_id),
+        )
+    };
+    let bot = bot.ok_or("This bot has been deleted")?;
+    let home = crate::bots::home(&bot.project_path, &bot.slug);
+    let text = call
+        .arguments
+        .get("text")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let topic = call.arguments.get("topic").and_then(Value::as_str);
+    if call.name == "forget" {
+        return crate::bot_memory::forget(&home, text, topic);
+    }
+    let source = match (run, session_name) {
+        (Some(run), _) => format!("run {} #{}", run.automation_name, run.ordinal.unwrap_or(1)),
+        (None, Some(name)) => format!("session {name}"),
+        (None, None) => "a session".to_string(),
+    };
+    let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+    crate::bot_memory::remember(&home, text, topic, &source, &today)
 }
 
 /// Send `call` to the host with `arguments`, and park `reply_tx` for its answer. A failure to send

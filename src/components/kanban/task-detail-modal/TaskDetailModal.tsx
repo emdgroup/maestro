@@ -65,6 +65,7 @@ import { WorkspaceSelector } from "@/components/common/workspace-mode/WorkspaceS
 import { TaskMetadataPills } from "@/components/kanban/shared/TaskMetadataPills";
 import { useWorktreesQuery } from "@/services/worktree.service";
 import { OutcomeThread } from "./OutcomeThread";
+import { TaskBotPicker } from "./TaskBotPicker";
 import { TaskStatusChip } from "./TaskStatusChip";
 import { StartOverDialog, runControls } from "./StartOverDialog";
 
@@ -320,6 +321,7 @@ export const TaskDetailModal = ({ taskId }: TaskDetailModalProps) => {
                 </span>
               )}
               <div className="flex-1" />
+              <TaskBotPicker task={task} />
               <TaskStatusChip task={task} />
               <ShortcutHint shortcutId="task-back">
                 <Button

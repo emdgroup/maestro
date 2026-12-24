@@ -25,6 +25,7 @@ import {
 import { TerminalComponent } from "@/components/execution/terminal/Terminal";
 import { AcpTerminalView } from "@/components/execution/terminal/AcpTerminalView";
 import { OverviewPanel } from "./OverviewPanel";
+import { BotPanel } from "./BotPanel";
 import { SubagentsPanel } from "./SubagentsPanel";
 import { ArtifactsPanel } from "./ArtifactsPanel";
 import { WorkspaceFilesPanel } from "./WorkspaceFilesPanel";
@@ -77,6 +78,7 @@ export function SidePanelContent({
     onImportCanvas,
     workingFiles,
     taskId,
+    botSession,
     workspacePath,
     connection,
     planEntries,
@@ -310,6 +312,17 @@ export function SidePanelContent({
         const ptyEntry = kind === "terminal" && !acpTerminalId ? ptyState.get(id) : undefined;
         return (
           <div key={id} className={cn("absolute inset-0", !isActive && "hidden")}>
+            {kind === "bot" && botSession && selectedProject && (
+              <BotPanel
+                bot={botSession.bot}
+                session={botSession.session}
+                runList={botSession.runs}
+                projectId={selectedProject.id}
+                projectPath={selectedProject.path}
+                connection={connection}
+                active={isActive}
+              />
+            )}
             {kind === "overview" && (
               <OverviewPanel
                 subagentItems={subagentItems}

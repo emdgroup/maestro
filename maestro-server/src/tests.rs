@@ -29,6 +29,7 @@ async fn test_reap_closes_only_idle_unwatched_sessions() {
             project: None,
             turn_active: Arc::new(AtomicBool::new(turn_active)),
             idle_marked: false,
+            preamble: None,
         };
         (session, cmd_rx)
     }
@@ -71,6 +72,12 @@ async fn test_reap_closes_only_idle_unwatched_sessions() {
     crate::reap_idle_sessions(&mut sessions, &no_agents(), &detached, None, None).await;
     assert_eq!(sessions.len(), 1);
     assert!(sessions["busy"].idle_marked);
+
+    // One waiting on a question it left is kept for the answer.
+    crate::asks::set_waiting("busy", true);
+    crate::reap_idle_sessions(&mut sessions, &no_agents(), &detached, None, None).await;
+    crate::asks::set_waiting("busy", false);
+    assert_eq!(sessions.len(), 1, "a waiting session is not reaped");
 }
 
 /// Activity between two sweeps clears the mark, so the grace period starts over.
@@ -97,6 +104,7 @@ async fn test_reap_mark_is_cleared_by_activity() {
             project: None,
             turn_active: Arc::clone(&turn_active),
             idle_marked: false,
+            preamble: None,
         },
     );
 
@@ -150,6 +158,7 @@ fn project_session(
         }),
         turn_active: Arc::new(AtomicBool::new(false)),
         idle_marked: false,
+        preamble: None,
     }
 }
 

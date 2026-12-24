@@ -36,7 +36,7 @@ import {
   useTemplatesQuery,
 } from "@/services/template.service";
 import { AutomationEditorDialog } from "@/views/collections/automations/AutomationEditorDialog";
-import { localTimezone } from "@/views/collections/automations/schedule";
+import { localTimezone } from "@/lib/format-utils";
 import {
   BUILTIN_TEMPLATES,
   automationFieldsOf,

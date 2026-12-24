@@ -412,6 +412,77 @@ project the database that would hold it is not even on the machine the agent run
 - **`NewWorktree` is the daemon's own**, made and unmade by `maestro-server/src/worktree.rs`. See
   below.
 
+**Bots live in `automations.db` too** (`maestro-server/src/bots.rs`, `docs/bots-plan.md`), so
+`automations.bot_id` is a real foreign key (`ON DELETE SET NULL`). A bot has a name the user gives it and a title, its role, which a template fills in; both are
+required, and `hand_off` finds a bot by its name or by a title only one bot holds. A bot's slug is
+fixed at its first save, which also makes its home, `.maestro/bots/<slug>/` with `SOUL.md` and `MEMORY.md`, in
+the project. Deleting a bot removes that folder before the row, so a folder that cannot be removed
+leaves the bot whole. There is no app mirror: the app asks on every read, as for automations.
+
+**Asks live in `projects.db`** (`maestro-server/src/asks.rs`): what an agent leaves with the
+`leave_question` MCP tool, which every session is offered and the gateway answers itself. The
+asking session is marked waiting in an in-memory set until the answer reaches it. While waiting it
+is skipped by `reap_idle_sessions` and `used_slots`, and its run ends its turn as `waiting`,
+which `is_running` and retention both leave alone. `AnswerAsk` sends a live session the answer
+(run back to `running`, task unblocked). With the session gone, a task is handed back to its
+agent with the answer as a note (`UsageLimited` under the `Blocked` guard, the same move), a
+run is closed and followed by a new `answer`-triggered run whose payload is the answer and what the
+first run was started with (`asks::handover`), and a
+plain session keeps the answer on record only. Open asks outside a task count in Home's
+`needs_you`; a task's ask already counts as its ball.
+
+**A bot's look-around is a hidden automation** (`maestro-server/src/look_around.rs`):
+`automations.kind = 'look_around'`, fixed at insert like `slug`, its `prompt` the focus. Each run
+takes the bot's agent, model and effort, runs in the repository, and is asked a prompt composed then
+from the bot's open, started and dismissed suggestion titles. Read-only is held twice: the session
+gets a mode that asks first (`default`, else `readonly` or `plan`; an agent with none of those
+keeps its own mode), and `handle_permission` settles every request itself, allowing
+reads, searches and an allowlist of `gh`, `glab` and `git` read commands, refusing the rest. A git
+command that writes through its options is refused too (`--output`, a `git branch` not listing). The
+gateway refuses every Maestro tool but `suggest` and the read-only ones, and `suggest` outside a
+look-around. Suggestions are a table in `automations.db`; a look-around that succeeds retires
+the bot's open suggestions it did not repeat, one that fails retires nothing. `StartSuggestion`
+claims the row first, so a double click makes one task, then creates the task, sets
+`tasks.bot_id` and queues it. Deleting a bot deletes its look-around even when its other
+automations stay.
+
+**A hand-off is a run of the bot's wake automation** (`maestro-server/src/handoffs.rs`,
+`docs/bots/collaboration.md`): `HandOff` records a `handoffs` row in `automations.db`, then starts
+that automation with the trigger `handoff` and the brief, who gave it and the task it is about as the
+payload. What others wrote (the task and its thread, a session's turns, a bot's reply) goes in
+`webhook::fenced`, whose fence the text cannot close. `bot_wake::as_run` gives each trigger its own rules. When the run ends,
+`handoffs::run_ended` settles the row, once, and writes the run's last message into the task's
+thread as a note authored `bot:<id>`; `comment_task` from a bot's session is authored the same way.
+A run the usage gate starts again, or a run answering a question the first one left, carries the
+hand-off with `handoffs::follow`; a run that only waits on the user's answer has not ended it. One
+whose run died with the daemon is ended at the next start by `handoffs::settle_interrupted`, and one
+whose run is deleted by `handoffs::run_deleted`.
+`SetTaskBot` assigns a task to a bot: it sets `tasks.bot_id` and the bot's agent and model, and
+hands nothing off. The bot hears of the task when its run reaches Review or Done, as any task it
+owns; taking it back puts the project's agent and model back. **A bot's pipeline task is one
+stage**: no planner first, no refinement, no self review. Its coder session carries the bot
+(`meta.bot_id`, so the bot's tools answer it) and the bot's soul and memory where a profile's role
+prompt would be, through `automation_runner::SHARED` since no caller of the task runner holds the
+automation store. `task_prompt::reload_instructions` gives both back on every reload. The end
+of its turn counts as complete without the marker, so a turn that changed nothing closes the task
+as Done (no changes); one that changed something stops at Approval for the user. **Any task with
+an open question waits**: a turn that would complete while `asks::open_for_task` holds ends as
+stalled instead (blocked on the user), and the answer goes back to the session that asked.
+
+**Bots hand work to bots with `hand_off`**, listed with `list_bots` only in a bot's session. The
+gateway cannot start a run, so the daemon's loop answers `hand_off` itself (`handoffs::tool_call`)
+before the call reaches `handle_host_tool_call`. The guardrails are the daemon's, in
+`handoffs::admit`: never to itself or to a bot already in the chain (`parent_id` links a hand-off to
+the one its sender was doing), depth 3 refused, 3 waiting per sender, 6 between two bots an hour,
+and none to a bot with `refuses_handoffs`; a look-around and a tidy-up are refused the tool. When a
+bot's hand-off ends, replied, failed or cancelled, `handoffs::OWED` is rung and the loop tells the
+sender once (`delivered_at`): as a prompt into the chat it handed off from while that is open
+(`from_session`, set only for a chat with no run or task), otherwise as a run of its wake with the
+trigger `reply`. `from_session` is a live session's id, and a reload mints a new one, so the row also
+keeps the agent's own ids and `handoffs::session_moved` re-points it when the session registers. The clock's tick rings it too, which covers a restart in between. `CancelHandOff`
+settles the row and stops its run: a cancelled turn when it is running, closed when it is gated or
+waiting.
+
 **Templates are the exception, and app-side on purpose.** `src-tauri/src/templates.rs` keeps them in
 the app's own `templates` table, because a template belongs to the user rather than to a machine and
 has to be there on every connection. An automation template holds a prompt and a trigger, never an
@@ -509,6 +580,12 @@ An automation has **one trigger**, a schedule or a webhook, never both: `validat
 expression beside `webhook_enabled`, and the editor offers None, Schedule or Webhook as one
 choice. `enabled` is the row switch and pauses whichever it is, so the editor never writes it; with
 None there is nothing to pause, and the switch stays off.
+
+A scheduled automation may have a **check** (`automation_check.rs`, phase 5b of
+`docs/bots-plan.md`): a shell command run before each scheduled run, off the main loop since it
+may take up to a minute. Its result is picked up on the next tick, so a checked run starts a tick
+late. Exit 0 starts the run with the output as its payload, the same output as the last run
+started with skips it, and only a check that could not run leaves a run row.
 
 ## Native subagents are child sessions
 
@@ -673,6 +750,23 @@ nothing else.
 A tool added to the manifest without a matching arm is worse than a
 missing tool: the agent is told it exists, calls it, and gets `unknown Maestro tool` after a full
 round trip.
+
+**The memory tools are listed only in a bot's session.** `remember` and `forget`
+(`bot_memory::MEMORY_TOOLS`) are dropped from `tools/list` unless the shim's entry carries
+`MAESTRO_MCP_BOT`. That travels on the entry, not through the gateway, because `tools/list`
+arrives while `session/new` is still in flight and the session is not in the map yet. The gateway
+answers both itself, from the bot's home, and refuses a session whose meta has no `bot_id`. A
+bot's preamble (`bot_memory::preamble`) is its system prompt where the agent takes one; elsewhere
+it goes ahead of the first prompt (`ActiveSession::preamble` for a user's session), ending with
+`PREAMBLE_END` so the transcript can fold it. Every reload builds it again from the files, and
+from the project's other bots, which it lists as **Your colleagues** with the lines `list_bots`
+answers (`handoffs::colleagues`); `bots::for_session` returns the bot with its preamble built. A
+`SessionLoad` whose meta names no bot takes the one the session's row keeps
+(`project_store::bot_of`): reopening from history or from a run knows only the agent's ids. A
+`Spawn` with a bot also queues the bot's model, effort and mode (`sessions::settings_commands`),
+as a run does, so a Home chat from "Talk to" starts on the bot's settings with nothing set by the app.
+A load of a bot's session queues them again, since a loaded session starts on the agent's defaults:
+a model the user picked in the chat does not survive a reload.
 
 `canvas_await` is a poll, not an open wait: MCP clients enforce tool timeouts, so it promises at
 most 60 seconds and the description tells the agent to call again. The canvas controls are live

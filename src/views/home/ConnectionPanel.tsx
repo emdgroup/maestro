@@ -5,7 +5,9 @@ import { useSshReachable, useUpdateSshConnection } from "@/services/connection.s
 import { useHomeStore } from "@/store/homeStore";
 import type { ConnectionPhase } from "@/store/homeStore";
 import { usePreflightToolChecks } from "@/store/configStore";
-import type { ToolCheckEntry } from "@/types/bindings";
+import type { Bot, ToolCheckEntry } from "@/types/bindings";
+import { BotAvatar } from "@/components/common/BotAvatar";
+import { plural } from "@/lib/format-utils";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
@@ -49,6 +51,43 @@ export interface ConnectionPanelProps {
   onRemoveProject: (project: ProjectCard) => void;
   onAddProject: () => void;
   menu: ReactNode;
+  /** The connection's bots, its line before the status; none shows no line. */
+  bots?: { list: Bot[]; questions: number; suggestions: number };
+  onOpenBots?: () => void;
+}
+
+/** The quiet way into the connection's Bots dashboard: avatars, then what waits on the user. */
+function BotsLine({
+  bots,
+  onOpen,
+}: {
+  bots: NonNullable<ConnectionPanelProps["bots"]>;
+  onOpen?: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex cursor-pointer items-center gap-2 hover:text-foreground"
+    >
+      <span className="flex -space-x-1.5">
+        {bots.list.slice(0, 3).map((bot) => (
+          <BotAvatar key={bot.id} bot={bot} size="xs" />
+        ))}
+      </span>
+      <span>
+        {bots.questions > 0 && (
+          <>
+            <span className="text-amber-600 dark:text-amber-400">
+              {plural(bots.questions, "question")}
+            </span>
+            {" · "}
+          </>
+        )}
+        {plural(bots.suggestions, "suggestion")} ›
+      </span>
+    </button>
+  );
 }
 
 /** The three steps of attaching, inline under the header. */
@@ -364,6 +403,8 @@ export function ConnectionPanel({
   onRemoveProject,
   onAddProject,
   menu,
+  bots,
+  onOpenBots,
 }: ConnectionPanelProps) {
   const up = phase.kind === "up";
   // Only a not-connected SSH host is probed; once attached, the phase says how it is doing.
@@ -574,6 +615,7 @@ export function ConnectionPanel({
             </button>
           ) : (
             <>
+              {up && bots && bots.list.length > 0 && <BotsLine bots={bots} onOpen={onOpenBots} />}
               {status}
               {up && <ToolIssues connection={connection} />}
             </>

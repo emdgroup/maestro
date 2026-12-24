@@ -15,10 +15,18 @@ interface FilterMenuProps {
   /** The ids of the options filtered on, projects and models alike. */
   selected: string[];
   onToggle: (kind: "project" | "model", id: string) => void;
+  /** What the second list is of. */
+  modelsTitle?: string;
 }
 
 /** `+ Filter`: a checklist of the range's projects and models, in the lists' order. */
-export function FilterMenu({ projects, models, selected, onToggle }: FilterMenuProps) {
+export function FilterMenu({
+  projects,
+  models,
+  selected,
+  onToggle,
+  modelsTitle = "Models",
+}: FilterMenuProps) {
   const group = (kind: "project" | "model", title: string, options: FilterOption[]) =>
     options.length > 0 && (
       <div>
@@ -60,7 +68,7 @@ export function FilterMenu({ projects, models, selected, onToggle }: FilterMenuP
         className="home-pop max-h-80 w-96 gap-2 overflow-y-auto rounded-2xl p-2"
       >
         {group("project", "Projects", projects)}
-        {group("model", "Models", models)}
+        {group("model", modelsTitle, models)}
         {!projects.length && !models.length && (
           <div className="p-1.5 text-xs text-muted-foreground">Nothing in this range.</div>
         )}

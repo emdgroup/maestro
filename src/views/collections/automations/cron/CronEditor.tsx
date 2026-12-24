@@ -4,7 +4,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { cn } from "@/lib/utils";
 import { usePreviewScheduleQuery } from "@/services/automation.service";
 import { useNow } from "@/hooks/useNow";
-import { describeNextRun } from "../schedule";
+import { describeNextRun } from "@/lib/format-utils";
 import { describeExpression } from "./describe";
 import { FIELD_DOCS } from "./docs";
 import { FIELDS, isError, parseField } from "./fields";

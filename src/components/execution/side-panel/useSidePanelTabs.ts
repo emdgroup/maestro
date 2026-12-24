@@ -4,6 +4,7 @@ import type { LineRange } from "@/lib/path-utils";
 import type { FileOpenRequest } from "./file-tabs";
 
 export type TabKind =
+  | "bot"
   | "overview"
   | "plan"
   | "subagents"
@@ -25,6 +26,7 @@ export interface SidePanelTab {
 }
 
 const LABELS: Record<TabKind, string> = {
+  bot: "Bot",
   overview: "Overview",
   plan: "Plan",
   subagents: "Subagents",
@@ -42,13 +44,14 @@ function makeTab(kind: TabKind, id?: string): SidePanelTab {
     id: id ?? kind,
     kind,
     label: LABELS[kind],
-    closeable: kind !== "overview" && kind !== "plan",
+    closeable: kind !== "overview" && kind !== "plan" && kind !== "bot",
   };
 }
 
 // Singleton kinds use kind as ID — only one instance allowed. Files is one: it holds tabs of its
 // own, so a second file is a tab in there rather than another Files tab here.
 const SINGLETONS = new Set<TabKind>([
+  "bot",
   "overview",
   "plan",
   "subagents",
@@ -74,11 +77,14 @@ export interface UseSidePanelTabsResult {
 }
 
 export function useSidePanelTabs({
+  isBot = false,
   hasPlan,
   canvasMap,
   hasArtifacts,
   changedFilesCount,
 }: {
+  /** The session runs as a bot, so its Bot tab leads and opens first. */
+  isBot?: boolean;
   hasPlan: boolean;
   canvasMap: Map<string, CanvasSurface>;
   hasArtifacts: boolean;
@@ -94,6 +100,13 @@ export function useSidePanelTabs({
   const prevPlanRef = useRef(false);
   const prevCanvasSizeRef = useRef(0);
   const prevArtifactsRef = useRef(false);
+
+  // A bot's session learns it is one once its row arrives, so the tab is added then rather than at
+  // mount. Adjusted during render, as the Review tab below is.
+  if (isBot && !tabs.some((t) => t.kind === "bot")) {
+    setTabs([makeTab("bot"), ...tabs]);
+    setActiveTabId("bot");
+  }
 
   const markUnseen = useCallback((id: string) => {
     setUnseenTabIds((prev) => new Set(prev).add(id));

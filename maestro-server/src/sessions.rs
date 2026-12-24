@@ -379,6 +379,9 @@ pub struct ActiveSession {
     /// and cleared by any activity, so only a session idle across two of them is closed. See
     /// `main::reap_idle_sessions`.
     pub idle_marked: bool,
+    /// A bot's preamble still to go ahead of the first prompt, for an agent that takes no system
+    /// prompt. Taken by the first `Prompt`. See `crate::bot_memory`.
+    pub preamble: Option<String>,
 }
 
 pub type SessionMap = HashMap<String, ActiveSession>;

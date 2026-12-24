@@ -139,6 +139,10 @@ pub struct SessionMeta {
     /// here, so a new stage never touches the protocol.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub role: Option<String>,
+    /// The bot this session runs as: its soul and memory open the session, and it gets the memory
+    /// tools. See `docs/bots-plan.md`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bot_id: Option<String>,
     /// Who chose `session_name`. `None` is a generated placeholder, or a name from before this
     /// was recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -229,6 +233,10 @@ pub struct ProjectSession {
     /// The project no longer has it open. Kept so Session History can still name it.
     #[serde(default)]
     pub closed: bool,
+    /// When the project first opened it, RFC 3339. A reload starts the session again, so this is
+    /// the only start that survives one. `None` from a server without its store.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<String>,
     /// Present while the server is running it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub live: Option<LiveSessionState>,

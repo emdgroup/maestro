@@ -14,22 +14,31 @@
 mod agent;
 mod agent_gate;
 mod agent_restart;
+mod asks;
 mod auth;
+mod automation_check;
 mod automation_runner;
 mod automations;
 mod autostart;
+mod bot_memory;
+mod bot_wake;
+mod bots;
+mod bots_summary;
 mod client_sink;
 mod daemon;
 mod dispatch;
 mod exec_channel;
 mod file_ops;
+mod handoffs;
 mod helpers;
 mod home;
+mod look_around;
 mod loop_engine;
 mod mcp_config;
 mod mcp_gateway;
 mod mcp_stdio;
 mod mcp_store;
+mod memory_tidy;
 mod pipeline_settings;
 mod profiles;
 mod project_locks;
@@ -358,12 +367,14 @@ async fn reap_idle_sessions(
     let mut reap: Vec<String> = Vec::new();
 
     for (session_id, session) in sessions.iter_mut() {
-        // A subagent can outlive its parent's turn, and closing the session would cancel it.
+        // A subagent can outlive its parent's turn, and closing the session would cancel it. A
+        // session waiting on its question is kept for the answer.
         let busy = attached
             || session
                 .turn_active
                 .load(std::sync::atomic::Ordering::SeqCst)
             || subagents::working(session_id) > 0
+            || asks::waiting(session_id)
             // Waiting for its usage limit to reset, to be prompted again.
             || agent_gate::is_waiting(session_id);
         if busy {
@@ -475,6 +486,22 @@ pub(crate) async fn register_started_session(
         }
         Err(e) => project_store::report(Err(e)),
     }
+    if let (Some(store), Some(cleanup)) = (automation_store, session.cleanup.as_ref()) {
+        let moved = handoffs::session_moved(
+            &*store.lock().await,
+            &session.agent_id,
+            &cleanup.acp_session_id,
+            &session_id,
+        );
+        match moved {
+            Ok(projects) => {
+                for project_path in projects {
+                    helpers::broadcast(stdout, handoffs::changed(project_path)).await;
+                }
+            }
+            Err(e) => send_diag("warn", format!("[handoff] {e}")),
+        }
+    }
     if let Some(store) = project_store {
         session_title::came_up(store, &session_id, &session, stdout).await;
     }
@@ -531,6 +558,12 @@ async fn run_server(
                 ),
                 Err(e) => send_diag("warn", format!("[automation] {e}")),
             }
+            if let Err(e) = memory_tidy::ensure_all(&conn) {
+                send_diag("warn", format!("[memory-tidy] {e}"));
+            }
+            if let Err(e) = bot_wake::ensure_all(&conn) {
+                send_diag("warn", format!("[wake] {e}"));
+            }
             Arc::new(tokio::sync::Mutex::new(conn))
         })
         .map_err(|e| send_diag("warn", format!("[automation] store unavailable: {e}")))
@@ -545,8 +578,17 @@ async fn run_server(
         })
         .map_err(|e| send_diag("warn", format!("[project-store] store unavailable: {e}")))
         .ok();
+    if let Some(store) = &automation_store {
+        let _ = automation_runner::SHARED.set(Arc::clone(store));
+    }
     if let Some(store) = &project_store {
         let _ = project_store::SHARED.set(Arc::clone(store));
+        bot_wake::seed(&*store.lock().await);
+    }
+    // Once both stores are shared, since a reply goes into its task's thread, and before retention
+    // deletes any run.
+    if let Some(store) = &automation_store {
+        Box::pin(handoffs::settle_interrupted(store, &stdout)).await;
     }
 
     // After the runs above are closed out, so a workspace left by a server that died mid-run is
@@ -768,7 +810,25 @@ async fn run_server(
                     None => std::future::pending().await,
                 }
             } => {
-                if let Some((call, reply_tx)) = call {
+                // `hand_off` starts the receiving bot's run, which takes the loop's spawner.
+                match call {
+                Some((call, reply_tx)) if call.name == "hand_off" => {
+                    Box::pin(handoffs::tool_call(
+                        call,
+                        reply_tx,
+                        &sessions,
+                        automation_store.as_ref(),
+                        automation_runner::Spawner {
+                            agents_with_spawn: &mut agents_with_spawn,
+                            agent_connections: &agent_connections,
+                            stdout: &stdout,
+                            spawn_result_tx: &spawn_result_tx,
+                            project_store: project_store.as_ref(),
+                        },
+                    ))
+                    .await;
+                }
+                Some((call, reply_tx)) => {
                     Box::pin(mcp_gateway::handle_host_tool_call(
                         call,
                         reply_tx,
@@ -779,6 +839,8 @@ async fn run_server(
                         &stdout,
                     ))
                     .await;
+                }
+                None => {}
                 }
                 continue;
             }
@@ -798,6 +860,7 @@ async fn run_server(
                         &mut sessions,
                         &agents_with_spawn,
                         project_store.as_ref(),
+                        automation_store.as_ref(),
                         &stdout,
                     ))
                     .await;
@@ -844,6 +907,7 @@ async fn run_server(
                             agent_connections: &agent_connections,
                             stdout: &stdout,
                             spawn_result_tx: &spawn_result_tx,
+                            project_store: project_store.as_ref(),
                         },
                     ))
                     .await;
@@ -854,6 +918,48 @@ async fn run_server(
                             agent_connections: &agent_connections,
                             stdout: &stdout,
                             spawn_result_tx: &spawn_result_tx,
+                            project_store: project_store.as_ref(),
+                        },
+                    ))
+                    .await;
+                    Box::pin(automation_runner::resume_gated(
+                        store,
+                        automation_runner::Spawner {
+                            agents_with_spawn: &mut agents_with_spawn,
+                            agent_connections: &agent_connections,
+                            stdout: &stdout,
+                            spawn_result_tx: &spawn_result_tx,
+                            project_store: project_store.as_ref(),
+                        },
+                    ))
+                    .await;
+                    Box::pin(bot_wake::wake(
+                        store,
+                        automation_runner::Spawner {
+                            agents_with_spawn: &mut agents_with_spawn,
+                            agent_connections: &agent_connections,
+                            stdout: &stdout,
+                            spawn_result_tx: &spawn_result_tx,
+                            project_store: project_store.as_ref(),
+                        },
+                    ))
+                    .await;
+                    handoffs::OWED.notify_one();
+                }
+                continue;
+            }
+
+            _ = handoffs::OWED.notified() => {
+                if let Some(store) = automation_store.as_ref() {
+                    Box::pin(handoffs::deliver_owed(
+                        store,
+                        &sessions,
+                        automation_runner::Spawner {
+                            agents_with_spawn: &mut agents_with_spawn,
+                            agent_connections: &agent_connections,
+                            stdout: &stdout,
+                            spawn_result_tx: &spawn_result_tx,
+                            project_store: project_store.as_ref(),
                         },
                     ))
                     .await;
@@ -951,7 +1057,12 @@ async fn run_server(
                     );
                 }
                 if let Some(store) = automation_store.as_ref() {
-                    Box::pin(automation_runner::finish_for_session(store, &stdout, ended)).await;
+                    Box::pin(automation_runner::finish_for_session(
+                        store,
+                        &stdout,
+                        ended,
+                        limited_until,
+                    )).await;
                     Box::pin(automation_runner::drain_webhook_queues(
                         store,
                         automation_runner::Spawner {
@@ -959,6 +1070,7 @@ async fn run_server(
                             agent_connections: &agent_connections,
                             stdout: &stdout,
                             spawn_result_tx: &spawn_result_tx,
+                            project_store: project_store.as_ref(),
                         },
                     ))
                     .await;
@@ -978,6 +1090,7 @@ async fn run_server(
                             agent_connections: &agent_connections,
                             stdout: &stdout,
                             spawn_result_tx: &spawn_result_tx,
+                            project_store: project_store.as_ref(),
                         },
                     ))
                     .await;

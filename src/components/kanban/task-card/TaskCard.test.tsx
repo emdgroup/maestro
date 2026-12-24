@@ -120,6 +120,10 @@ vi.mock("@/services/project.service", () => ({
   useProjectSettings: () => ({ data: { default_agent: null } }),
 }));
 
+vi.mock("@/services/bot.service", () => ({
+  useBotsQuery: () => ({ data: [] }),
+}));
+
 const deleteWorktree = vi.hoisted(() => vi.fn());
 
 vi.mock("@/services/worktree.service", () => ({
