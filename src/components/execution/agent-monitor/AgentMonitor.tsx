@@ -1,3 +1,4 @@
+import { InlineCode } from "@/components/common/InlineCode";
 import {
   Fragment,
   useMemo,
@@ -305,7 +306,7 @@ const SessionRow = memo(function SessionRow({
                 )}
               >
                 <span ref={nameRef} className="session-item-name text-sm font-medium truncate">
-                  {name}
+                  <InlineCode text={name} />
                 </span>
                 {/* An automation's run number, which matches its entry in run history. */}
                 {groupLabel == null && runOrdinal != null && (

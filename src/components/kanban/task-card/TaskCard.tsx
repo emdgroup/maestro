@@ -1,3 +1,4 @@
+import { InlineCode } from "@/components/common/InlineCode";
 import { memo, useRef, useEffect, useState } from "react";
 import { Task, TaskStatus, type Value, type WorktreeWithStatus } from "@/types/bindings";
 import { useKanban } from "@/contexts/KanbanContext";
@@ -555,7 +556,7 @@ function TaskCardImpl({ task, index, dndGroup }: TaskCardProps) {
 
         {/* Title */}
         <p className="text-[13.5px] leading-[1.3] font-semibold tracking-[-0.015em] text-foreground line-clamp-2 mb-1.5">
-          {task.title}
+          <InlineCode text={task.title} />
         </p>
 
         {/* Pipeline phase — persisted, so it renders with or without a live session */}

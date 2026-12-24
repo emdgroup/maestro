@@ -1,3 +1,4 @@
+import { InlineCode } from "@/components/common/InlineCode";
 import { useState } from "react";
 import { Eye, Link as LinkIcon, Pencil, Play, Sparkles } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -303,8 +304,12 @@ export function SuggestionsSection({
           <div key={suggestion.id} className="flex items-start gap-3 px-3 py-2.5 text-xs">
             <Sparkles className="mt-0.5 size-3.5 shrink-0 text-accent" />
             <div className="min-w-0 flex-1 space-y-0.5">
-              <div className="font-medium">{suggestion.title}</div>
-              <div className="text-muted-foreground">{suggestion.why}</div>
+              <div className="font-medium">
+                <InlineCode text={suggestion.title} />
+              </div>
+              <div className="text-muted-foreground">
+                <InlineCode text={suggestion.why} />
+              </div>
               {suggestion.link && <SuggestionLink link={suggestion.link} />}
             </div>
             <div className="flex shrink-0 gap-1">
@@ -382,7 +387,9 @@ export function StartedTasksSection({ bot, tasks }: { bot: Bot; tasks: Task[] })
         {tasks.map((task) => (
           <div key={task.id} className="flex items-center gap-3 px-3 py-2 text-xs">
             <span className="font-mono text-[11px] text-muted-foreground">task-{task.id}</span>
-            <span className="min-w-0 flex-1 truncate">{task.title}</span>
+            <span className="min-w-0 flex-1 truncate">
+              <InlineCode text={task.title} />
+            </span>
             <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
               {STATUS_LABELS[task.status]}
             </span>

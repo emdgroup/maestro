@@ -1,3 +1,4 @@
+import { InlineCode } from "@/components/common/InlineCode";
 import { useState } from "react";
 import { ChevronRight, X } from "lucide-react";
 import type { Ask, BotEvent, BotGlance, BotsProject, ConnectionKey } from "@/types/bindings";
@@ -320,7 +321,9 @@ export function BotsDashboard({
                       {projectId != null ? (
                         <AskCard ask={ask} projectId={projectId} />
                       ) : (
-                        <p className="text-sm">{ask.questions[0]?.prompt}</p>
+                        <p className="text-sm">
+                          <InlineCode text={ask.questions[0]?.prompt} />
+                        </p>
                       )}
                     </div>
                   </div>
@@ -339,8 +342,12 @@ export function BotsDashboard({
                     <div key={suggestion.id} className="flex items-start gap-3 px-4 py-3 text-xs">
                       {avatar(suggestion.bot_id)}
                       <div className="min-w-0 flex-1 space-y-0.5">
-                        <div className="font-medium">{suggestion.title}</div>
-                        <div className="text-muted-foreground">{suggestion.why}</div>
+                        <div className="font-medium">
+                          <InlineCode text={suggestion.title} />
+                        </div>
+                        <div className="text-muted-foreground">
+                          <InlineCode text={suggestion.why} />
+                        </div>
                         <div className="text-[11px] text-muted-foreground">
                           {where(suggestion.bot_id, suggestion.project_path)}
                         </div>
@@ -391,7 +398,7 @@ export function BotsDashboard({
                       task-{task.id}
                     </span>
                     <span className="min-w-0 flex-1 truncate">
-                      {task.title}{" "}
+                      <InlineCode text={task.title} />{" "}
                       <span className="text-[11px] text-muted-foreground">
                         · {where(task.bot_id, task.project_path)}
                       </span>
@@ -455,7 +462,7 @@ export function BotsDashboard({
                   </span>
                   {avatar(event.bot_id)}
                   <span className="min-w-0 truncate">
-                    <b>{byId.get(event.bot_id)?.bot.name}</b> {eventText(event)}
+                    <b>{byId.get(event.bot_id)?.bot.name}</b> <InlineCode text={eventText(event)} />
                   </span>
                   {event.kind === "tidied_memory" && (
                     <UndoTidy
