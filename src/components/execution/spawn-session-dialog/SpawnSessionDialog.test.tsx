@@ -8,13 +8,17 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 const loadAcp = vi.hoisted(() => vi.fn());
 const spawnAcp = vi.hoisted(() => vi.fn());
 const spawnTerminal = vi.hoisted(() => vi.fn());
+/** Whether the connection has answered which agents it has. */
+const discovered = vi.hoisted(() => ({ current: true }));
 
 vi.mock("@/services/execution.service", () => ({
   // A real agent, so the dialog does not fall back to a terminal session — which forces the
   // repository directory and hides the branch picker entirely.
   useAgentDiscoveryQuery: () => ({
-    data: { agents: [{ id: "claude-acp", name: "Claude", spawn_deps: [] }] },
-    isLoading: false,
+    data: discovered.current
+      ? { agents: [{ id: "claude-acp", name: "Claude", spawn_deps: [] }] }
+      : undefined,
+    isLoading: !discovered.current,
   }),
   useSpawnAcpSessionMutation: () => ({ mutate: spawnAcp, isPending: false }),
   useSpawnInteractiveExecutionMutation: () => ({ mutate: spawnTerminal, isPending: false }),
@@ -88,7 +92,8 @@ function renderDialog(
   worktrees: WorktreeWithStatus[] = [worktree()],
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  // Built per call: React skips an element it is handed twice.
+  const dialog = () => (
     <QueryClientProvider client={client}>
       <SpawnSessionDialog
         open
@@ -101,9 +106,39 @@ function renderDialog(
         seed={seed}
         resume={resume}
       />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const view = render(dialog());
+  return { ...view, refresh: () => view.rerender(dialog()) };
 }
+
+describe("SpawnSessionDialog opened before the agents are known", () => {
+  // A remote connection takes seconds to answer. The dialog used to settle on a terminal in the
+  // repository directory and stay there when the default agent turned up.
+  it("starts the project's default agent once it is found", async () => {
+    spawnAcp.mockClear();
+    discovered.current = false;
+    const { refresh } = renderDialog({ workspaceMode: "ReuseWorkspace", worktree: worktree() });
+    discovered.current = true;
+    refresh();
+
+    fireEvent.click(screen.getByRole("button", { name: /start session/i }));
+    await waitFor(() => expect(spawnAcp).toHaveBeenCalled());
+    expect(spawnAcp.mock.calls[0]![0]).toMatchObject({ agentId: "claude-acp" });
+  });
+
+  it("keeps a terminal the user picked while waiting", async () => {
+    spawnTerminal.mockClear();
+    discovered.current = false;
+    const { refresh } = renderDialog({ workspaceMode: "ReuseWorkspace", worktree: worktree() });
+    fireEvent.click(screen.getByRole("button", { name: /terminal/i }));
+    discovered.current = true;
+    refresh();
+
+    fireEvent.click(screen.getByRole("button", { name: /start session/i }));
+    await waitFor(() => expect(spawnTerminal).toHaveBeenCalled());
+  });
+});
 
 describe("SpawnSessionDialog files session", () => {
   it("opens in the chosen worktree, with no process and no new worktree", async () => {
