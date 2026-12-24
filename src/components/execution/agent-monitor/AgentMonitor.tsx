@@ -57,6 +57,14 @@ import { useAsksQuery, useBotsQuery } from "@/services/bot.service";
 import { BotAvatar, LiveBotAvatar } from "@/components/common/BotAvatar";
 import { awake, moodOfActivity } from "@/hooks/useBotMood";
 import { ACTIVITY_DOT } from "@/components/execution/shared/activityStatus";
+import {
+  DOCK_PAD,
+  DOCK_PAD_TOP,
+  DOCK_ROW,
+  dockMaxHeight,
+  readDockHeight,
+  saveDockHeight,
+} from "./dockHeight";
 import { ElapsedTime } from "@/components/execution/shared/ElapsedTime";
 import { useNavigate } from "@/store/navigationStore";
 import { homeChatOf, useTalkTo } from "@/hooks/useTalkTo";
@@ -420,12 +428,7 @@ function RankSummary({ ranks }: { ranks: number[] }) {
   return null;
 }
 
-const DOCK_HEIGHT_KEY = "maestro.agents.botDockHeight";
-/** A bot's row and the dock's header, in pixels: the dock starts four rows tall. */
-const DOCK_ROW = 48;
-/** Room above and below the dock's rows, or the scrolling list cuts off the selected pill's shadow. */
-const DOCK_PAD_TOP = 6;
-const DOCK_PAD = DOCK_PAD_TOP + 10;
+/** The dock's header, in pixels. */
 const DOCK_HEADER = 36;
 
 /** What a bot is doing now, in a few words, from its most pressing session. */
@@ -521,7 +524,8 @@ function BotRow({
 
 /**
  * The project's bots, docked under the session list and apart from it, one row each. The handle
- * above sets how much of the list they take, four rows to start with, kept across restarts.
+ * above sets how much of the list they take, four rows to start with, kept across restarts. It grows
+ * by a row for each bot added after that.
  */
 function BotDock({
   bots,
@@ -552,16 +556,14 @@ function BotDock({
   const selectedIndex = bots.findIndex((bot) => bot.id === selectedBotId);
   const dockRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
-  const [height, setHeight] = useState(
-    () => Number(localStorage.getItem(DOCK_HEIGHT_KEY)) || DOCK_ROW * 4 + DOCK_PAD,
-  );
+  const [size, setSize] = useState(() => readDockHeight(projectId));
   const startDrag = (e: React.PointerEvent) => {
     e.preventDefault();
     const startY = e.clientY;
     // From the height the list shows, not the stored cap: a cap above its content moves nothing
     // until it is dragged below it. Nor does the list grow past its content.
     const list = listRef.current;
-    const startHeight = list?.clientHeight ?? height;
+    const startHeight = list?.clientHeight ?? size.height;
     const room = Math.min(
       (dockRef.current?.parentElement?.clientHeight ?? 600) - DOCK_HEADER - 96,
       list?.scrollHeight ?? Infinity,
@@ -571,12 +573,12 @@ function BotDock({
       next = Math.round(
         Math.min(Math.max(startHeight - (ev.clientY - startY), DOCK_ROW + DOCK_PAD), room),
       );
-      setHeight(next);
+      setSize({ height: next, bots: bots.length });
     };
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
-      localStorage.setItem(DOCK_HEIGHT_KEY, String(next));
+      saveDockHeight(projectId, { height: next, bots: bots.length });
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
@@ -616,7 +618,7 @@ function BotDock({
           ref={listRef}
           className="relative overflow-y-auto"
           style={{
-            maxHeight: height,
+            maxHeight: dockMaxHeight(size, bots.length),
             paddingTop: DOCK_PAD_TOP,
             paddingBottom: DOCK_PAD - DOCK_PAD_TOP,
           }}
@@ -1247,6 +1249,7 @@ export function AgentMonitor({
         </SidebarContent>
         {bots && bots.length > 0 && projectId != null && projectPath != null && (
           <BotDock
+            key={projectId}
             bots={bots}
             sessionsOf={(bot) => dockSessions.get(bot.id) ?? []}
             asksOf={(bot) => (asks ?? []).filter((ask) => ask.bot_id === bot.id).length}
