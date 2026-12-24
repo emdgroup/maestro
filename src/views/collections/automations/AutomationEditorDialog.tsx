@@ -304,7 +304,7 @@ export function AutomationEditorDialog({
   const defaultAgent = projectSettings?.default_agent ?? "";
 
   const [draft, setDraft] = useState<Automation>(() => editing ?? blank(defaultMode, "", ""));
-  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
 
   // Reopening shows what is stored rather than what was abandoned last time. Adjusted during
   // render rather than from an effect, which would paint one frame of the previous edit. Starts
@@ -315,17 +315,13 @@ export function AutomationEditorDialog({
     if (open) {
       const next = editing ?? { ...blank(defaultMode, defaultBaseBranch, defaultAgent), ...seed };
       setDraft(next);
-      // Open for a project with no default agent: there is nothing to run this with, and the
-      // disabled Create button would be the only clue about where to fix that.
-      setAdvancedOpen(!template && next.agent_id.trim().length === 0);
+      setWorkspaceOpen(false);
     }
   }
 
-  // The agent query may land after the dialog opened. Filling it late means the disclosure opened
-  // for a missing agent that now has one, so it folds away again.
+  // The agent query may land after the dialog opened.
   if (open && !editing && !draft.agent_id && defaultAgent) {
     setDraft((prev) => ({ ...prev, agent_id: defaultAgent }));
-    setAdvancedOpen(false);
   }
 
   const reusable = worktrees.filter((w) => w.path !== projectPath);
@@ -337,18 +333,12 @@ export function AutomationEditorDialog({
 
   // What the disclosure hides, said on its own row: collapsed is only safe while the user can see
   // what they are collapsing over.
-  const summary = [
-    agents.find((a) => a.id === draft.agent_id)?.name || draft.agent_id || "no agent",
-    draft.model,
-    draft.permission_mode,
-    !isGitRepo || mode === "RepositoryDirectory"
+  const summary =
+    mode === "RepositoryDirectory"
       ? "repository directory"
       : mode === "NewWorktree"
         ? `a worktree from ${baseBranch || "the current branch"}`
-        : (reusable.find((w) => w.path === pinnedPath)?.branch_name ?? "no workspace"),
-  ]
-    .filter(Boolean)
-    .join(" · ");
+        : (reusable.find((w) => w.path === pinnedPath)?.branch_name ?? "no workspace");
 
   const nameMissing = draft.name.trim().length === 0;
   const promptMissing = draft.prompt.trim().length === 0;
@@ -416,96 +406,88 @@ export function AutomationEditorDialog({
           />
 
           {!template && (
-            <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
+            <div className="space-y-2">
+              <span className="field-label">Runs on</span>
+              <AgentConfigFields
+                value={draft}
+                label={draft.name || "this automation"}
+                agents={agents}
+                projectId={projectId}
+                projectPath={projectPath}
+                connection={connection}
+                // An automation is not a pipeline role, so nothing holds it read-only: what it may
+                // do is the mode the user picks here.
+                readOnly={false}
+                onChange={patch}
+              />
+            </div>
+          )}
+
+          {!template && isGitRepo && (
+            <Collapsible open={workspaceOpen} onOpenChange={setWorkspaceOpen}>
               <CollapsibleTrigger className="flex w-full items-center gap-1.5 rounded-md px-1 py-1 text-left text-[11px] text-muted-foreground hover:text-foreground">
                 <ChevronDown
-                  className={cn("size-3.5 transition-transform", !advancedOpen && "-rotate-90")}
+                  className={cn("size-3.5 transition-transform", !workspaceOpen && "-rotate-90")}
                 />
-                <span className="font-medium">Agent and workspace</span>
+                <span className="font-medium">Workspace</span>
               </CollapsibleTrigger>
 
               {/* Only while collapsed: expanded, the controls themselves say this, and a summary
                 that repeats them reads as a second, stale copy. */}
-              {!advancedOpen && (
+              {!workspaceOpen && (
                 <p className="truncate px-1 pl-6 text-[11px] text-muted-foreground/70">{summary}</p>
               )}
 
-              {/* Kept mounted: `AgentConfigFields` probes the agent and resets any model, mode or
-                effort it does not offer, and remounting it on every toggle re-runs that. */}
-              <CollapsibleContent keepMounted className="space-y-4 px-1 pt-3">
-                <AgentConfigFields
-                  value={draft}
-                  label={draft.name || "this automation"}
-                  agents={agents}
-                  projectId={projectId}
-                  projectPath={projectPath}
-                  connection={connection}
-                  // An automation is not a pipeline role, so nothing holds it read-only: what it may
-                  // do is the mode the user picks here.
-                  readOnly={false}
-                  onChange={patch}
+              <CollapsibleContent className="space-y-2 px-1 pt-3">
+                <WorkspaceModeSelect
+                  value={mode}
+                  // Writing the mode rebuilds the workspace, so switching away cannot leave a
+                  // path behind that nothing will look at again.
+                  onChange={(next) => patch({ workspace: workspaceFor(next, defaultBaseBranch) })}
+                  allowNewWorktree
+                  hasReusableWorkspace={reusable.length > 0}
                 />
 
-                {isGitRepo && (
-                  <div className="space-y-2">
-                    <span className="field-label">Workspace</span>
-                    <WorkspaceModeSelect
-                      value={mode}
-                      // Writing the mode rebuilds the workspace, so switching away cannot leave a
-                      // path behind that nothing will look at again.
-                      onChange={(next) =>
-                        patch({ workspace: workspaceFor(next, defaultBaseBranch) })
+                {mode === "NewWorktree" && (
+                  <>
+                    <BranchPicker
+                      value={baseBranch}
+                      prefix="From"
+                      onChange={(branch) =>
+                        patch({ workspace: { mode: "new_worktree", base_branch: branch } })
                       }
-                      allowNewWorktree
-                      hasReusableWorkspace={reusable.length > 0}
+                      placeholder="The branch each run starts from"
                     />
+                    <p className="text-[11px] leading-relaxed text-muted-foreground/70">
+                      Each run gets its own worktree and branch. It is removed when the run ends
+                      with nothing to lose, and kept with a note when there is.
+                    </p>
+                  </>
+                )}
 
-                    {mode === "NewWorktree" && (
-                      <>
-                        <BranchPicker
-                          value={baseBranch}
-                          prefix="From"
-                          onChange={(branch) =>
-                            patch({ workspace: { mode: "new_worktree", base_branch: branch } })
-                          }
-                          placeholder="The branch each run starts from"
-                        />
-                        <p className="text-[11px] leading-relaxed text-muted-foreground/70">
-                          Each run gets its own worktree and branch. It is removed when the run ends
-                          with nothing to lose, and kept with a note when there is.
-                        </p>
-                      </>
-                    )}
-
-                    {mode === "ReuseWorkspace" && (
-                      <Select
-                        value={pinnedPath}
-                        // The path, not the row id: the server acts on this and cannot read a row of
-                        // ours to resolve one.
-                        onValueChange={(path) =>
-                          patch({ workspace: { mode: "path", path: path ?? "" } })
-                        }
-                      >
-                        <SelectTrigger size="sm" className="w-full text-xs" aria-label="Workspace">
-                          <span className="truncate flex-1 text-left">
-                            {reusable.find((w) => w.path === pinnedPath)?.branch_name ??
-                              "Select a workspace"}
-                          </span>
-                        </SelectTrigger>
-                        <SelectContent>
-                          {reusable.map((worktree) => (
-                            <SelectItem
-                              key={worktree.path}
-                              value={worktree.path}
-                              className="text-xs"
-                            >
-                              {worktree.branch_name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                  </div>
+                {mode === "ReuseWorkspace" && (
+                  <Select
+                    value={pinnedPath}
+                    // The path, not the row id: the server acts on this and cannot read a row of
+                    // ours to resolve one.
+                    onValueChange={(path) =>
+                      patch({ workspace: { mode: "path", path: path ?? "" } })
+                    }
+                  >
+                    <SelectTrigger size="sm" className="w-full text-xs" aria-label="Workspace">
+                      <span className="truncate flex-1 text-left">
+                        {reusable.find((w) => w.path === pinnedPath)?.branch_name ??
+                          "Select a workspace"}
+                      </span>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {reusable.map((worktree) => (
+                        <SelectItem key={worktree.path} value={worktree.path} className="text-xs">
+                          {worktree.branch_name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 )}
               </CollapsibleContent>
             </Collapsible>

@@ -238,16 +238,19 @@ function ProfileRow({
               className="h-8 text-sm"
             />
           </label>
-          <AgentConfigFields
-            value={profile}
-            label={profile.name}
-            agents={agents}
-            projectId={projectId}
-            projectPath={projectPath}
-            connection={connection}
-            readOnly={isReadOnlyRole(profile.role)}
-            onChange={onChange}
-          />
+          <div className="space-y-1 text-xs text-muted-foreground">
+            Runs on
+            <AgentConfigFields
+              value={profile}
+              label={profile.name}
+              agents={agents}
+              projectId={projectId}
+              projectPath={projectPath}
+              connection={connection}
+              readOnly={isReadOnlyRole(profile.role)}
+              onChange={onChange}
+            />
+          </div>
           <label className="block space-y-1 text-xs text-muted-foreground">
             Instructions, sent ahead of the task
             <Textarea

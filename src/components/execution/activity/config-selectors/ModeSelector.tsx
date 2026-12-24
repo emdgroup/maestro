@@ -9,7 +9,7 @@ import {
 } from "./BaseDropdownSelector";
 import type { SelectorProps } from "./BaseDropdownSelector";
 
-const MODE_ICONS: Record<string, LucideIcon> = {
+export const MODE_ICONS: Record<string, LucideIcon> = {
   plan: Eye,
   default: Shield,
   auto: ShieldCheck,
