@@ -426,7 +426,8 @@ is skipped by `reap_idle_sessions` and `used_slots`, and its run ends its turn a
 which `is_running` and retention both leave alone. `AnswerAsk` sends a live session the answer
 (run back to `running`, task unblocked). With the session gone, a task is handed back to its
 agent with the answer as a note (`UsageLimited` under the `Blocked` guard, the same move), a
-run is closed and followed by a new `answer`-triggered run with the answer as its payload, and a
+run is closed and followed by a new `answer`-triggered run whose payload is the answer and what the
+first run was started with (`asks::handover`), and a
 plain session keeps the answer on record only. Open asks outside a task count in Home's
 `needs_you`; a task's ask already counts as its ball.
 
@@ -448,12 +449,14 @@ automations stay.
 **A hand-off is a run of the bot's wake automation** (`maestro-server/src/handoffs.rs`,
 `docs/bots/collaboration.md`): `HandOff` records a `handoffs` row in `automations.db`, then starts
 that automation with the trigger `handoff` and the brief, who gave it and the task it is about as the
-payload. `bot_wake::as_run` gives each trigger its own rules. When the run ends,
+payload. What others wrote (the task and its thread, a session's turns, a bot's reply) goes in
+`webhook::fenced`, whose fence the text cannot close. `bot_wake::as_run` gives each trigger its own rules. When the run ends,
 `handoffs::run_ended` settles the row, once, and writes the run's last message into the task's
 thread as a note authored `bot:<id>`; `comment_task` from a bot's session is authored the same way.
 A run the usage gate starts again, or a run answering a question the first one left, carries the
 hand-off with `handoffs::follow`; a run that only waits on the user's answer has not ended it. One
-whose run died with the daemon is ended at the next start by `handoffs::settle_interrupted`.
+whose run died with the daemon is ended at the next start by `handoffs::settle_interrupted`, and one
+whose run is deleted by `handoffs::run_deleted`.
 `SetTaskBot` assigns a task to a bot: it sets `tasks.bot_id` and the bot's agent and model, and
 hands nothing off. The bot hears of the task when its run reaches Review or Done, as any task it
 owns; taking it back puts the project's agent and model back. **A bot's pipeline task is one

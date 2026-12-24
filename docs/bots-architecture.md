@@ -111,8 +111,8 @@ like a secret, and refuses past 200 lines of `MEMORY.md` unless given a topic.
 turn. A run that asked is `waiting`, takes no capacity slot, and is kept out of the idle sweep. The
 ask counts in Home's need-you number, shows on the bot's Home and in the session as an elicitation
 card, and notifies. The answer goes back as the next prompt if the session is open. Otherwise the
-automation starts again under the `answer` trigger with the question and answer quoted, or a task's
-stage restarts with them as a note.
+automation starts again under the `answer` trigger with the question and answer quoted, followed by
+what the first run was started with, or a task's stage restarts with them as a note.
 
 ### Look-around and suggestions
 
@@ -136,6 +136,8 @@ the next daemon start. The prompt holds every memory file. The session's only al
 - an empty `MEMORY.md`
 - secrets
 - a rewrite keeping less than half the lines
+
+A line written while the tidy-up ran is kept, and one removed meanwhile does not come back.
 
 Each tidy-up is recorded in `.history/` as JSON (10 kept). Undo restores the old files and keeps
 lines written since.

@@ -335,6 +335,17 @@ App:
   Both stand before the first message sent after the mention. A replayed transcript stamps its messages with
   the replay's time, so after a reload older cards gather above the first message.
 
+## Known limits
+
+- After a reload, mention cards made earlier gather above the first message, as said above. The fix
+  is to record the real send time on replayed messages (see the `ponytail:` comment in
+  `botNotes.ts`).
+- Files attached to a message that mentions a bot are dropped: only the text is handed off.
+- A mention card has no Cancel; cancelling a hand-off is on the bot's Home.
+- No test renders the composer through `AgentBottomBar` and `AgentScrollOverlays`, which forward its
+  props one by one, so a prop added to `ComposeBar` has to be threaded through both by hand.
+- Phase C's 24-hour colleague activity, waiting hand-offs and suggestions not repeated are not built.
+
 ## Open questions
 
 1. **Mention in a session: does the session's agent also get the message?** Proposed: yes, the

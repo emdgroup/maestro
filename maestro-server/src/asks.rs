@@ -268,9 +268,9 @@ pub fn reply(ask: &Ask) -> String {
 }
 
 /// What a fresh session is given when the one that asked has closed: a new run's payload, or a
-/// task's note.
-pub fn handover(ask: &Ask) -> String {
-    if ask.dismissed {
+/// task's note. `given` is what the session that asked was started with, when it was given anything.
+pub fn handover(ask: &Ask, given: Option<&str>) -> String {
+    let mut text = if ask.dismissed {
         format!(
             "An earlier session left a question, which the user dismissed:\n\n{}",
             quote(ask)
@@ -280,7 +280,14 @@ pub fn handover(ask: &Ask) -> String {
             "An earlier session left a question, and the user answered it:\n\n{}",
             quote(ask)
         )
+    };
+    if let Some(context) = &ask.context {
+        text.push_str(&format!("\n\nIt explained the question so:\n\n{context}"));
     }
+    if let Some(given) = given {
+        text.push_str(&format!("\n\nThat session was started with:\n\n{given}"));
+    }
+    text
 }
 
 /// Settle an ask and take that to the agent that asked.
@@ -344,7 +351,7 @@ pub async fn answer(
                 TaskTransition::UsageLimited,
                 TransitionGuard::Blocked,
                 None,
-                Some(requests::note(handover(&ask))),
+                Some(requests::note(handover(&ask, None))),
             ),
         )?;
         for push in pushes {
@@ -355,11 +362,12 @@ pub async fn answer(
             // A hand-off this run was doing ends here, with what the run said before it asked.
             crate::handoffs::run_ended(&store, stdout, &run).await;
         } else {
+            let given = crate::automations::payload_of(&*store.lock().await, &run.id);
             let answer_run = crate::automation_runner::start(
                 &store,
                 &run.automation_id,
                 RunTrigger::Answer,
-                Some(handover(&ask)),
+                Some(handover(&ask, given.as_deref())),
                 spawner,
             )
             .await?;
@@ -422,6 +430,10 @@ mod tests {
         assert_eq!(ask.answers, Some(vec!["Yes".to_string(), "No".to_string()]));
         assert!(!ask.dismissed);
         assert!(reply(&ask).contains("1. Ship it?\n   Answer: Yes\n2. Ship it?\n   Answer: No"));
+        let handover = handover(&ask, Some("<handoff>\nBrief:\nship 1.2\n</handoff>"));
+        assert!(handover.starts_with("An earlier session left a question"));
+        assert!(handover.contains("Release day"));
+        assert!(handover.contains("ship 1.2"), "the run knows its brief");
         assert!(settle(&conn, "/p", id, None).is_err(), "settled once");
         assert!(open_counts(&conn).unwrap().is_empty());
         assert!(list(&conn, "/p", true).unwrap().is_empty());

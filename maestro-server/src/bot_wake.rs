@@ -38,7 +38,8 @@ bot that handed it to you, so write it short and to the point, and do not post i
 
 const FOLLOW_UP_RULES: &str = "\
 The note below follows up on earlier work of yours, such as the answer to a question you left. \
-Carry on from it, and keep the turn short.";
+Carry on from it, and keep the turn short. If that work was handed to you, your last message is \
+your reply to whoever handed it over.";
 
 /// What became of a bot's task, as far as waking it goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

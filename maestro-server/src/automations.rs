@@ -1210,7 +1210,7 @@ pub fn projects_with_runs(conn: &Connection) -> Result<Vec<String>, String> {
 
 /// The runs this project's retention says to delete, counted per automation.
 ///
-/// Running and waiting runs take part in the ranking, since they are the newest, but are never
+/// Running, waiting and gated runs take part in the ranking, since they are the newest, but are never
 /// returned.
 pub fn expired_runs(
     conn: &Connection,
@@ -1234,7 +1234,7 @@ pub fn expired_runs(
                 ) AS rank
                   FROM runs WHERE project_path = ?1
              )
-              WHERE status NOT IN ('running', 'waiting')
+              WHERE status NOT IN ('running', 'waiting', 'gated')
                 AND (?2 IS NULL OR rank > ?2)
                 AND (?3 IS NULL OR started_at < ?3)",
         )

@@ -4,9 +4,9 @@
 //! Every permission request the session makes is refused but the one for `rewrite_memory`, and the
 //! gateway refuses every other Maestro tool. The rewrite is checked here before anything is written:
 //! an answer that empties the memory or keeps less than half its lines is refused, and the run
-//! fails. What it replaces is kept in the bot's `.history/`, one JSON file per tidy-up, for Undo.
+//! fails. A line written or removed while it ran stays so, whatever it answers. What it replaces is kept in the bot's `.history/`, one JSON file per tidy-up, for Undo.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 use std::time::SystemTime;
@@ -38,11 +38,16 @@ enum State {
 static SESSIONS: LazyLock<Mutex<HashMap<String, (State, String)>>> =
     LazyLock::new(Default::default);
 
-pub fn mark(session_id: &str) {
-    SESSIONS
+/// The prompt each running tidy-up was given, which holds every memory line it was shown.
+static SHOWN: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(Default::default);
+
+/// Note that the session is a tidy-up's, started with `prompt`.
+pub fn mark(session_id: &str, prompt: &str) {
+    SHOWN
         .lock()
         .unwrap()
-        .insert(session_id.to_string(), (State::Running, String::new()));
+        .insert(session_id.to_string(), prompt.to_string());
+    set(session_id, State::Running, String::new());
 }
 
 /// Whether the session is a tidy-up's.
@@ -246,14 +251,21 @@ fn valid_path(path: &str) -> bool {
 }
 
 /// Check and apply one rewrite into `home`, recording it under `run_id`. Answers with what changed.
-pub fn rewrite(home: &Path, run_id: &str, arguments: &Value) -> Result<MemoryTidy, String> {
+/// `shown` is the prompt the tidy-up was given: a line on disk that is not in it was written since
+/// and is kept, and a line of it no longer on disk was removed since and does not come back.
+pub fn rewrite(
+    home: &Path,
+    run_id: &str,
+    shown: &str,
+    arguments: &Value,
+) -> Result<MemoryTidy, String> {
     let note = arguments
         .get("note")
         .and_then(Value::as_str)
         .map(str::trim)
         .unwrap_or_default()
         .to_string();
-    let wanted: Vec<(String, String)> = arguments
+    let mut wanted: Vec<(String, String)> = arguments
         .get("files")
         .and_then(Value::as_array)
         .ok_or("`files` must be a list of {path, content}")?
@@ -289,6 +301,20 @@ pub fn rewrite(home: &Path, run_id: &str, arguments: &Value) -> Result<MemoryTid
     }
 
     let current: HashMap<String, String> = files(home).into_iter().collect();
+    let shown: HashSet<&str> = lines(shown).map(str::trim).collect();
+    let on_disk: HashSet<&str> = current
+        .values()
+        .flat_map(|text| lines(text))
+        .map(str::trim)
+        .collect();
+    for (path, text) in &mut wanted {
+        let removed = |line: &str| shown.contains(line) && !on_disk.contains(line);
+        let mut kept: Vec<&str> = text.lines().filter(|l| !removed(l.trim())).collect();
+        let since = lines(current.get(path).map_or("", String::as_str))
+            .filter(|l| !shown.contains(l.trim()) && !text.contains(*l));
+        kept.extend(since);
+        *text = kept.join("\n");
+    }
     let count = |text: &str| lines(text).count();
     let before: usize = current.values().map(|text| count(text)).sum();
     let after: usize = current
@@ -459,7 +485,9 @@ pub async fn rewrite_call(
         let home = home_of(&conn, &run.automation_id).ok_or("This tidy-up's bot is gone")?;
         (run, home)
     };
-    match rewrite(&home, &run.id, &call.arguments) {
+    let shown = SHOWN.lock().unwrap().get(&call.session_id).cloned();
+    let shown = shown.ok_or("This tidy-up has already ended")?;
+    match rewrite(&home, &run.id, &shown, &call.arguments) {
         Ok(tidy) => {
             set(&call.session_id, State::Applied, String::new());
             Ok(format!("Memory rewritten: {} lines.", delta(&tidy)))
@@ -472,7 +500,13 @@ pub async fn rewrite_call(
 }
 
 /// A tidy-up's turn ended: one that did not fail has looked at the memory as it is now.
-pub async fn finished(store: &crate::automation_runner::Store, automation_id: &str, ok: bool) {
+pub async fn finished(
+    store: &crate::automation_runner::Store,
+    session_id: &str,
+    automation_id: &str,
+    ok: bool,
+) {
+    SHOWN.lock().unwrap().remove(session_id);
     if !ok {
         return;
     }
@@ -504,23 +538,27 @@ mod tests {
     fn a_rewrite_is_checked_kept_and_undone_keeping_later_lines() {
         let dir = home();
         let home = dir.path();
+        let shown = prompt(home);
         assert!(worth_running(home));
 
         let refused = rewrite(
             home,
             "r1",
+            &shown,
             &args(json!([{ "path": "MEMORY.md", "content": "- 2026-12-04 · c · z" }])),
         );
         assert!(refused.unwrap_err().contains("keeps 1 of 4"));
         assert!(rewrite(
             home,
             "r1",
+            &shown,
             &args(json!([{ "path": "../x.md", "content": "y" }]))
         )
         .is_err());
         assert!(rewrite(
             home,
             "r1",
+            &shown,
             &args(json!([{ "path": "MEMORY.md", "content": "" }]))
         )
         .is_err());
@@ -528,6 +566,7 @@ mod tests {
         let tidy = rewrite(
             home,
             "r1",
+            &shown,
             &args(json!([
                 { "path": "MEMORY.md", "content": "- 2026-12-02 · a, twice · tidy-up\n- 2026-12-04 · c · z\nb: see memory/topic.md" },
                 { "path": "memory/topic.md", "content": "- 2026-12-03 · b · z" }
@@ -554,6 +593,33 @@ mod tests {
         assert!(!home.join("memory/topic.md").exists());
         assert!(last(home).unwrap().undone);
         assert!(undo(home).is_err());
+    }
+
+    #[test]
+    fn a_rewrite_keeps_what_changed_while_it_was_written() {
+        let dir = home();
+        let home = dir.path();
+        let shown = prompt(home);
+        // While the agent thinks: `d` is remembered and `c` forgotten.
+        std::fs::write(
+            home.join("MEMORY.md"),
+            "- 2026-12-01 · a · x\n- 2026-12-02 · a again · y\n- 2026-12-03 · b · z\n- 2026-12-05 · d · w\n",
+        )
+        .unwrap();
+        rewrite(
+            home,
+            "r1",
+            &shown,
+            &args(json!([{
+                "path": "MEMORY.md",
+                "content": "- 2026-12-02 · a, twice · tidy-up\n- 2026-12-03 · b · z\n- 2026-12-04 · c · z"
+            }])),
+        )
+        .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(home.join("MEMORY.md")).unwrap(),
+            "- 2026-12-02 · a, twice · tidy-up\n- 2026-12-03 · b · z\n- 2026-12-05 · d · w\n"
+        );
     }
 
     #[test]

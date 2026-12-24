@@ -130,7 +130,10 @@ pub async fn answer(
                     let stdout = Arc::clone(stdout);
                     tokio::spawn(async move {
                         let response = match discard_run(&store, &run).await {
-                            Ok(()) => ServerResponse::DeleteAutomationRunOk,
+                            Ok(()) => {
+                                crate::handoffs::run_deleted(&store, &stdout, &run.id).await;
+                                ServerResponse::DeleteAutomationRunOk
+                            }
                             Err(e) => error_response(e),
                         };
                         reply(&stdout, &response).await;
@@ -602,7 +605,7 @@ async fn launch(
         crate::look_around::mark(&session_id);
     }
     if tidy {
-        crate::memory_tidy::mark(&session_id);
+        crate::memory_tidy::mark(&session_id, &automation.prompt);
     }
 
     tokio::spawn(async move {
@@ -848,7 +851,7 @@ pub async fn finish_for_session(
     }
     if crate::memory_tidy::is(&session_id) {
         let succeeded = matches!(status, AutomationRunStatus::Succeeded);
-        crate::memory_tidy::finished(store, &run.automation_id, succeeded).await;
+        crate::memory_tidy::finished(store, &session_id, &run.automation_id, succeeded).await;
     }
     if let Some(until) = limited_until {
         let again = {
