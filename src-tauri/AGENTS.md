@@ -13,12 +13,11 @@ described in `maestro-server/AGENTS.md`, beside the daemon half.
 - Be careful with operations like indexing which may panic if the indexes are out of bounds.
 - Never silently discard errors with `let _ =` on fallible operations. Always handle errors appropriately:
   - Propagate errors with `?` when the calling function should handle them
-  - Use `.log_err()` or similar when you need to ignore errors but want visibility
+  - Log with `log::warn!` when you need to ignore errors but want visibility
   - Use explicit error handling with `match` or `if let Err(...)` when you need custom logic
   - Example: avoid `let _ = client.request(...).await?;` - use `client.request(...).await?;` instead
 - When implementing async operations that may fail, ensure errors propagate to the UI layer so users get meaningful feedback.
 - For new modules, prefer flat files (`src/some_module.rs`) over `src/some_module/mod.rs`. Existing `mod.rs` files are legacy — don't add new ones.
-- When creating new crates, prefer specifying the library root path in `Cargo.toml` using `[lib] path = "...rs"` instead of the default `lib.rs`, to maintain consistent and descriptive naming (e.g., `gpui.rs` or `main.rs`).
 - Avoid creative additions unless explicitly requested
 - Use full words for variable names (no abbreviations like "q" for "queue")
 - Use variable shadowing to scope clones in async contexts for clarity, minimizing the lifetime of borrowed references.
@@ -63,12 +62,12 @@ Tables: `projects`, `tasks`, `task_relationships`, `task_instructions`, `task_at
 The app reads and writes `projects`, `settings`, the three connection tables, `known_hosts`,
 `templates` and the shared rows of `prompts`. It reads `connection_settings` only to carry a
 connection's agent limit into its daemon once (see "The daemon drives the task pipeline" in
-`maestro-server/AGENTS.md`). The rest are no longer read or written: tasks and everything hanging
+`maestro-server/AGENTS.md`). The rest hold only what earlier builds wrote: tasks and everything hanging
 off them are the daemon's (see "Tasks live in the daemon" there), and a session's name is on the
-daemon's row for it (see "The resident maestro-server" there). Those tables stay where they are,
-holding what earlier builds wrote, until phase 4 of `docs/daemon-store-plan.md` imports their rows
-into the daemon and drops them. Outside `core/schema.rs` no app code touches them, and nothing new
-should.
+daemon's row for it (see "The resident maestro-server" there). `project/import.rs` sends a
+project's rows to the daemon once, on the first open after the upgrade, and is the only code outside
+`core/schema.rs` that may touch those tables. A later migration drops them (phase 4 of
+`docs/daemon-store-plan.md`).
 
 **SSH host keys are trusted on first use.** `known_hosts` holds one pinned key per `(host, port)`,
 written after the first connect that authenticates. A later handshake presenting another key is
@@ -184,7 +183,6 @@ to match upstream's example, which is a throwaway test app.
 Each project has a `.maestro/` folder in its root with:
 
 - `settings.json` — `ProjectConfig` (non-sensitive project settings)
-- `bin/` — bundled `maestro-server` binary for that project
 - `attachments/` — agent file attachments, and under `attachments/tasks/<task_id>/` the copies of
   a task's attachments
 

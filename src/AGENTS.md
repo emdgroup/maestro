@@ -5,7 +5,7 @@ Notes for working in this directory. The repository-wide rules are in the root `
 
 ## View Rendering
 
-`App.tsx` renders the four main views (`KanbanView`, `AgentsView`, `WorktreesView`, `SettingsView`) as lazily-loaded modules using `React.lazy()`. Only the active view is visible; tab transitions animate using `framer-motion`'s `useAnimationControls`. `navigationStore` drives `activeTab` and `slideDirection`.
+`App.tsx` renders the four main views (`KanbanView`, `AgentsView`, `WorktreesView`, `CollectionsView`) as lazily-loaded modules using `React.lazy()`. Settings is a dialog (`SettingsDialog`), and `HomeView` shows while no project is open. Only the active view is visible; tab transitions animate using `framer-motion`'s `useAnimationControls`. `navigationStore` drives `activeTab` and `slideDirection`.
 
 `KanbanView` renders either `<TaskDetailScreen>` (when `activeTaskId` is set) or the board + action bar. The `BoardView` inside renders all five columns. `KanbanView` also owns the review dialog, which shows `TaskReviewPanel` for the task in `boardStore.reviewPanelTaskId`.
 
@@ -57,7 +57,7 @@ and `connectionChannelId` (`ssh-3`) in the backend's event channel names.
 
 ## base-ui Component Pitfall
 
-Tabs and Popover in `src/components/ui/` are from `@base-ui-components/react`, **not Radix UI**. The base-ui `Trigger` component has no `asChild` prop. To render a custom element as a trigger, use `buttonVariants()` directly on the element instead:
+Tabs and Popover in `src/components/ui/` are from `@base-ui/react`, **not Radix UI**. The base-ui `Trigger` component has no `asChild` prop. To render a custom element as a trigger, use `buttonVariants()` directly on the element instead:
 
 ```tsx
 // WRONG — asChild does not exist on base-ui Trigger
@@ -92,7 +92,7 @@ cannot be discovered once its session is gone, and `DiscoveredAgent` does not ca
 without it draws no button rather than one that fails.
 
 **A finished run is read, not joined.** `runs.result` is the agent's last block of text, what it wrote
-after its final tool call, followed per session by `helpers::note_session_update` and handed over
+after its final tool call, followed per session by `turn::note_update` and handed over
 with the turn end, capped at 64 KB. Clicking a finished run opens `RunDialog` with that result (or the
 failure reason), and Open session is only in there. A run still going carries Join, or Answer when
 it waits on the user, instead.
@@ -108,7 +108,7 @@ window opens and not before.
 A surface is an HTML document the agent writes, rendered in
 `<iframe srcdoc sandbox="allow-scripts">` — opaque origin, no `allow-same-origin`, ever. That is
 the whole trust boundary: `withGlobalTauri` puts `invoke` on the app origin with no per-command
-permissions, so agent script on that origin could call all 250 commands.
+permissions, so agent script on that origin could call every command.
 
 `src/components/execution/activity/canvas/canvas-frame.ts` builds everything Maestro prepends —
 `<base href="about:blank">` (a srcdoc frame inherits the _parent's_ base URL, so without this

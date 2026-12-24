@@ -88,17 +88,17 @@ fixed. `src/types/bindings.ts` is on that list for the same reason: a generator 
 - **State Management**: Zustand with Immer middleware
 - **UI Components**: shadcn/ui components
 - **Data Fetching**: TanStack Query for all IPC operations (100+ hooks co-located in service files)
-- **Type Safety**: ts-rs + tauri-specta for Rust → TypeScript type generation
+- **Type Safety**: specta + tauri-specta for Rust → TypeScript type generation
 
 ### Code Structure
 
 **Frontend (`src/`):**
 
-- `views/` — top-level route views (KanbanView, AgentsView, WorktreesView, SettingsView, HomeView)
+- `views/` — top-level route views (KanbanView, AgentsView, WorktreesView, CollectionsView, HomeView, UsageView, and SettingsDialog)
 - `components/` — reusable UI components organized by domain (kanban/, execution/, common/, layout/, settings/, ui/)
 - `services/` — IPC service layer with co-located TanStack Query hooks (task.service, worktree.service, execution.service, project.service, connection.service, settings.service, integration.service, integration-lookup.service, acp-auth.service, canvas.service)
 - `store/` — Zustand stores (boardStore, configStore, navigationStore, projectStore, reviewStore, sessionActivityStore, shortcutStore)
-- `contexts/` — React contexts (KanbanContext)
+- `contexts/` — React contexts (KanbanContext, BoardActionsContext)
 - `providers/` — Provider components (QueryProvider, ThemeProvider)
 - `utils/` — hooks/ (useExecuteTask, useKeyboardNavigation, usePathNavigation, etc.; not TanStack Query — those live in services/), helpers/, constants/
 
@@ -109,7 +109,7 @@ handlers (`handlers.rs` or `*_handlers.rs`), models (`models.rs` or `*_models.rs
 and logic, so a feature touches one directory rather than three.
 
 - `core/` — cross-cutting foundations: `schema.rs` (SQLite schema + migration), `connection.rs` (incl. `get_project_with_git_conn()`), `project_storage.rs`, `AppState`
-- `project/` — project CRUD, handlers, models, `git_ops.rs`, `lock.rs` (asks the connection's daemon for the project lock, and for takeovers), `session_state.rs`, `prime.rs`
+- `project/` — project CRUD, handlers, models, `git_ops.rs`, `lock.rs` (asks the connection's daemon for the project lock, and for takeovers), `prime.rs`, `import.rs` (moves what earlier builds stored in the app into the daemon)
 - `task/` — task commands, each one round trip to the daemon that stores the task (see "Tasks live in the daemon" in `maestro-server/AGENTS.md`), the app's models converted from the protocol rows, `attachments.rs`, `ops.rs`
 - `git/` — worktree lifecycle/query/staging, `merge.rs`, `review.rs`, worktree, diff and review models, `remote.rs` (remotes and branches). The git work runs here; the worktree and review rows are the daemon's
 - `acp/` — ACP session management: `manager.rs`, `registry.rs`, `transport*.rs`, `reader_task.rs`, `deploy.rs`, `replay.rs`, `host_tools.rs`, and session/prompt/discovery/file/meta/auth handlers
@@ -120,7 +120,7 @@ and logic, so a feature touches one directory rather than three.
 
 **maestro-server (`maestro-server/src/`):**
 
-Separate binary (must be on PATH). Acts as ACP intermediary between Tauri and AI agents. Communicates with Tauri via JSON-framed messages on stdin/stdout. Key files: `main.rs` (entry), `dispatch.rs` (message routing), `session/` (`handlers.rs` ACP session lifecycle, `connection.rs`, `command_loop.rs`), `sessions.rs` (session types), `agent/` (`spawn.rs` subprocess spawn, `detection.rs` agent discovery, `registry.rs` agent registry), `agent_restart.rs`, `terminal.rs` (terminal I/O), `file_ops.rs` (file operations), `mcp_gateway.rs` + `mcp_stdio.rs` (Maestro's own MCP server, see
+Separate binary, run as a resident daemon and downloaded by `acp/deploy.rs`. Acts as ACP intermediary between Tauri and AI agents. Communicates with Tauri via JSON-framed messages on stdin/stdout. Key files: `main.rs` (entry), `dispatch.rs` (message routing), `session/` (`handlers.rs` ACP session lifecycle, `connection.rs`, `command_loop.rs`), `sessions.rs` (session types), `agent/` (`spawn.rs` subprocess spawn, `detection.rs` agent discovery, `registry.rs` agent registry), `agent_restart.rs`, `terminal.rs` (terminal I/O), `file_ops.rs` (file operations), `mcp_gateway.rs` + `mcp_stdio.rs` (Maestro's own MCP server, see
 `maestro-server/AGENTS.md`), `tool_check.rs`, and the task pipeline: `scheduler.rs`, `task_runner.rs`, `task_turn.rs`, `session/task_gate.rs`, `task_restart.rs`, `pipeline_settings.rs` (see "The daemon drives the task pipeline" in `maestro-server/AGENTS.md`).
 
 **maestro-protocol (`maestro-protocol/src/`):**
@@ -163,9 +163,9 @@ All IPC uses TanStack Query — components never call `invoke()` directly. The p
 Component → TanStack Query hook → service function (invoke()) → Rust #[tauri::command]
 ```
 
-Service functions in `src/services/` wrap `invoke()` and export TanStack Query hooks directly (useQuery/useMutation co-located with the invoke call). `src/utils/hooks/` contains non-query custom hooks (keyboard nav, path nav, etc.). Rust handlers marked `#[tauri::command]` live in the file of their owning domain module (e.g. `task/crud.rs`, `git/review.rs`, `acp/session_handlers.rs`), and `lib.rs` registers each by its full path (`crate::task::crud::create_task`) via `tauri-specta`'s `collect_commands![]` (currently 254 commands). Name the defining module there, not a re-export: the macro resolves hidden items `#[tauri::command]` generates beside the function, and a named re-export leaves them behind. Import models from their owning domain module too; there is no `crate::models` shim.
+Service functions in `src/services/` wrap `invoke()` and export TanStack Query hooks directly (useQuery/useMutation co-located with the invoke call). `src/utils/hooks/` contains non-query custom hooks (keyboard nav, path nav, etc.). Rust handlers marked `#[tauri::command]` live in the file of their owning domain module (e.g. `task/crud.rs`, `git/review.rs`, `acp/session_handlers.rs`), and `lib.rs` registers each by its full path (`crate::task::crud::create_task`) via `tauri-specta`'s `collect_commands![]`. Name the defining module there, not a re-export: the macro resolves hidden items `#[tauri::command]` generates beside the function, and a named re-export leaves them behind. Import models from their owning domain module too; there is no `crate::models` shim.
 
-`src/types/bindings.ts` is fully generated — do not edit manually. It exports both TypeScript types (all Rust model structs/enums annotated with `#[derive(TS)]`) and a `commands` const object (typed wrappers for every registered IPC command). Import types with `import type { Task } from "@/types/bindings"`.
+`src/types/bindings.ts` is fully generated — do not edit manually. It exports both TypeScript types (all Rust model structs/enums that derive `specta::Type`) and a `commands` const object (typed wrappers for every registered IPC command). Import types with `import type { Task } from "@/types/bindings"`.
 
 ## Key Patterns
 
@@ -179,7 +179,7 @@ Service functions in `src/services/` wrap `invoke()` and export TanStack Query h
 
 - Rust functions return `Result<T, String>` for IPC commands (there is no shared error type)
 - DB errors mapped to strings for Tauri serialization
-- Frontend shows errors in console (consider user-facing error UI)
+- Frontend shows errors to the user as `sonner` toasts (`toast.error`)
 
 ### Type Generation Workflow
 
@@ -246,7 +246,7 @@ flattens the wire's nested token counts.
 - `tauri.conf.json` - Tauri config (window size, bundle, build commands)
 - `vite.config.ts` - Vite config (port 5173, HMR port 5174 for remote dev)
 - `tsconfig.json` - TypeScript strict mode
-- `Cargo.toml` - Rust deps and ts-rs export config
+- `Cargo.toml` - Rust deps
 
 ## Important Notes
 
@@ -258,8 +258,8 @@ flattens the wire's nested token counts.
 - Two-phase startup: settings load → project selection → main UI
 - Foreign keys ensure referential integrity (CASCADE on delete)
 - All IPC commands use `Arc<AppState>` for thread-safe DB access
-- ACP sessions require `maestro-server` binary on PATH; absence surfaces as "maestro-server not found" in UI
-- Projects have three connection types: local, SSH (via `ssh_connections`), WSL (via `wsl_connections`)
+- ACP sessions require the `maestro-server` binary. `acp/deploy.rs` downloads it, to `bin/` in the app data directory for a local connection and `~/.local/bin/` for the others; absence surfaces as "maestro-server not found" in UI
+- Projects have four connection types: local, SSH (via `ssh_connections`), WSL (via `wsl_connections`), Docker (via `docker_connections`)
 - Handlers needing both a `Project` and `GitConnection` use `get_project_with_git_conn()` from `core/connection.rs`
 - `AcpState` manages: active sessions, discovery cache, connection servers, agent cache, session pool, deploy locks, restorable sessions
 
