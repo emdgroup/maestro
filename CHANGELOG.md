@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.2.0](https://github.com/emdgroup/maestro/compare/v1.1.0...v1.2.0) (2026-12-24)
+
+
+### Features
+
+* **agents:** set up an agent in one bar ([#729](https://github.com/emdgroup/maestro/issues/729)) ([f8b998f](https://github.com/emdgroup/maestro/commit/f8b998f689c1bd1ee3344ccb09e76e48b4e0c92f))
+
+
+### Bug Fixes
+
+* **canvas:** send the current theme to canvases, not the previous one ([#728](https://github.com/emdgroup/maestro/issues/728)) ([173c4aa](https://github.com/emdgroup/maestro/commit/173c4aaf18622ed05a59e379ffb870488be7448f))
+* **execution:** stop bold terminal text mixing two fonts ([#725](https://github.com/emdgroup/maestro/issues/725)) ([5d4930a](https://github.com/emdgroup/maestro/commit/5d4930ad9496651817ca1da7cf7e143520accd18))
+* keep development builds off the installed app's data ([#723](https://github.com/emdgroup/maestro/issues/723)) ([242ab05](https://github.com/emdgroup/maestro/commit/242ab05e65ca5699aa01087e28f0ade0add057c8))
+* reset connection health and dialog state when their subject changes ([#730](https://github.com/emdgroup/maestro/issues/730)) ([7330b9b](https://github.com/emdgroup/maestro/commit/7330b9b4f718a61b8dcddc44d3d9205f8c71ada0))
+
 ## [1.1.0](https://github.com/emdgroup/maestro/compare/v1.0.1...v1.1.0) (2026-12-23)
 
 
