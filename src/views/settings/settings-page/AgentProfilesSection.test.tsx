@@ -15,9 +15,14 @@ const save = vi.hoisted(() => vi.fn());
 const probe = vi.hoisted(() => ({
   current: {
     data: { models: [], modes: [], effort: null } as {
-      models: Array<{ model_id: string; name: string }>;
+      models: Array<{ model_id: string; name: string; description?: string }>;
+      default_model_id?: string;
       modes: Array<{ mode_id: string; name: string }>;
-      effort: { option_id: string; values: Array<{ value: string; name: string }> } | null;
+      effort: {
+        option_id: string;
+        values: Array<{ value: string; name: string }>;
+        default_value?: string;
+      } | null;
     },
     isLoading: false,
     // The three states are not derivable from each other, which is the point: a query whose key
@@ -27,6 +32,7 @@ const probe = vi.hoisted(() => ({
     isError: false,
   },
 }));
+const askAgain = vi.hoisted(() => vi.fn());
 
 vi.mock("@/services/project.service", () => ({
   useAgentProfilesQuery: () => ({ data: stored.current }),
@@ -49,7 +55,7 @@ vi.mock("@/services/execution.service", () => ({
     enabled: boolean,
   ) => {
     probeArgs({ agentId, cwd, projectId, connection, modelId, enabled });
-    return probe.current;
+    return { ...probe.current, refetch: askAgain };
   },
 }));
 
@@ -86,6 +92,12 @@ async function renderOpen(name = "Coder") {
 /** Opens a stage of the workflow row, by the name it has there. */
 async function openStage(stage: string) {
   await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${stage}:`) }));
+}
+
+/** Picks another agent for the Coder profile. */
+async function switchAgent(name: string) {
+  await userEvent.click(screen.getByRole("combobox", { name: "Agent for Coder" }));
+  await userEvent.click(await screen.findByRole("option", { name }));
 }
 
 /** The document handed to the most recent write. */
@@ -320,7 +332,7 @@ describe("AgentProfilesSection", () => {
    * The field must never show a selection the agent does not have. Keeping one and labelling it
    * `(not offered)` read as a choice that had been made, and was not: the spawn path drops a value
    * the agent rejects with a console warning, so the profile said one thing and the run did
-   * another. Clearing it to "agent default" is what the run would do anyway.
+   * another. Clearing it to "Agent's default" is what the run would do anyway.
    */
   it("clears a stored model the agent does not offer", async () => {
     stored.current = oneCoder("gpt-5-codex");
@@ -334,7 +346,7 @@ describe("AgentProfilesSection", () => {
     await renderOpen();
 
     expect(screen.getByRole("combobox", { name: "Model for Coder" })).toHaveTextContent(
-      "agent default",
+      "Agent's default",
     );
     // And it lands on disk: a value only cleared on screen would come back on the next visit.
     expect(lastSaved().profiles![0]!.model).toBeNull();
@@ -373,7 +385,7 @@ describe("AgentProfilesSection", () => {
     expect(save).not.toHaveBeenCalled();
     // All three go on showing what is stored while the asking happens — the labels are covered by
     // their own tests below; this one is only about not writing.
-    expect(screen.getByRole("combobox", { name: "Effort for Coder" })).toHaveTextContent("high");
+    expect(screen.getByLabelText(/^Effort for Coder/)).toHaveTextContent("high");
   });
 
   /**
@@ -407,10 +419,8 @@ describe("AgentProfilesSection", () => {
 
     // Still the display name, not the raw id and not a spinner message.
     expect(screen.getByRole("combobox", { name: "Model for Coder" })).toHaveTextContent("Opus 4.7");
-    // Effort is the field that genuinely does not know yet — it is per-model, so it says so.
-    expect(screen.getByRole("combobox", { name: "Effort for Coder" })).toHaveTextContent(
-      "asking the agent…",
-    );
+    // Effort is the field that genuinely does not know yet — it is per-model, so it claims nothing.
+    expect(screen.queryByRole("button", { name: /^Effort for Coder/ })).not.toBeInTheDocument();
   });
 
   /**
@@ -434,8 +444,7 @@ describe("AgentProfilesSection", () => {
 
     await renderOpen();
     const before = save.mock.calls.length;
-    await userEvent.click(screen.getByRole("combobox", { name: "Claude" }));
-    await userEvent.click(screen.getByRole("option", { name: "Codex" }));
+    await switchAgent("Codex");
 
     // The agent change itself, in one patch — no render in between where the new agent is paired
     // with the old agent's model, which is the state that produced the SetModel error.
@@ -454,12 +463,70 @@ describe("AgentProfilesSection", () => {
     expect(settled.permission_mode).toBe("auto");
     expect(settled.model).toBeNull();
     expect(settled.effort).toBeNull();
+
+    // Trying another agent must not cost what was set up for the first one.
+    await switchAgent("Claude");
+    expect(lastSaved().profiles![0]!).toMatchObject({
+      agent_id: "claude-acp",
+      model: "opus",
+      permission_mode: "auto",
+      effort: "high",
+    });
+  });
+
+  /** "Agent's default" alone made the user guess what they were getting, and the agent does say. */
+  it("names what the agent's defaults are, and stores nothing for them", async () => {
+    stored.current = oneCoder(null);
+    probe.current = {
+      data: {
+        models: [
+          { model_id: "opus", name: "Opus" },
+          { model_id: "sonnet", name: "Sonnet" },
+        ],
+        default_model_id: "sonnet",
+        modes: [],
+        effort: {
+          option_id: "reasoningEffort",
+          values: [
+            { value: "low", name: "Low" },
+            { value: "high", name: "High" },
+          ],
+          default_value: "high",
+        },
+      },
+      isLoading: false,
+      isSuccess: true,
+      isError: false,
+    };
+
+    await renderOpen();
+
+    expect(screen.getByRole("combobox", { name: "Model for Coder" })).toHaveTextContent(
+      "SonnetDefault",
+    );
+    const effort = screen.getByRole("button", { name: /^Effort for Coder/ });
+    expect(effort).toHaveTextContent("High");
+    expect(save).not.toHaveBeenCalled();
+
+    await userEvent.click(effort);
+    const slider = await screen.findByRole("slider", { name: "Effort" });
+    expect(slider).toHaveAttribute("aria-valuetext", "High");
+    expect(screen.queryByRole("button", { name: "Use the agent's default" })).toBeNull();
+
+    slider.focus();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(lastSaved().profiles![0]!.effort).toBe("low");
+    expect(effort).toHaveTextContent("Low");
+
+    await userEvent.click(screen.getByRole("button", { name: "Use the agent's default" }));
+    expect(lastSaved().profiles![0]!.effort).toBeNull();
+    expect(effort).toHaveTextContent("High");
   });
 
   /**
    * A query whose key has just changed is neither loading nor answered for a render or two, and
    * `!isLoading` counted that gap as "the agent offers nothing" — so picking a model cleared it
-   * back to "agent default" on the very next render. The resets wait for a settled state, not for
+   * back to "Agent's default" on the very next render. The resets wait for a settled state, not for
    * the absence of a loading one.
    */
   it("keeps a model the user just picked while the re-probe has not answered", async () => {
@@ -480,7 +547,7 @@ describe("AgentProfilesSection", () => {
   /**
    * The dropdown has to stay usable across the re-probe its own selection set off. Disabling it
    * mid-interaction had base-ui tear down the open popup and report the value as cleared, which is
-   * what made a freshly picked model snap back to "agent default". The list it offers cannot go
+   * what made a freshly picked model snap back to "Agent's default". The list it offers cannot go
    * stale — models are a property of the agent, not of the model in use.
    */
   it("stays selectable while re-probing, off the list it already has", async () => {
@@ -513,7 +580,7 @@ describe("AgentProfilesSection", () => {
 
     await userEvent.click(trigger);
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
-      "agent default",
+      "Agent's default",
       "Opus 4.7",
       "Sonnet 4.6",
     ]);
@@ -526,9 +593,7 @@ describe("AgentProfilesSection", () => {
 
     await renderOpen();
 
-    expect(screen.getByRole("combobox", { name: "Model for Coder" })).toHaveTextContent(
-      "asking the agent…",
-    );
+    expect(screen.getByText("Asking Claude…")).toBeInTheDocument();
   });
 
   /**
@@ -573,9 +638,8 @@ describe("AgentProfilesSection", () => {
 
     await renderOpen();
 
-    expect(screen.getByRole("combobox", { name: "Model for Coder" })).toHaveTextContent(
-      "agent default (could not ask)",
-    );
+    await userEvent.click(screen.getByRole("button", { name: "No answer. Ask again" }));
+    expect(askAgain).toHaveBeenCalled();
   });
 
   /**
@@ -725,18 +789,17 @@ describe("AgentProfilesSection", () => {
   });
 
   /**
-   * Nothing to choose from is not the same as a choice not yet made. An enabled dropdown here
-   * would open onto one dead option, and the mode is genuinely the agent's own.
+   * Nothing to choose from is not the same as a choice not yet made, and the mode is genuinely the
+   * agent's own, so there is no control for it.
    */
-  it("disables the dropdown when the agent offers no modes", async () => {
+  it("leaves the mode out when the agent offers none", async () => {
     stored.current = oneCoder(null);
 
     await renderOpen();
 
-    expect(screen.getByRole("combobox", { name: "Permission mode for Coder" })).toBeDisabled();
     expect(
-      screen.getByText("No permission mode available, the agent will use its own default."),
-    ).toBeInTheDocument();
+      screen.queryByRole("combobox", { name: "Permission mode for Coder" }),
+    ).not.toBeInTheDocument();
     expect(save).not.toHaveBeenCalled();
   });
 
@@ -765,7 +828,7 @@ describe("AgentProfilesSection", () => {
 
     await renderOpen();
 
-    expect(screen.getByRole("combobox", { name: "Effort for Coder" })).toHaveTextContent("High");
+    expect(screen.getByRole("button", { name: /^Effort for Coder/ })).toHaveTextContent("High");
   });
 
   /**
@@ -788,21 +851,15 @@ describe("AgentProfilesSection", () => {
 
     await renderOpen();
 
-    expect(screen.getByRole("combobox", { name: "Effort for Coder" })).toHaveTextContent(
-      "agent default",
-    );
+    expect(screen.getByRole("button", { name: /^Effort for Coder/ })).toHaveTextContent("Default");
     expect(lastSaved().profiles![0]!.effort).toBeNull();
   });
 
   /**
-   * Most models expose no effort at all, which is why the field says so rather than offering an
-   * empty list — and why it must not fill anything in, unlike the mode beside it.
-   *
-   * It names the model rather than the agent because that is what decides it: the probe runs
-   * against the profile's own model, so "this agent has none" was both wrong and unactionable —
-   * the fix is to pick a different model, not a different agent.
+   * Most models expose no effort at all, so it is left out rather than offered as an empty list,
+   * and nothing is filled in for it, unlike the mode beside it.
    */
-  it("disables the dropdown and names the model when it exposes no effort", async () => {
+  it("leaves the effort out when the model has no levels", async () => {
     stored.current = oneCoder("opus");
     probe.current = {
       data: { models: [{ model_id: "opus", name: "Opus" }], modes: [], effort: null },
@@ -813,20 +870,8 @@ describe("AgentProfilesSection", () => {
 
     await renderOpen();
 
-    expect(screen.getByRole("combobox", { name: "Effort for Coder" })).toBeDisabled();
-    expect(screen.getByText("Opus exposes no effort setting.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Effort for Coder/ })).not.toBeInTheDocument();
     expect(save).not.toHaveBeenCalled();
-  });
-
-  /** With no model chosen the probe ran against whichever one the agent opens on, so say that. */
-  it("names the agent's default model when no model is chosen", async () => {
-    stored.current = oneCoder(null);
-
-    await renderOpen();
-
-    expect(
-      screen.getByText("This agent's default model exposes no effort setting."),
-    ).toBeInTheDocument();
   });
 
   /**

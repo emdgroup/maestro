@@ -14,9 +14,8 @@ app ──spawns child──▶ maestro-server attach ──TCP loopback + token
                       (dies with the app)                             (resident)
 ```
 
-This is why agent sessions survive the window closing, and why the four transport functions in
-`transport_setup.rs` did not change shape to get it: the relay speaks the same framed stdio the
-server always did. `attach` starts the daemon when none is running, so no caller has to know
+This is why agent sessions survive the window closing. The relay speaks framed stdio, so the four
+transport functions in `transport_setup.rs` treat it as a plain child process. `attach` starts the daemon when none is running, so no caller has to know
 whether one is.
 
 **The lock, not the runtime file, says whether a daemon is alive.** `<dir>/lock` is held open for
@@ -46,9 +45,8 @@ Deploy replaces the binary before `attach` decides anything: `rm` on Unix, where
 keeps its inode, and a rename to `.old` on native Windows, which refuses to delete a running
 executable but allows renaming one.
 
-`ClientSink` (`maestro-server/src/client_sink.rs`) is what made this possible without touching a
-dozen signatures: every response leaves through `helpers::send_response`, so swapping the
-destination is one indirection. A write with no client attached succeeds and drops the bytes —
+Every response leaves through `helpers::send_response` and `ClientSink`
+(`maestro-server/src/client_sink.rs`), which picks the destination. A write with no client attached succeeds and drops the bytes —
 nobody watching is the normal state of a daemon between app runs, not an error.
 
 **Every window attaches at once.** Each window numbers its own requests from 1, so an id says
@@ -263,9 +261,8 @@ would look empty.
 ## The daemon drives the task pipeline
 
 A task goes from the queue to its coder, its reviewer and back with every window closed, the way an
-automation already runs. That is the reason the driver had to move: while the app classified each
-turn and started the next stage, closing the window stopped every task where it stood. Five files
-in `maestro-server/src/` carry it. `scheduler.rs` drains a project's queue and hands every stage
+automation already runs. The driver is in the daemon for that reason: in the app, closing the window
+would stop every task where it stood. These files in `maestro-server/src/` carry it. `scheduler.rs` drains a project's queue and hands every stage
 over. `task_runner.rs` starts one stage (`StartTask`): the planner first where the project has one,
 capacity, the agent, the claim, the worktree from `worktree.rs`'s `prepare_task_workspace`, the
 spawn, the stage's profile from `profiles.rs` (which profile a role resolves to, whether it is
@@ -276,9 +273,8 @@ and the session it supersedes closed. `task_turn.rs` reads a turn's end. `sessio
 settles a task session's prompts. `task_restart.rs` is the startup pass. `pipeline_settings.rs`
 holds capacity, auto mode and holds.
 
-**There is one driver, and it is the daemon.** The app's drivers, `useQueueDrain`,
-`useAgentPipeline`, `useAutoResume`, its turn-end resolver and its auto-approve, went in the same
-change that the daemon's arrived, because two drivers both start the next stage. Execute and the
+**There is one driver, and it is the daemon.** Never add one to the app, because two drivers both
+start the next stage. Execute and the
 gates call `start_task`, which is one `StartTask` round trip, and the session reaches every window
 as `TaskSessionStarted`, adopted like an automation's. A hand-off is never started by the side that
 wrote it: every write that can leave a task `Waiting` on an agent (a turn end, a send to review, a
@@ -384,8 +380,7 @@ off. The sweep never closes a waiting session, so its agent stays alive until th
 An automation is a prompt, an agent and a workspace, run on a schedule or on demand. **None of it
 is stored or driven app-side.** `maestro-server/src/automations.rs` owns `automations.db` next to
 the daemon's lock, holding every project on that machine; `automation_runner.rs` is the clock. The
-app is a client: `project/automations.rs` is five commands that are each one round trip, and
-`.maestro/automations.json` is gone.
+app is a client: the commands in `project/automations.rs` are round trips to the daemon.
 
 That split is forced by the premise. A schedule has to fire for a project no window has open, so
 the store cannot be something an open project brings with it, and for an SSH, WSL or container
@@ -498,8 +493,8 @@ copies into an agent: title, body, tags, a favorite flag. A project's collection
 (`maestro-server/src/prompt_store.rs`), so every app opening the project sees it. The **shared**
 collection is the app's `prompts` table, `project_id IS NULL`, read by `src-tauri/src/prompts.rs`,
 because a shared prompt belongs to no project and has to be listed in every one this app opens.
-Rows with a `project_id` are earlier builds' project prompts, unread until the phase 4 import; the
-v31 migration kept the star each one had in its own project for that import to carry. Moving a
+Rows with a `project_id` are earlier builds' project prompts, read only by `project/import.rs`, which
+sends them to the daemon with their stars. Moving a
 prompt between the two is a copy into the other store, unstarred, with no link back, and nothing
 syncs them. Favorite is a column on each row in both, one star per prompt rather than per project,
 and favoriting goes through its own command so it leaves `updated_at`, and the list order, alone.
@@ -551,7 +546,8 @@ nowhere else — including in a repository with no remote — kept.
 `runs.worktree_path` is a live pointer, cleared on removal, so a value in it means a directory
 somebody still has to deal with. `runs.worktree_kept` is why. `is_maestro_created_worktree` (`maestro_protocol::worktree_names`, where every worktree and branch name is built) does not
 match this naming, which is deliberate: the app's zombie sweep must not reap a worktree the daemon
-owns. The app adopts a `worktrees` row for each one in `adopt_automation_worktrees`, so a kept
+owns. The daemon writes a `worktrees` row for each one (`task_store::worktrees::adopt`, called from
+`automation_runner.rs`), so a kept
 workspace appears on the Workspaces screen like any other; `list_worktrees_with_status` prunes that
 row on its own once the directory is gone.
 
@@ -739,13 +735,16 @@ back whatever that surface's frame has failed to load or run since the last call
 sees its own surface, so this is the only way a blocked asset or a thrown exception reaches it.
 They arrive on the **next** call by necessity — the frame has not rendered this one yet.
 
-**Adding a tool** is two edits: an entry in `assets/mcp-tools.json` and an arm in
-`host_tools::handle`, or in `mcp_gateway/task_tools.rs` for a task tool. The entry's `description` is the _only_ documentation the agent gets — it
+**Adding a tool** takes an entry in `assets/mcp-tools.json` and an arm where it is answered. A tool
+the host answers needs an arm in `host_tools::handle`. One the gateway answers needs its name in
+`TASK_TOOLS` or `PROMPT_TOOLS`, which route the call, and an arm in `task_tools.rs`, `loop_tools.rs` or
+`prompt_tools.rs` under `mcp_gateway/`; a loop tool also needs its name in the arm of `task_tools.rs`
+that forwards to `loop_tool`. The entry's `description` is the _only_ documentation the agent gets — it
 carries what the skill prose used to — so it is prose, not a label, and belongs in that asset
 rather than in Rust for the same reason `registry.json` does. `build_tools` loads it and does
 nothing else.
 
-A tool added to the manifest without a matching arm in `host_tools::handle` is worse than a
+A tool added to the manifest without a matching arm is worse than a
 missing tool: the agent is told it exists, calls it, and gets `unknown Maestro tool` after a full
 round trip.
 

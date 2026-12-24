@@ -103,6 +103,19 @@ async function hostFetch(
   }
 }
 
+/** The app's colours as painted on the root element right now, for the frame's `#__mt__`. */
+function readThemeCss(): string {
+  const root = document.documentElement;
+  const computed = getComputedStyle(root);
+  const vars = THEME_VARS.map((name) => `${name}:${computed.getPropertyValue(name).trim()}`).join(
+    ";",
+  );
+  return (
+    `:root{color-scheme:${root.classList.contains("dark") ? "dark" : "light"};${vars}}` +
+    `body{background:var(--background);color:var(--foreground);font-family:var(--font-sans,system-ui),sans-serif}`
+  );
+}
+
 /**
  * A canvas surface: the agent's own HTML document in a sandboxed frame.
  *
@@ -129,27 +142,10 @@ export function CanvasHtml({ surface, className, handleRef, onNodes, onError }: 
   const sourcesRef = useRef(surface.sources);
   sourcesRef.current = surface.sources;
 
-  const themeCss = useMemo(() => {
-    // Not read directly: they are what changes the computed values below, so the memo has to
-    // re-run on them or an accent change would never reach the frame.
-    void effectiveAccentHue;
-    void systemAccentHue;
-    const computed = getComputedStyle(document.documentElement);
-    const vars = THEME_VARS.map((name) => `${name}:${computed.getPropertyValue(name).trim()}`).join(
-      ";",
-    );
-    const isDark = theme === "dark" || (theme === "system" && systemTheme === "dark");
-    return (
-      `:root{color-scheme:${isDark ? "dark" : "light"};${vars}}` +
-      `body{background:var(--background);color:var(--foreground);font-family:var(--font-sans,system-ui),sans-serif}`
-    );
-  }, [theme, systemTheme, effectiveAccentHue, systemAccentHue]);
-
   const srcdoc = useMemo(
-    () => buildSrcdoc(surface.html, surface.theme, themeCss),
-    // Deliberately not `themeCss`: a theme change is pushed into the live frame below, because
-    // rebuilding the document reloads it and loses scroll, focus and anything typed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // A theme change is deliberately not a dependency: it is pushed into the live frame below,
+    // because rebuilding the document reloads it and loses scroll, focus and anything typed.
+    () => buildSrcdoc(surface.html, surface.theme, readThemeCss()),
     [surface.html, surface.theme],
   );
 
@@ -212,8 +208,10 @@ export function CanvasHtml({ surface, className, handleRef, onNodes, onError }: 
 
   useEffect(() => {
     if (!loaded) return;
-    post({ type: "canvas-theme-update", css: themeCss });
-  }, [loaded, themeCss, post]);
+    // Read here and not during render: `ThemeProvider` writes the new colours to the root element
+    // after the render that announces them. The theme and hues only say when to read again.
+    post({ type: "canvas-theme-update", css: readThemeCss() });
+  }, [loaded, theme, systemTheme, effectiveAccentHue, systemAccentHue, post]);
 
   useEffect(() => {
     if (!loaded) return;

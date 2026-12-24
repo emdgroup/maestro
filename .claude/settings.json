@@ -10,9 +10,24 @@
             "timeout": 60,
             "asyncRewake": true,
             "statusMessage": "Formatting and linting..."
+          },
+          {
+            "type": "command",
+            "command": "command -v cargo >/dev/null 2>&1 || exit 0; [ -z \"$(git status --porcelain -- '*.rs')\" ] || cargo fmt --all",
+            "timeout": 60,
+            "statusMessage": "Formatting Rust..."
           }
         ]
       }
+    ]
+  },
+  "permissions": {
+    "deny": [
+      "Edit(/src/types/bindings.ts)",
+      "Edit(/CHANGELOG.md)",
+      "Edit(/.release-please-manifest.json)",
+      "Edit(/Cargo.lock)",
+      "Edit(/bun.lock)"
     ]
   }
 }

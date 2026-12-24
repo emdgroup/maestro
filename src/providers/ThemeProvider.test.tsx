@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
+import { CanvasHtml } from "@/components/execution/activity/canvas/CanvasHtml";
 import { ThemeProvider, useTheme, type ThemeContextValue } from "./ThemeProvider";
 import type { AppSettings } from "@/types/bindings";
 
@@ -95,6 +96,61 @@ describe("ThemeProvider — reduce motion", () => {
       </ThemeProvider>,
     );
     await waitFor(() => expect(reduceMotionApplied()).toBe(true));
+  });
+});
+
+describe("ThemeProvider, a canvas below it", () => {
+  // The test DOM resolves custom properties, so a background per theme stands in for `index.css`.
+  it("gets the colours of the theme just picked, not the one before it", async () => {
+    const style = document.createElement("style");
+    style.textContent = ":root{--background:white}:root.dark{--background:black}";
+    document.head.append(style);
+    let context!: ThemeContextValue;
+    function Probe() {
+      context = useTheme();
+      return null;
+    }
+    const { container } = render(
+      <ThemeProvider>
+        <Probe />
+        <CanvasHtml
+          surface={{
+            surfaceId: "s-1",
+            title: "Mock",
+            html: "<p>hi</p>",
+            theme: "maestro",
+            sources: [],
+            data: {},
+            createdAt: 0,
+          }}
+        />
+      </ThemeProvider>,
+    );
+    const iframe = container.querySelector("iframe")!;
+    const post = vi.spyOn(iframe.contentWindow!, "postMessage");
+    const lastCss = () =>
+      post.mock.calls
+        .map(([message]) => message as { type: string; css: string })
+        .filter((message) => message.type === "canvas-theme-update")
+        .pop()?.css;
+    fireEvent.load(iframe);
+    await waitFor(() => expect(lastCss()).toContain("--background:white"));
+
+    // System is light here: `matchMedia` in the test setup matches nothing.
+    for (const [theme, scheme, background] of [
+      ["dark", "dark", "black"],
+      ["system", "light", "white"],
+      ["light", "light", "white"],
+      ["dark", "dark", "black"],
+    ] as const) {
+      await act(() => context.setTheme(theme));
+      expect(lastCss()).toContain(`color-scheme:${scheme}`);
+      expect(lastCss()).toContain(`--background:${background}`);
+      expect(lastCss()).toContain(
+        document.documentElement.style.getPropertyValue("--accent-foreground"),
+      );
+    }
+    style.remove();
   });
 });
 

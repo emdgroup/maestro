@@ -1,8 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
-import { Select, SelectContent, SelectItem, SelectTrigger } from "@/ui/select";
-import { useAgentConfigQuery, type AgentModel } from "@/services/execution.service";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Select as SelectPrimitive } from "@base-ui/react/select";
+import { AgentIcon } from "@/components/common/AgentIcon";
+import { Select, SelectContent, SelectItem } from "@/ui/select";
+import { Skeleton } from "@/ui/skeleton";
+import { useAgentConfigQuery, type AgentConfig } from "@/services/execution.service";
 import { resolveAutomaticMode } from "@/lib/permission-modes";
+import { cn } from "@/lib/utils";
 import type { ConnectionKey } from "@/types/bindings";
+import { EffortPicker } from "./EffortPicker";
+import { ModelPicker } from "./ModelPicker";
+import { ModePicker } from "./ModePicker";
+import { Divider, SEGMENT } from "./Segment";
 
 /** The four settings that say *how* an agent runs, wherever they are stored. */
 export interface AgentConfigValue {
@@ -13,7 +21,7 @@ export interface AgentConfigValue {
 }
 
 /**
- * Agent, model, permission mode and effort, backed by a probe of the agent itself.
+ * Agent, model, effort and permission mode in one bar, backed by a probe of the agent itself.
  *
  * Shared because the fields are not a form — they are a negotiation with a subprocess. The models
  * an agent offers, the modes it names and whether it exposes effort at all are only knowable by
@@ -37,7 +45,7 @@ export function AgentConfigFields({
   value: AgentConfigValue;
   /** What the aria-labels call this thing: a profile's name, or an automation's. */
   label: string;
-  agents: Array<{ id: string; name: string }>;
+  agents: Array<{ id: string; name: string; icon?: string | null }>;
   projectId: number;
   projectPath: string | null;
   connection: ConnectionKey;
@@ -47,13 +55,11 @@ export function AgentConfigFields({
   onChange: (patch: Partial<AgentConfigValue>, commit?: boolean) => void;
 }) {
   const agentMissing = !!value.agent_id && !agents.some((a) => a.id === value.agent_id);
-  const agentLabel = agentMissing
-    ? `${value.agent_id} (not found)`
-    : (agents.find((a) => a.id === value.agent_id)?.name ?? "Select an agent");
+  const agentName = agents.find((a) => a.id === value.agent_id)?.name ?? value.agent_id;
 
   // An agent this machine does not have cannot answer, and every field below clears what the probe
   // does not confirm — so probing one would wipe a profile written on a machine that has it. The
-  // agent itself is still shown as `(not found)`, which is the honest thing to say about it.
+  // agent itself is still shown as `(not installed)`, which is the honest thing to say about it.
   const probeEnabled = !!value.agent_id && !agentMissing;
 
   const {
@@ -61,6 +67,7 @@ export function AgentConfigFields({
     isLoading: probeLoading,
     isSuccess: probeAnswered,
     isError: probeFailed,
+    refetch: askAgain,
   } = useAgentConfigQuery(
     value.agent_id || null,
     projectPath,
@@ -85,38 +92,26 @@ export function AgentConfigFields({
   // the difference between a re-probe and a wipe.
   const probeSettled = probeEnabled && (probeAnswered || probeFailed);
 
-  // The models a probe of *this agent* reported, kept across the re-probe that changing the model
-  // sets off. Retaining them is not showing a stale answer: the model list is a property of the
-  // agent, and the model the session opened on cannot change it. It is what lets this one field go
-  // on naming the model the user just picked, instead of blanking to "asking the agent…" for the
-  // one answer the user supplied themselves. Reset with the agent, whose list it is.
+  // The last answer *this agent* gave, kept across the re-probe that changing the model sets off.
+  // Retaining it is not showing a stale answer: the model and mode lists are properties of the
+  // agent, and the model the session opened on cannot change them. It is what lets the bar go on
+  // naming what the user just picked, and what keeps the dropdowns alive: disabling one while the
+  // user's own selection was still settling meant base-ui tore down an open popup and reported the
+  // value as cleared, which read as the model reverting the moment it was picked. Reset with the
+  // agent, whose answer it is.
   //
-  // Naming only. The reset effects below read the live `available`, which is empty until the probe
-  // settles and is exactly what they wait for.
-  const [namedModels, setNamedModels] = useState<AgentModel[]>([]);
-  const [namedFor, setNamedFor] = useState(value.agent_id);
-  if (namedFor !== value.agent_id) {
-    setNamedFor(value.agent_id);
-    setNamedModels([]);
-  } else if (available.length > 0 && namedModels !== available) {
-    setNamedModels(available);
+  // Display only. The reset effects below read the live lists, which are empty until the probe
+  // settles and are exactly what they wait for. Effort is per model, so it never comes from here.
+  const [known, setKnown] = useState<AgentConfig | null>(null);
+  const [knownFor, setKnownFor] = useState(value.agent_id);
+  if (knownFor !== value.agent_id) {
+    setKnownFor(value.agent_id);
+    setKnown(null);
+  } else if (config && config !== known) {
+    setKnown(config);
   }
-  const modelName = (id: string) =>
-    (available.find((m) => m.model_id === id) ?? namedModels.find((m) => m.model_id === id))
-      ?.name ?? id;
-
-  // What the dropdown offers. Falling back to the retained list is what keeps the control alive
-  // during a re-probe: disabling it while the user's own selection was still settling meant
-  // base-ui tore down an open popup and reported the value as cleared, which read as the model
-  // reverting to "agent default" the moment it was picked.
-  const modelOptions = available.length > 0 ? available : namedModels;
-
-  const defaultModelItemLabel = probeFailed ? "agent default (could not ask)" : "agent default";
-  const defaultModelLabel = probeLoading ? "asking the agent…" : defaultModelItemLabel;
-  // Deliberately does not go to "asking the agent…" while probing: a chosen model is the one thing
-  // here that is not in question. Only the unchosen case defers to the probe, because "agent
-  // default" is genuinely a name nobody knows yet.
-  const modelLabel = value.model ? modelName(value.model) : defaultModelLabel;
+  const models = known?.models ?? [];
+  const modes = known?.modes ?? [];
 
   const automaticMode = resolveAutomaticMode(
     availableModes.map((m) => m.mode_id),
@@ -155,173 +150,126 @@ export function AgentConfigFields({
     onChange({ effort: null }, true);
   }, [probeSettled, value.effort, availableEfforts, onChange]);
 
-  // An agent that offers no modes has nothing to pick from, and nothing stored has nothing to
-  // show, so the dropdown would open onto an empty list.
-  const noModesToOffer = !probeLoading && availableModes.length === 0 && !value.permission_mode;
+  // Changing the agent takes the other three settings with it, so what each agent had is kept until
+  // the bar goes away: trying another one, or a slip, costs nothing.
+  const leftWith = useRef<Record<string, Partial<AgentConfigValue>>>({});
+  function switchAgent(agentId: string) {
+    leftWith.current[value.agent_id] = {
+      model: value.model ?? null,
+      permission_mode: value.permission_mode ?? null,
+      effort: value.effort ?? null,
+    };
+    // All four in one patch, not as a reset the probe works out afterwards. A model id is only
+    // meaningful to the harness that issued it, and carrying one across meant the next probe asked
+    // the new agent to select a model it had never heard of, which it answers with an error the
+    // user sees.
+    onChange(
+      {
+        agent_id: agentId,
+        model: null,
+        permission_mode: null,
+        effort: null,
+        ...leftWith.current[agentId],
+      },
+      true,
+    );
+  }
 
-  // Only ever the name of a real mode. The unselected states are the transient ones — the probe
-  // still running, or an agent offering modes but none usable — and they say what is happening
-  // rather than naming a choice that was never made.
-  const modeLabel = value.permission_mode
-    ? (availableModes.find((m) => m.mode_id === value.permission_mode)?.name ??
-      value.permission_mode)
-    : probeLoading
-      ? "asking the agent…"
-      : noModesToOffer
-        ? "Not available"
-        : "Select a permission mode";
-
-  // Unlike the mode, an unset effort is a real and common answer — most agents have no such
-  // setting, and those that do have a default of their own worth deferring to. So there is nothing
-  // to fill in, and "Not available" is reserved for an agent that offers none at all.
-  const noEffortToOffer = !probeLoading && availableEfforts.length === 0 && !value.effort;
-  const effortLabel = value.effort
-    ? (availableEfforts.find((e) => e.value === value.effort)?.name ?? value.effort)
-    : probeLoading
-      ? "asking the agent…"
-      : noEffortToOffer
-        ? "Not available"
-        : "agent default";
+  const agent = agents.find((a) => a.id === value.agent_id);
+  // The first question only: a re-probe has the last answer to go on showing.
+  const asking = probeLoading && !known;
+  const effort = value.effort ?? null;
+  const mode = value.permission_mode ?? null;
 
   return (
-    <>
-      <div className="grid grid-cols-2 gap-2">
-        <div className="space-y-1">
-          <span className="text-[11px] text-muted-foreground">Agent</span>
-          {/* `?? ""` because base-ui hands back null when a selection is cleared, which a native
-              select could not do. An empty agent id is "not chosen yet". */}
-          {/* The other three fields belong to the agent, so they go with it — in one patch, not as
-              a reset the probe works out afterwards. A model id is only meaningful to the harness
-              that issued it, and carrying one across meant the next probe asked the new agent to
-              select a model it had never heard of, which it answers with an error the user sees. */}
-          <Select
-            value={value.agent_id}
-            onValueChange={(v) =>
-              onChange(
-                { agent_id: v ?? "", model: null, permission_mode: null, effort: null },
-                true,
-              )
-            }
-          >
-            <SelectTrigger size="sm" className="w-full text-xs" aria-label={agentLabel}>
-              <span className="truncate flex-1 text-left">{agentLabel}</span>
-            </SelectTrigger>
-            <SelectContent>
-              {/* Kept even when discovery has not found it: naming an agent this machine lacks is
-                  still the team's choice, and silently re-pointing it at another agent would be
-                  worse than showing it. */}
-              {agentMissing && (
-                <SelectItem value={value.agent_id} className="text-xs">
-                  {value.agent_id} (not found)
-                </SelectItem>
-              )}
-              {agents.map((agent) => (
-                <SelectItem key={agent.id} value={agent.id} className="text-xs">
-                  {agent.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-1">
-          <span className="text-[11px] text-muted-foreground">Model</span>
-          {/* Only disabled while there is genuinely nothing to show — the first probe of an agent.
-              A re-probe leaves it live off the retained list, because that list cannot change and
-              the user has to be able to change their mind straight away. */}
-          <Select
-            value={value.model ?? ""}
-            disabled={probeLoading && modelOptions.length === 0}
-            onValueChange={(v) => onChange({ model: v || null }, true)}
-          >
-            <SelectTrigger size="sm" className="w-full text-xs" aria-label={`Model for ${label}`}>
-              <span className="truncate flex-1 text-left">{modelLabel}</span>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="" className="text-xs">
-                {defaultModelItemLabel}
-              </SelectItem>
-              {modelOptions.map((model) => (
-                <SelectItem key={model.model_id} value={model.model_id} className="text-xs">
-                  {model.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+    <div
+      aria-busy={probeLoading}
+      className="@container flex items-center rounded-xl border border-foreground/12 bg-background/55 p-[3px] transition-colors has-[[data-popup-open]]:border-accent/50"
+    >
+      <Select value={value.agent_id} onValueChange={(id) => id && switchAgent(id)}>
+        <SelectPrimitive.Trigger
+          aria-label={`Agent for ${label}`}
+          disabled={agents.length === 0}
+          className={SEGMENT}
+        >
+          {/* The marks carry their brand's name as a title, which would be read out beside ours. */}
+          <span aria-hidden className="contents">
+            <AgentIcon agent={agent ?? { id: value.agent_id }} className="size-4" />
+          </span>
+          {/* Kept even when discovery has not found it: naming an agent this machine lacks is still
+              the team's choice, and silently re-pointing it at another would be worse. */}
+          <span className={cn("truncate", agent && "@max-md:hidden")}>
+            {agentMissing
+              ? `${value.agent_id} (not installed)`
+              : (agent?.name ?? (agents.length > 0 ? "Pick an agent" : "No agent installed"))}
+          </span>
+        </SelectPrimitive.Trigger>
+        <SelectContent align="start" alignItemWithTrigger={false} className="min-w-52">
+          {agents.map((a) => (
+            <SelectItem key={a.id} value={a.id} className="text-xs data-[selected]:bg-accent/10">
+              <span aria-hidden className="contents">
+                <AgentIcon agent={a} className="size-4" />
+              </span>
+              {a.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
 
-      <div className="grid grid-cols-2 gap-2">
-        {/* Mode ids differ per harness, so the list is the agent's own — the same probe that
-            answers for the models answers for these. Every entry is a mode the agent really has:
-            the automatic choice is one of them, already selected, rather than a synthetic
-            "automatic" entry standing in for a choice nobody can see. */}
-        <div className="space-y-1">
-          <span className="text-[11px] text-muted-foreground">Permission mode</span>
-          <Select
-            value={value.permission_mode ?? ""}
-            disabled={probeLoading || noModesToOffer}
-            onValueChange={(v) => onChange({ permission_mode: v || null }, true)}
-          >
-            <SelectTrigger
-              size="sm"
-              className="w-full text-xs"
-              aria-label={`Permission mode for ${label}`}
-            >
-              <span className="truncate flex-1 text-left">{modeLabel}</span>
-            </SelectTrigger>
-            <SelectContent>
-              {availableModes.map((mode) => (
-                <SelectItem key={mode.mode_id} value={mode.mode_id} className="text-xs">
-                  {mode.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {noModesToOffer && (
-            <p className="text-[11px] text-muted-foreground">
-              No permission mode available, the agent will use its own default.
-            </p>
-          )}
-        </div>
+      {value.agent_id && <Divider />}
+      {/* While there is no answer, one part stands in for the three to come, at their width. */}
+      {!value.agent_id ? null : probeFailed ? (
+        <button type="button" onClick={() => void askAgain()} className={cn(SEGMENT, "grow-[3]")}>
+          <span className="truncate">
+            <span className="text-warning">No answer.</span>{" "}
+            <span className="text-muted-foreground">Ask again</span>
+          </span>
+        </button>
+      ) : asking && !value.model ? (
+        <span className="flex min-w-0 grow-[3] items-center gap-2 px-2.5 text-xs text-muted-foreground">
+          <Skeleton className="h-3 w-20 shrink-0" />
+          <span className="truncate">Asking {agentName}…</span>
+        </span>
+      ) : (
+        <ModelPicker
+          label={`Model for ${label}`}
+          value={value.model ?? null}
+          models={models}
+          defaultModel={models.find((m) => m.model_id === known?.default_model_id)}
+          onChange={(model) => onChange({ model }, true)}
+        />
+      )}
 
-        {/* Only some harnesses expose a reasoning budget, and it is not part of ACP proper — it
-            arrives as one entry in the generic config-option list, which is why the probe has to
-            find it rather than read a field. An agent without one leaves this disabled instead of
-            hiding it, so a setting written against an agent that has it still shows what it asks
-            for on a machine whose agent does not. */}
-        <div className="space-y-1">
-          <span className="text-[11px] text-muted-foreground">Effort</span>
-          <Select
-            value={value.effort ?? ""}
-            disabled={probeLoading || noEffortToOffer}
-            onValueChange={(v) => onChange({ effort: v || null }, true)}
-          >
-            <SelectTrigger size="sm" className="w-full text-xs" aria-label={`Effort for ${label}`}>
-              <span className="truncate flex-1 text-left">{effortLabel}</span>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="" className="text-xs">
-                agent default
-              </SelectItem>
-              {availableEfforts.map((effort) => (
-                <SelectItem key={effort.value} value={effort.value} className="text-xs">
-                  {effort.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {/* Names the model, not the agent: effort is a per-model setting, and the probe runs
-              against the model named here, so "this agent has none" was both wrong and
-              unactionable — the fix is to pick a different model. */}
-          {noEffortToOffer && (
-            <p className="text-[11px] text-muted-foreground">
-              {value.model
-                ? `${modelName(value.model)} exposes no effort setting.`
-                : "This agent's default model exposes no effort setting."}
-            </p>
-          )}
-        </div>
-      </div>
-    </>
+      {/* Only some harnesses expose a reasoning budget, and only for some models, so this comes and
+          goes with the model. It is not part of ACP proper: it arrives as one entry in the generic
+          config-option list, which is why the probe has to find it rather than read a field. A
+          stored level stays up while there is no answer to check it against. */}
+      {probeLoading && known?.effort ? (
+        <Skeleton className="mx-2.5 h-3 w-12 shrink-0" />
+      ) : availableEfforts.length > 0 || effort ? (
+        <>
+          <Divider />
+          <EffortPicker
+            label={`Effort for ${label}`}
+            value={effort}
+            levels={availableEfforts}
+            defaultLevel={config?.effort?.default_value ?? null}
+            onChange={(next) => onChange({ effort: next }, true)}
+          />
+        </>
+      ) : null}
+
+      {(modes.length > 0 || mode) && (
+        <>
+          <Divider />
+          <ModePicker
+            label={`Permission mode for ${label}`}
+            value={mode}
+            modes={modes}
+            onChange={(permission_mode) => onChange({ permission_mode }, true)}
+          />
+        </>
+      )}
+    </div>
   );
 }

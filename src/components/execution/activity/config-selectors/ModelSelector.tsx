@@ -8,13 +8,13 @@ import {
 } from "./BaseDropdownSelector";
 import type { SelectorProps } from "./BaseDropdownSelector";
 
-function extractCost(description?: string): string | null {
+export function extractCost(description?: string | null): string | null {
   if (!description) return null;
   const match = description.match(/\$[\d.]+\/\$[\d.]+/);
   return match ? match[0] : null;
 }
 
-function stripCost(description?: string): string {
+export function stripCost(description?: string | null): string {
   if (!description) return "";
   return description
     .replace(/ · \$[\d.]+\/\$[\d.]+ per Mtok\s*/g, "")
