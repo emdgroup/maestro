@@ -1,4 +1,12 @@
-import { createContext, useContext, useState, useEffect, useRef, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+} from "react";
 import type { AppSettings } from "@/types/bindings";
 import { oklch } from "culori";
 import { api } from "@/lib/tauri-utils";
@@ -204,8 +212,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Each setting is written to the DOM once the settings are known. The theme goes first: the
-  // accent effect below reads the dark class at call time.
-  useEffect(() => {
+  // accent effect below reads the dark class at call time. Both are layout effects because a child's
+  // effects run before its parent's: a terminal or canvas reading the colours in its own `useEffect`
+  // would otherwise get the previous theme's.
+  useLayoutEffect(() => {
     if (isReady) applyTheme(theme, systemTheme);
   }, [isReady, theme, systemTheme]);
 
@@ -219,7 +229,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   // The single place the accent is painted. Reacts to project switches, colour changes and
   // dark/light flips.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isReady) return;
     let cancelled = false;
     void paintAccent(projectAccentHue, () => cancelled);
