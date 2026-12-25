@@ -3,7 +3,7 @@
 //! `maestro-server` answers the canvas rendering tools and the task tools itself — the first are
 //! session updates it already owns the channel for, the second rows it holds. What reaches here is
 //! the rest: `canvas_await`, which needs a user, the prompt tools, the automation and template tools
-//! in `automation_tools`, and `create_bot` in `bot_tools`.
+//! in `automation_tools`, and the bot tools in `bot_tools`.
 
 use std::future::Future;
 use std::sync::Arc;
@@ -47,6 +47,9 @@ pub(crate) async fn handle(app_state: Arc<AppState>, session_id: &str, call: Hos
         }
         "run_automation" => automation_tools::run_automation(&app_state, session_id, &call).await,
         "create_bot" => bot_tools::create_bot(&app_state, session_id, &call).await,
+        "get_bot" => bot_tools::get_bot(&app_state, session_id, &call.arguments).await,
+        "update_bot" => bot_tools::update_bot(&app_state, session_id, &call).await,
+        "delete_bot" => bot_tools::delete_bot(&app_state, session_id, &call).await,
         "list_automation_runs" => {
             automation_tools::list_automation_runs(&app_state, session_id, &call.arguments).await
         }

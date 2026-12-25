@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import type { Bot } from "@/types/bindings";
 
@@ -24,7 +24,8 @@ export function useBotAutosave(draft: Bot, bot: Bot, save: (bot: Bot) => void, d
   });
   useEffect(() => {
     const next = unsaved(settled, stored);
-    if (next) latestSave.current(next);
+    // `settled` trails the draft: a change that was dropped or replaced since is not to be saved.
+    if (next && pending.current) latestSave.current(next);
   }, [settled, stored]);
   useEffect(
     () => () => {
@@ -32,4 +33,21 @@ export function useBotAutosave(draft: Bot, bot: Bot, save: (bot: Bot) => void, d
     },
     [],
   );
+}
+
+/**
+ * A draft of `bot` that autosaves, and follows a change made elsewhere, such as an agent's
+ * `update_bot`, while nothing here waits to be saved. Without that the open form would hold the old
+ * bot and save it back over the change.
+ */
+export function useBotDraft(bot: Bot, save: (bot: Bot) => void) {
+  const [draft, setDraft] = useState(bot);
+  const stored = JSON.stringify(bot);
+  const [seen, setSeen] = useState(stored);
+  if (seen !== stored) {
+    setSeen(stored);
+    if (!unsaved(draft, seen)) setDraft(bot);
+  }
+  useBotAutosave(draft, bot, save);
+  return [draft, setDraft] as const;
 }

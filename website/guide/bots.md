@@ -26,7 +26,7 @@ Bots live in the [Collections](./collections) tab, under **Bots**. Each belongs 
 - **Runs on**: its agent, model, effort and permission mode. These are defaults, which each job can change.
 - **Comes with**: the template's jobs and skills, **Patrol** and **Memory upkeep**.
 
-You can also ask an agent in any session to create one, for example "create a bot that watches our release builds". Maestro shows you the bot, its jobs, their commands and its skills, and creates it only when you press **Create**. A bot cannot create other bots.
+You can also ask an agent in any session to create one, for example "create a bot that watches our release builds". Maestro shows you the bot, its jobs, their commands and its skills, and creates it only when you press **Create**. An agent can change or delete a bot the same way, and asks you first each time. Bots cannot create, change or delete bots.
 
 ## Talking to a bot
 

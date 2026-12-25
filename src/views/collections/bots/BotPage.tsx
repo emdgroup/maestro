@@ -45,7 +45,7 @@ import { BotJobsTab, BotRuns } from "./BotJobs";
 import { describeSchedule } from "../automations/schedule";
 import { describeNextRun } from "@/lib/format-utils";
 import { BotFields, describeRunsOn } from "./BotEditorDialog";
-import { useBotAutosave } from "./useBotAutosave";
+import { useBotDraft } from "./useBotAutosave";
 import { BotFolderBox, BotMemoryTab, BotSkillsTab, BotSoulTab, RailBox } from "./BotFileTabs";
 import { MemoryUpkeepRail } from "./MemoryUpkeep";
 import { HandOffsSection } from "./HandOffs";
@@ -292,10 +292,8 @@ function SettingsTab({
 }) {
   const { mutate: save } = useSaveBotMutation();
   const remove = useDeleteBotMutation();
-  const [draft, setDraft] = useState(bot);
+  const [draft, setDraft] = useBotDraft(bot, (next) => save({ projectId, bot: next }));
   const [confirming, setConfirming] = useState(false);
-
-  useBotAutosave(draft, bot, (next) => save({ projectId, bot: next }));
 
   return (
     <div className="flex min-h-0 flex-1 gap-4 overflow-y-auto p-4">

@@ -269,23 +269,25 @@ pub(crate) async fn handle_host_tool_call(
     }
 
     // A bot's runs are unattended, so one that could make bots could make them without end. The
-    // shim does not list it there either.
-    if call.name == "create_bot"
+    // shim does not list these there either.
+    if crate::mcp_stdio::BOT_ADMIN_TOOLS.contains(&call.name.as_str())
         && session
             .project
             .as_ref()
             .is_some_and(|project| project.meta.bot_id.is_some())
     {
-        let _ = reply_tx.send(fail(&call, "A bot cannot create bots; ask the user to"));
+        let _ = reply_tx.send(fail(&call, "A bot cannot manage bots; ask the user to"));
         return;
     }
 
     if call.name == "list_bots" {
-        let bot_id = session
-            .project
-            .as_ref()
-            .and_then(|project| project.meta.bot_id.as_deref());
-        let answer = crate::handoffs::list_bots_call(bot_id, automation_store).await;
+        let project = session.project.as_ref();
+        let answer = crate::handoffs::list_bots_call(
+            project.and_then(|project| project.meta.bot_id.as_deref()),
+            project.map(|project| project.project_path.as_str()),
+            automation_store,
+        )
+        .await;
         let _ = reply_tx.send(match answer {
             Ok(text) => HostToolResult {
                 session_id: call.session_id.clone(),
