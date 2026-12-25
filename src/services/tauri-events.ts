@@ -76,6 +76,9 @@ export function useServerEventSync(projectId: number | undefined) {
     // An agent changed them through Maestro's MCP tools, with no mutation here to invalidate.
     on("automations-changed", () => invalidate(automationQueryKeys.base));
 
+    // `create_bot`, likewise. The prefix covers its questions and suggestions too.
+    on("bots-changed", () => invalidate(botQueryKeys.base));
+
     on("templates-changed", () => invalidate(templateQueryKeys.list()));
 
     // `collection` says which one changed. A project's push with no `project_id` names a path this

@@ -69,6 +69,7 @@ describe("useServerEventSync", () => {
       "tasks-changed",
       "worktrees-changed",
       "automations-changed",
+      "bots-changed",
       "templates-changed",
       "prompts-changed",
       "asks-changed",
@@ -88,6 +89,15 @@ describe("useServerEventSync", () => {
     fire("tasks-changed");
 
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: taskQueryKeys.lists() });
+  });
+
+  it("invalidates the bots on bots-changed", async () => {
+    renderHook(() => useServerEventSync(7));
+    await flush();
+
+    fire("bots-changed");
+
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: botQueryKeys.base });
   });
 
   it("invalidates that project's per-task queries on tasks-changed", async () => {
@@ -205,6 +215,7 @@ describe("useServerEventSync", () => {
       "tasks-changed",
       "worktrees-changed",
       "automations-changed",
+      "bots-changed",
       "templates-changed",
       "prompts-changed",
       "asks-changed",
@@ -241,6 +252,7 @@ describe("useServerEventSync", () => {
       "tasks-changed",
       "worktrees-changed",
       "automations-changed",
+      "bots-changed",
       "templates-changed",
       "prompts-changed",
       "asks-changed",
@@ -267,6 +279,7 @@ describe("useServerEventSync", () => {
       "tasks-changed",
       "worktrees-changed",
       "automations-changed",
+      "bots-changed",
       "templates-changed",
       "prompts-changed",
       "asks-changed",

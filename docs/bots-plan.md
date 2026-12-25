@@ -794,6 +794,10 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
     next session. The bot still cannot write its own
     skills: only the user writes the soul and skills, so nothing it reads can rewrite them.
 
+- **An agent can create a bot** (2026-12-25) with the `create_bot` MCP tool: the bot, its
+  personality, skills, jobs and patrol in one call, after the user approves the lot. Any session
+  but a bot's has it. There is no tool to change or delete a bot; its page does that.
+
 ## Phase 7: docs
 
 The website guide gets a Bots page: create, soul and memory, asks, look-around, what the daemon

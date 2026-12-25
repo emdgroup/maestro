@@ -267,22 +267,20 @@ pub(crate) fn canvas_payload(name: &str, arguments: &Value) -> Value {
 
 // --- Tool definitions ---
 
-/// The tools this session is offered: all of them, less the bot tools (memory, hand-offs,
-/// `suggest` and `rewrite_memory`) outside a bot. The gateway refuses `suggest` outside a look-around and
-/// `rewrite_memory` outside a tidy-up.
+/// The tools this session is offered: all of them, less `create_bot` in a bot's session and the bot
+/// tools (memory, hand-offs, `suggest` and `rewrite_memory`) outside one. The gateway refuses
+/// `suggest` outside a look-around and `rewrite_memory` outside a tidy-up.
 fn listed(shim: &Shim) -> impl Iterator<Item = &'static Value> + '_ {
     tools().iter().filter(|tool| {
-        shim.bot
-            || !tool
-                .get("name")
-                .and_then(Value::as_str)
-                .is_some_and(|name| {
-                    crate::bot_memory::MEMORY_TOOLS.contains(&name)
-                        || name == "suggest"
-                        || name == "rewrite_memory"
-                        || name == "hand_off"
-                        || name == "list_bots"
-                })
+        let name = tool.get("name").and_then(Value::as_str).unwrap_or_default();
+        if shim.bot {
+            return name != "create_bot";
+        }
+        !(crate::bot_memory::MEMORY_TOOLS.contains(&name)
+            || name == "suggest"
+            || name == "rewrite_memory"
+            || name == "hand_off"
+            || name == "list_bots")
     })
 }
 
@@ -435,6 +433,23 @@ mod tests {
         assert_ne!(refused.as_deref(), Some("unknown tool: remember"));
     }
 
+    #[test]
+    fn a_bot_s_shim_is_not_offered_create_bot() {
+        let offered = |bot: bool| {
+            let shim = Shim {
+                port: 1,
+                token: String::new(),
+                session_id: "session-1".to_string(),
+                bot,
+                next_request_id: AtomicU64::new(0),
+            };
+            let found = listed(&shim).any(|tool| tool["name"] == "create_bot");
+            found
+        };
+        assert!(offered(false));
+        assert!(!offered(true));
+    }
+
     #[tokio::test]
     async fn tools_list_names_every_tool_with_an_input_schema() {
         let responses = exchange(
@@ -467,6 +482,7 @@ mod tests {
                 "run_automation",
                 "list_automation_runs",
                 "get_automation_run",
+                "create_bot",
                 "list_templates",
                 "get_template",
                 "update_template",

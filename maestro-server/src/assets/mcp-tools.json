@@ -585,6 +585,108 @@
       }
     },
     {
+      "name": "create_bot",
+      "description": "Create a bot in the current project: a named agent with one purpose, a memory of its own, and jobs it runs on a schedule in the background. Makes the bot, its skills, its jobs and its patrol together, or nothing at all. The user is shown everything and asked to confirm first, and this call waits up to a minute for the answer. Returns the bot and its automations once they approve, `{denied}` if they refuse, or `{pending}` if they have not answered yet. A pending question stays on their screen and the bot is created if they approve it later, so do not ask again. Its jobs are live as soon as it is created. Change a job later with update_automation; the bot itself is changed on its page, under Bots in Collections.",
+      "inputSchema": {
+        "type": "object",
+        "required": ["name", "role", "purpose"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "What the user calls it, unlike any other bot of the project. A short name such as `Mira`, not its role."
+          },
+          "role": {
+            "type": "string",
+            "description": "What it does, in a word or two, such as `CI watcher`. Other bots can hand it work by its role."
+          },
+          "purpose": {
+            "type": "string",
+            "description": "What it is for and what it must never do, in a few sentences to the bot. This starts its SOUL.md, which opens every session it has."
+          },
+          "personality": {
+            "type": "string",
+            "description": "How it talks, in a sentence or two."
+          },
+          "agent_id": {
+            "type": "string",
+            "description": "Which agent it runs on. Defaults to the project's default agent, else the one running this session."
+          },
+          "model": {
+            "type": ["string", "null"],
+            "description": "The agent's model id. Null leaves it to the agent."
+          },
+          "effort": {
+            "type": ["string", "null"],
+            "description": "The agent's effort level. Null leaves it to the agent."
+          },
+          "permission_mode": {
+            "type": ["string", "null"],
+            "description": "The agent's session mode id. Null leaves it to the agent."
+          },
+          "jobs": {
+            "type": "array",
+            "description": "What it does on its own. Each run starts in the project directory, on the bot's agent and model.",
+            "items": {
+              "type": "object",
+              "required": ["name", "prompt", "cron"],
+              "additionalProperties": false,
+              "properties": {
+                "name": { "type": "string" },
+                "prompt": {
+                  "type": "string",
+                  "description": "What the bot is asked to do on every run. Say what to leave behind and when to stop, since nobody is there to ask."
+                },
+                "cron": {
+                  "type": "string",
+                  "description": "Five-field cron (minute hour day-of-month month day-of-week, Sunday is 0), read in `timezone`. `24 * * * *` is minute 24 of every hour."
+                },
+                "timezone": {
+                  "type": "string",
+                  "description": "IANA zone the schedule is read in. Defaults to the zone of the machine the bot runs on."
+                },
+                "check": {
+                  "type": "string",
+                  "description": "A shell command run before each scheduled run, in the project on its host (cmd on Windows, sh elsewhere), within 60 seconds. Exit 0 starts the run and passes it what the command printed; any other exit skips it, and so does the same output as the last run started with. Try it before you pass it."
+                },
+                "enabled": {
+                  "type": "boolean",
+                  "description": "False creates the job paused. Defaults to true."
+                }
+              }
+            }
+          },
+          "skills": {
+            "type": "array",
+            "description": "Instructions only this bot has, which it reads when a job matches the description. For a procedure too long for a prompt or shared by several jobs.",
+            "items": {
+              "type": "object",
+              "required": ["name", "description", "instructions"],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "1 to 64 lowercase letters, digits and hyphens, such as `ci-failure-triage`."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "One line on when to use it."
+                },
+                "instructions": {
+                  "type": "string",
+                  "description": "Markdown, without frontmatter."
+                }
+              }
+            }
+          },
+          "patrol_focus": {
+            "type": "string",
+            "description": "Turns on its patrol: every 4 hours on weekdays it reads the project, changes nothing, and suggests what the user could do next. This says what to look at. Leave out for no patrol."
+          }
+        }
+      }
+    },
+    {
       "name": "list_templates",
       "description": "List automation templates: the user's own (ids `user-<n>`) and the ones built into Maestro (ids `builtin-<name>`, read-only). Templates are shared by every project. Returns each one's name, tag and trigger, without the prompt.",
       "inputSchema": {

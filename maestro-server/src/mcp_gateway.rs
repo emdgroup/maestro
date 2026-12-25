@@ -268,6 +268,18 @@ pub(crate) async fn handle_host_tool_call(
         return;
     }
 
+    // A bot's runs are unattended, so one that could make bots could make them without end. The
+    // shim does not list it there either.
+    if call.name == "create_bot"
+        && session
+            .project
+            .as_ref()
+            .is_some_and(|project| project.meta.bot_id.is_some())
+    {
+        let _ = reply_tx.send(fail(&call, "A bot cannot create bots; ask the user to"));
+        return;
+    }
+
     if call.name == "list_bots" {
         let bot_id = session
             .project

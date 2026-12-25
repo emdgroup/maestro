@@ -2,13 +2,15 @@
 //!
 //! `maestro-server` answers the canvas rendering tools and the task tools itself — the first are
 //! session updates it already owns the channel for, the second rows it holds. What reaches here is
-//! the rest: `canvas_await`, which needs a user, the prompt tools, and the automation and template
-//! tools in `automation_tools`.
+//! the rest: `canvas_await`, which needs a user, the prompt tools, the automation and template tools
+//! in `automation_tools`, and `create_bot` in `bot_tools`.
 
+use std::future::Future;
 use std::sync::Arc;
+use std::time::Duration;
 use tauri::Emitter;
 
-use crate::acp::automation_tools;
+use crate::acp::{automation_tools, bot_tools};
 use crate::core::AppState;
 use maestro_protocol::{HostToolCall, HostToolResult, ServerRequest};
 use serde_json::{json, Value};
@@ -17,6 +19,13 @@ use serde_json::{json, Value};
 /// and the MCP client's tool timeout both sit above this.
 const MAX_AWAIT_SECONDS: u64 = 60;
 const DEFAULT_AWAIT_SECONDS: u64 = 30;
+
+/// How long a tool that asks the user first waits for them before answering that it is still
+/// waiting. Under the 90 seconds the server holds a host call open for.
+const CONFIRM_SECONDS: u64 = 60;
+
+/// The option id the confirmation's approving button answers with.
+const APPROVE_OPTION: &str = "approve";
 
 /// Run one host tool and send its result back to `maestro-server`.
 ///
@@ -37,6 +46,7 @@ pub(crate) async fn handle(app_state: Arc<AppState>, session_id: &str, call: Hos
             automation_tools::delete_automation(&app_state, session_id, &call.arguments).await
         }
         "run_automation" => automation_tools::run_automation(&app_state, session_id, &call).await,
+        "create_bot" => bot_tools::create_bot(&app_state, session_id, &call).await,
         "list_automation_runs" => {
             automation_tools::list_automation_runs(&app_state, session_id, &call.arguments).await
         }
@@ -116,6 +126,88 @@ pub(crate) async fn answer_prompt_tool(
         crate::acp::connection_server::send_via_server(connection_key, app_state, reply).await
     {
         log::warn!("[acp] could not answer {}: {e}", call.name);
+    }
+}
+
+/// What `ask_first` shows the user, and what it tells an agent whose user has not answered yet.
+pub(super) struct Question {
+    pub title: String,
+    pub text: String,
+    /// The approving button.
+    pub approve: &'static str,
+    pub pending: &'static str,
+}
+
+/// Do `action` once the user has said yes to `question`.
+///
+/// The question is a permission prompt like any other: the same event, the same sheet, answered
+/// through `respond_acp_permission`, which hands the answer back here rather than to the server.
+/// The answer is acted on by a task of its own, so a user who replies after this call has given
+/// up waiting still gets what they approved.
+pub(super) async fn ask_first(
+    app_state: &Arc<AppState>,
+    session_id: &str,
+    call: &HostToolCall,
+    question: Question,
+    action: impl Future<Output = Result<Value, String>> + Send + 'static,
+) -> Result<Value, String> {
+    let (answer_tx, answer_rx) = tokio::sync::oneshot::channel::<Value>();
+    app_state
+        .acp
+        .pending_host_tools
+        .lock()
+        .await
+        .insert((session_id.to_string(), call.request_id.clone()), answer_tx);
+
+    let task = {
+        let sessions = app_state.acp.sessions.lock().await;
+        sessions
+            .get(session_id)
+            .and_then(|session| session.task_key())
+    };
+    if let Some(task) = task {
+        crate::acp::reader_task::mark_task_blocked(app_state, task).await;
+    }
+
+    let payload = json!({
+        "toolCall": {
+            "toolCallId": call.request_id,
+            "title": question.title,
+            "kind": "other",
+            "content": [{ "type": "text", "text": question.text }],
+        },
+        "options": [
+            { "optionId": "deny", "name": "Deny", "kind": "reject_once" },
+            { "optionId": APPROVE_OPTION, "name": question.approve, "kind": "allow_once" },
+        ],
+    });
+    if let Err(e) = app_state.app_handle.emit(
+        &format!("acp://permission-request/{session_id}"),
+        &json!({ "session_id": session_id, "request_id": call.request_id, "payload": payload }),
+    ) {
+        log::warn!("[acp] emit permission-request/{session_id} failed: {e}");
+    }
+
+    let (done_tx, done_rx) = tokio::sync::oneshot::channel();
+    tokio::spawn(async move {
+        // A dropped sender is a question nobody answered, which is not a yes.
+        let approved =
+            matches!(answer_rx.await, Ok(Value::String(option)) if option == APPROVE_OPTION);
+        let outcome = if approved {
+            action.await
+        } else {
+            Ok(json!({ "denied": true }))
+        };
+        if let Err(Err(e)) = done_tx.send(outcome) {
+            // Approved after the call gave up waiting, so no agent is left to hear of it.
+            log::warn!("[acp] an approved action failed: {e}");
+        }
+    });
+
+    match tokio::time::timeout(Duration::from_secs(CONFIRM_SECONDS), done_rx).await {
+        Ok(Ok(outcome)) => outcome,
+        Ok(Err(_)) => Err("the confirmation was dropped".to_string()),
+        Err(_) => Ok(json!({ "pending": true, "note": question.pending })),
     }
 }
 
@@ -234,7 +326,7 @@ async fn canvas_await(
         log::warn!("[acp] emit canvas-await/{session_id} failed: {e}");
     }
 
-    let outcome = match tokio::time::timeout(std::time::Duration::from_secs(seconds), rx).await {
+    let outcome = match tokio::time::timeout(Duration::from_secs(seconds), rx).await {
         Ok(Ok(event)) => json!({ "event": event }),
         // Dropped sender: the entry was taken out by something other than an answer.
         Ok(Err(_)) => json!({ "timeout": true }),
