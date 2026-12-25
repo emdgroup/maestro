@@ -72,6 +72,27 @@ describe("useBotDraft", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it("follows it too after a field the bot left out was filled in here and saved", () => {
+    const save = vi.fn();
+    const { result, rerender } = renderHook(({ stored }) => useBotDraft(stored, save), {
+      initialProps: { stored: bot },
+    });
+    // The agent settings do this on their own: the mode goes last here, and before `purpose` in
+    // what the server sends back, which leaves out a null.
+    act(() => result.current[1]((prev) => ({ ...prev, permission_mode: "auto", model: null })));
+    act(() => vi.advanceTimersByTime(1000));
+    expect(save).toHaveBeenCalledOnce();
+
+    const { purpose, ...rest } = bot;
+    const saved = { ...rest, permission_mode: "auto", purpose } as Bot;
+    rerender({ stored: saved });
+    act(() => vi.advanceTimersByTime(1000));
+    rerender({ stored: { ...saved, title: "Release steward" } });
+    expect(result.current[0].title).toBe("Release steward");
+    act(() => vi.advanceTimersByTime(2000));
+    expect(save).toHaveBeenCalledOnce();
+  });
+
   it("keeps what is typed here when the bot changes under it", () => {
     const save = vi.fn();
     const { result, rerender } = renderHook(({ stored }) => useBotDraft(stored, save), {
