@@ -188,7 +188,7 @@ pub(super) async fn ask_first(
         &format!("acp://permission-request/{session_id}"),
         &json!({ "session_id": session_id, "request_id": call.request_id, "payload": payload }),
     ) {
-        log::warn!("[acp] emit permission-request/{session_id} failed: {e}");
+        log::warn!("[acp] could not ask the user about {}: {e}", call.name);
     }
 
     let (done_tx, done_rx) = tokio::sync::oneshot::channel();
