@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -60,6 +60,12 @@ vi.mock("@/store/navigationStore", () => ({
 vi.mock("@/components/execution/side-panel/WorkspaceFilesPanel", () => ({
   WorkspaceFilesPanel: ({ workspacePath }: { workspacePath: string }) => (
     <div data-testid="files-panel">{workspacePath}</div>
+  ),
+}));
+
+vi.mock("@/components/execution/agent-activity-panel/AgentActivityPanel", () => ({
+  AgentActivityPanel: ({ isSelected }: { isSelected: boolean }) => (
+    <div data-testid="agent-panel" data-selected={isSelected} />
   ),
 }));
 
@@ -181,6 +187,33 @@ describe("files session", () => {
 
     await user.click(screen.getByRole("button", { name: /close session/i }));
     expect(useFileSessionStore.getState().sessions).toHaveLength(0);
+  });
+
+  it("never falls back to a bot's session once closed", async () => {
+    seedFileSession(false);
+    (useActiveSessionsQuery as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: [
+        {
+          session_id: "bot-session",
+          session_name: "Bot",
+          agent_id: "claude-code",
+          execution_mode: "acp",
+          started_at: new Date().toISOString(),
+          bot_id: "bot-1",
+          cwd: "/tmp/repo",
+          project_id: 1,
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    renderView();
+    expect(screen.getByTestId("files-panel")).toBeInTheDocument();
+
+    const fileSessionId = useFileSessionStore.getState().sessions[0].session_id;
+    const row = document.querySelector<HTMLElement>(`[data-session-id="${fileSessionId}"]`)!;
+    await user.click(within(row.closest("li")!).getByRole("button", { name: /close session/i }));
+    expect(useFileSessionStore.getState().sessions).toHaveLength(0);
+    expect(screen.getByTestId("agent-panel")).toHaveAttribute("data-selected", "false");
   });
 
   it("asks before closing a session holding an unsaved draft", async () => {
