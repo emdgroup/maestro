@@ -600,7 +600,7 @@ function summaryContent(
   for (const block of blocks ?? []) {
     if (block.type !== "text" || typeof block.text !== "string") continue;
     const last = content[content.length - 1];
-    if (last?.type === "content") {
+    if (last?.type === "content" && last.content.type === "text") {
       content[content.length - 1] = {
         type: "content",
         content: { type: "text", text: last.content.text + block.text },

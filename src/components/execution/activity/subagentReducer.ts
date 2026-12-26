@@ -307,7 +307,9 @@ function statusOf(facts: SubagentFacts): ToolCallItem["status"] {
 
 function withReport(card: ToolCallItem, text: string, append: boolean): ToolCallItem["content"] {
   const previous = append
-    ? card.content.map((c) => (c.type === "content" ? c.content.text : "")).join("")
+    ? card.content
+        .map((c) => (c.type === "content" && c.content.type === "text" ? c.content.text : ""))
+        .join("")
     : "";
   return [{ type: "content", content: { type: "text", text: previous + text } }];
 }

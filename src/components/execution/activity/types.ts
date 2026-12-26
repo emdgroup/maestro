@@ -52,7 +52,12 @@ export type ToolCallCreated = {
 };
 
 export type ToolCallContent =
-  | { type: "content"; content: { type: "text"; text: string } }
+  | {
+      type: "content";
+      content:
+        | { type: "text"; text: string }
+        | { type: "image"; data: string; mimeType: string; uri?: string | null };
+    }
   | { type: "diff"; path: string; oldText: string | null; newText: string }
   | { type: "terminal"; terminalId: string }
   /** The subagent a call acts on, as Codex's `wait` and `closeAgent` name it. */

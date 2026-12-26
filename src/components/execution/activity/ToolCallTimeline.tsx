@@ -26,7 +26,11 @@ import { basename } from "@/lib/path-utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
 import { CommandLabel } from "./CommandLabel";
 import { MarkdownBlock, OpenFileContext } from "@/components/common/markdown/MarkdownBlock";
-import { ContentErrorBoundary, ToolCallContentBlock } from "./ToolCallContentBlock";
+import {
+  ContentErrorBoundary,
+  isRenderableContent,
+  ToolCallContentBlock,
+} from "./ToolCallContentBlock";
 import { isGitCommand, isMcpToolName, isTerminalKind, rowLabel } from "./tool-call-labels";
 import type { ToolCallItem } from "./types";
 import { SubagentNamesContext, revealSubagent } from "./subagent-controls";
@@ -113,7 +117,12 @@ export function isReadKind(kind: string): boolean {
  */
 export function hasRowContent(tc: ToolCallItem): boolean {
   if (tc.status === "error") return true;
-  return tc.content.some((c) => c.type !== "session") || tc.meta?.output != null;
+  return showsCommandHeader(tc) || tc.content.some(isRenderableContent) || tc.meta?.output != null;
+}
+
+/** The label is the description, so the command itself is only shown in the open card. */
+function showsCommandHeader(tc: ToolCallItem): boolean {
+  return isTerminalKind(tc.kind) && Boolean(tc.meta?.description) && Boolean(tc.title);
 }
 
 export function isRunning(tc: ToolCallItem): boolean {
@@ -336,7 +345,7 @@ export function RowMeta({ tc, prefix }: { tc: ToolCallItem; prefix?: string | nu
  */
 function OutputCard({ tc, children }: { tc: ToolCallItem; children: React.ReactNode }) {
   const failed = tc.status === "error";
-  const showCommand = Boolean(tc.meta?.description) && Boolean(tc.title);
+  const showCommand = showsCommandHeader(tc);
   return (
     <div
       className={cn(
@@ -357,7 +366,7 @@ function OutputCard({ tc, children }: { tc: ToolCallItem; children: React.ReactN
           <CommandLabel command={tc.title} />
         </div>
       )}
-      <div className="px-2 py-1.5">{children}</div>
+      {children && <div className="px-2 py-1.5">{children}</div>}
     </div>
   );
 }
@@ -377,8 +386,15 @@ export function RowBody({ tc }: { tc: ToolCallItem }) {
   // A compaction summary is the agent's own prose, not machine output, so it reads as markdown.
   const summary =
     tc.kind === "compact"
-      ? tc.content.flatMap((c) => (c.type === "content" ? [c.content.text] : [])).join("")
+      ? tc.content
+          .flatMap((c) =>
+            c.type === "content" && c.content.type === "text" ? [c.content.text] : [],
+          )
+          .join("")
       : "";
+
+  const blocks = tc.content.filter(isRenderableContent);
+  const failed = tc.status === "error";
 
   const body = reason ? (
     <pre className="font-mono text-[11px] break-words whitespace-pre-wrap text-warning/80">
@@ -389,24 +405,24 @@ export function RowBody({ tc }: { tc: ToolCallItem }) {
     <div className="max-h-64 overflow-y-auto text-xs text-muted-foreground">
       <MarkdownBlock text={summary} />
     </div>
-  ) : (
+  ) : blocks.length === 0 && !meta?.output && !failed ? null : (
     <div className="space-y-1.5">
-      {tc.content.map((c, i) => (
+      {blocks.map((c, i) => (
         <ToolCallContentBlock key={i} content={c} />
       ))}
-      {tc.content.length === 0 && meta?.output && (
+      {blocks.length === 0 && meta?.output && (
         <div className="max-h-64 overflow-y-auto">
           <pre
             className={cn(
               "font-mono text-[11px] break-words whitespace-pre-wrap",
-              tc.status === "error" && "text-destructive",
+              failed && "text-destructive",
             )}
           >
             {meta.output}
           </pre>
         </div>
       )}
-      {tc.status === "error" && tc.content.length === 0 && !meta?.output && (
+      {failed && blocks.length === 0 && !meta?.output && (
         <span className="text-xs text-destructive italic">
           {meta?.errorText ?? "Tool call failed"}
         </span>

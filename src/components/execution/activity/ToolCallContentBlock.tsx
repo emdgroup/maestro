@@ -1,6 +1,7 @@
 import { Component } from "react";
 import type { ReactNode } from "react";
 import { MarkdownBlock } from "@/components/common/markdown/MarkdownBlock";
+import { ZoomableContent } from "@/ui/zoomable-content";
 import type { ToolCallContent } from "./types";
 
 export class ContentErrorBoundary extends Component<
@@ -61,11 +62,44 @@ export function unwrapWholeFence(text: string): string | null {
   return hasCodeFence(inner) ? null : inner;
 }
 
-export function ToolCallContentBlock({ content }: { content: ToolCallContent }) {
+/**
+ * Whether `ToolCallContentBlock` draws anything for this block. Rows ask before
+ * offering to expand, so a block it cannot draw never opens onto an empty box.
+ */
+export function isRenderableContent(content: ToolCallContent): boolean {
   switch (content.type) {
     case "content": {
-      const text = content.content?.text;
-      if (!text) return null;
+      const block = content.content;
+      if (block?.type === "image") return Boolean(block.data);
+      const text = block?.text;
+      return Boolean(text && (unwrapWholeFence(text) ?? text).trim());
+    }
+    case "diff":
+      return content.newText != null;
+    case "terminal":
+      return true;
+    default:
+      return false;
+  }
+}
+
+export function ToolCallContentBlock({ content }: { content: ToolCallContent }) {
+  if (!isRenderableContent(content)) return null;
+  switch (content.type) {
+    case "content": {
+      if (content.content.type === "image") {
+        const src = `data:${content.content.mimeType};base64,${content.content.data}`;
+        return (
+          <ZoomableContent
+            ariaLabel="Tool result image"
+            className="w-fit max-w-full"
+            lightboxContent={<img src={src} alt="Tool result" />}
+          >
+            <img src={src} alt="Tool result" className="max-h-64 max-w-full rounded" />
+          </ZoomableContent>
+        );
+      }
+      const text = content.content.text;
       const bare = unwrapWholeFence(text);
       // The `[&_pre]:` rules carry the same wrapping into the fenced branch,
       // where the `pre` is the highlighter's and out of reach. `!` because they land on an
@@ -87,13 +121,10 @@ export function ToolCallContentBlock({ content }: { content: ToolCallContent }) 
         </div>
       );
     }
-    case "diff": {
-      const newText = (
-        content as { type: "diff"; path: string; oldText: string | null; newText?: string }
-      ).newText;
-      if (newText == null) return null;
-      return <InlineDiffBlock path={content.path} oldText={content.oldText} newText={newText} />;
-    }
+    case "diff":
+      return (
+        <InlineDiffBlock path={content.path} oldText={content.oldText} newText={content.newText} />
+      );
     case "terminal":
       return (
         <div className="text-[11px] text-muted-foreground font-mono bg-muted/50 rounded px-2 py-1">
