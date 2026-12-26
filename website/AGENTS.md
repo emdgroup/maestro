@@ -23,3 +23,6 @@ Its first and last frames are the same poster, `website/public/maestro-poster.we
 that too if the opening frame changes, and update the `1:05` on the play button if the length
 does. The release is not marked Latest and must stay that way: the download page links
 `releases/latest/download/`.
+
+Its music is "Fireworks" by Alexander Nakarada, which FreePD published as CC0. FreePD has closed;
+the track is in the Internet Archive item `freepd`.
