@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.3.1](https://github.com/emdgroup/maestro/compare/v1.3.0...v1.3.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **activity:** show tool result images and stop rows expanding onto nothing ([c0bbe64](https://github.com/emdgroup/maestro/commit/c0bbe647a24ee3c13793532e58a382f27bcb3d33))
+* **agents:** stop selecting a bot's session when another session closes ([e5bcbda](https://github.com/emdgroup/maestro/commit/e5bcbda5f36eb711a6898e2c5b15bb55c98985da))
+* **server:** resume a session whose self-started turn hit the usage limit ([160aaad](https://github.com/emdgroup/maestro/commit/160aaadbfc7cee56c21f44935f8c18a778d84ad3))
+
 ## [1.3.0](https://github.com/emdgroup/maestro/compare/v1.2.0...v1.3.0) (2026-12-26)
 
 
