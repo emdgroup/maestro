@@ -15,6 +15,8 @@ A loop needs a git project, since it always works in a worktree of its own. The 
 
 ## Setting up a loop
 
+You can fill in a loop yourself, or [ask an agent](./ask-your-agent) in any session for one: "make this a loop that runs until `bun test` passes". It creates the loop with its checks and limits, and leaves it in Planning for you to review.
+
 The goal is the task's description. Everything else is on the **Loop** tab, the first tab of a loop's task screen. A loop starts with no checks, and cannot start until it has one.
 
 ### Prepare loop
@@ -96,4 +98,4 @@ When every check except yours passes, the loop moves to Review and the card read
 
 **Settings → Agents → Task workflow stages** has a **Loops** tab with a profile for each role: **Preparation** writes the tests and checks with you, **Building** works toward the goal, and **Judging** decides the judge checks and writes the digest. Without a profile, Preparation and Building run on the project's default agent, and Judging on Build's agent. A task's **Agents** button overrides them for that loop.
 
-**Waiting on you** on the same tab limits how many loops wait on you at once. Once that many wait for an answer or a sign-off, auto mode starts no more queued loops; **Start anyway** on a queued loop starts it regardless.
+**Waiting on you** on the same tab limits how many loops wait on you at once. Once that many wait for an answer or a sign-off, **Auto-run** starts no more queued loops; **Start anyway** on a queued loop starts it regardless.
