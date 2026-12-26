@@ -220,6 +220,8 @@ pub struct TurnFacts {
     pub usage_limited: bool,
     /// The last plan-limit reading the turn carried.
     pub plan_reading: Option<crate::agent_gate::PlanReading>,
+    /// The agent started the turn itself, see [`take_refused_self_started`].
+    pub self_started: bool,
 }
 
 #[derive(Default)]
@@ -230,6 +232,10 @@ struct TurnState {
     closing: ClosingMessage,
     usage_limited: bool,
     plan_reading: Option<crate::agent_gate::PlanReading>,
+    /// A prompt is outstanding, so its answer ends the turn.
+    prompted: bool,
+    /// The last plan reading says the account's requests are refused.
+    refused: bool,
 }
 
 /// Per session, keyed by routing id. An entry is dropped when its turn's facts are taken, which
@@ -247,7 +253,11 @@ pub(crate) fn note_turn_started(session_id: &str) {
     crate::subagents::turn_started(session_id);
     crate::agent_gate::forget(session_id);
     if let Ok(mut turns) = TURNS.lock() {
-        turns.remove(session_id);
+        let state = TurnState {
+            prompted: true,
+            ..Default::default()
+        };
+        turns.insert(session_id.to_string(), state);
     }
 }
 
@@ -280,7 +290,10 @@ pub(crate) fn note_update(session_id: &str, payload: &serde_json::Value) {
         }
         Some("usage_update") => {
             if let Some(reading) = crate::agent_gate::reading(payload) {
-                with_state(session_id, |state| state.plan_reading = Some(reading));
+                with_state(session_id, |state| {
+                    state.plan_reading = Some(reading);
+                    state.refused = crate::agent_gate::is_refusal(payload);
+                });
             }
         }
         _ => {}
@@ -290,6 +303,28 @@ pub(crate) fn note_update(session_id: &str, payload: &serde_json::Value) {
 /// The agent refused the prompt for a usage limit.
 pub(crate) fn note_usage_limited(session_id: &str) {
     with_state(session_id, |state| state.usage_limited = true);
+}
+
+/// The facts of a turn the agent started itself, once `payload` ends it and a usage limit refused
+/// it. An agent goes back to work with no prompt when a background task of its finishes, so no
+/// answer reports the refusal. The `usage_update` with the cost is the last thing such a turn sends.
+pub(crate) fn take_refused_self_started(
+    session_id: &str,
+    payload: &serde_json::Value,
+) -> Option<TurnFacts> {
+    if payload["sessionUpdate"] != "usage_update" || payload["cost"].is_null() {
+        return None;
+    }
+    let refused = TURNS
+        .lock()
+        .ok()?
+        .get(session_id)
+        .is_some_and(|state| state.refused && !state.prompted);
+    refused.then(|| TurnFacts {
+        usage_limited: true,
+        self_started: true,
+        ..take_turn_facts(session_id)
+    })
 }
 
 /// Read and forget what the session's current turn produced.
@@ -309,6 +344,7 @@ pub(crate) fn take_turn_facts(session_id: &str) -> TurnFacts {
         closing_message: (!message.trim().is_empty()).then_some(message),
         usage_limited: state.usage_limited,
         plan_reading: state.plan_reading,
+        self_started: false,
     }
 }
 
@@ -359,6 +395,46 @@ mod tests {
                     window: None,
                 })
             );
+        }
+
+        /// The updates `claude-agent-acp` 0.119.2 sent when a background task woke the agent and
+        /// the 5-hour limit refused it.
+        #[test]
+        fn a_refused_turn_the_agent_started_itself_ends_at_its_cost() {
+            let sid = "facts-self-started";
+            let reading = |status: &str| {
+                serde_json::json!({
+                    "sessionUpdate": "usage_update", "used": 1, "size": 2,
+                    "_meta": {"_claude/rateLimit": {
+                        "status": status, "rateLimitType": "five_hour", "resetsAt": 1234,
+                        "isUsingOverage": false
+                    }}
+                })
+            };
+            let cost = serde_json::json!({
+                "sessionUpdate": "usage_update", "used": 1, "size": 2,
+                "cost": {"amount": 23.2, "currency": "USD"},
+                "_meta": {"_claude/origin": {"kind": "task-notification"}}
+            });
+            let send = |payload: &serde_json::Value| {
+                note_update(sid, payload);
+                take_refused_self_started(sid, payload)
+            };
+
+            // While a prompt is outstanding, its answer reports the refusal.
+            note_turn_started(sid);
+            assert_eq!(send(&reading("rejected")), None);
+            assert_eq!(send(&cost), None);
+            take_turn_facts(sid);
+
+            assert_eq!(send(&reading("rejected")), None, "the turn still runs");
+            let facts = send(&cost).expect("refused");
+            assert!(facts.usage_limited && facts.self_started);
+            assert_eq!(facts.plan_reading.unwrap().resets_at, Some(1234));
+            assert_eq!(send(&cost), None, "reported once");
+
+            assert_eq!(send(&reading("allowed_warning")), None);
+            assert_eq!(send(&cost), None, "the plan still allowed it");
         }
 
         #[test]

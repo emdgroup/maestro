@@ -67,6 +67,13 @@ pub(crate) fn reading(payload: &Value) -> Option<PlanReading> {
     })
 }
 
+/// Whether a `usage_update` says the account's requests are refused: its limit is spent, and no
+/// extra usage pays for them.
+pub(crate) fn is_refusal(payload: &Value) -> bool {
+    let info = &payload["_meta"]["_claude/rateLimit"];
+    info["status"] == "rejected" && info["isUsingOverage"] != true
+}
+
 /// Whether a failed prompt was refused for a usage limit: Claude's `errorKind`, or for any agent
 /// an error message that names one.
 pub(crate) fn is_limit(data: Option<&Value>, message: &str) -> bool {
@@ -400,11 +407,16 @@ mod tests {
         let read = reading(&update).unwrap();
         assert_eq!(read.resets_at, Some(9000));
         assert_eq!(read.window.as_deref(), Some("seven_day"));
+        assert!(is_refusal(&update));
+        let mut paid = update.clone();
+        paid["_meta"]["_claude/rateLimit"]["isUsingOverage"] = true.into();
+        assert!(!is_refusal(&paid), "extra usage pays for it");
         let warning = serde_json::json!({"_meta": {"_claude/rateLimit": {
             "status": "allowed_warning", "resetsAt": 1000,
             "unifiedWindows": {"five_hour": {"utilization": 0.9, "resetsAt": 1000}}
         }}});
         assert_eq!(reading(&warning).unwrap().resets_at, None);
+        assert!(!is_refusal(&warning));
         assert_eq!(reading(&serde_json::json!({"used": 1})), None);
     }
 

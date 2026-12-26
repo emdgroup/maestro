@@ -375,6 +375,12 @@ since the agent already keeps it in its history. A refusal of that puts it back 
 prompt the user sends first takes it off (`turn::note_turn_started`), as does turning the switch
 off. The sweep never closes a waiting session, so its agent stays alive until the reset.
 
+An agent also starts turns itself, when a background task of its finishes, and no prompt answer
+reports a refusal of those. `turn::take_refused_self_started` reads it off the stream instead: a
+`_claude/rateLimit` that is `rejected`, then the `usage_update` with the cost that ends the turn.
+That closes the gate and puts the session on the list, and touches nothing else: no usage row, no
+task turn, no run.
+
 ## Automations live in the daemon
 
 An automation is a prompt, an agent and a workspace, run on a schedule or on demand. **None of it

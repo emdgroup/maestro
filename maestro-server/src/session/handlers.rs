@@ -362,6 +362,16 @@ impl ConnectionHandlers {
             }
         } else {
             crate::turn::note_update(&maestro_sid, &payload);
+            if let Some(facts) = crate::turn::take_refused_self_started(&maestro_sid, &payload) {
+                crate::helpers::announce_turn_end(crate::helpers::TurnEnd {
+                    session_id: maestro_sid.clone(),
+                    stop_reason: "error".to_string(),
+                    facts,
+                    usage: None,
+                    model_usage: None,
+                    meter: Default::default(),
+                });
+            }
             crate::usage_store::note_update(&maestro_sid, &payload);
             crate::session_title::note_update(&acp_sid, &payload, &self.router, &self.stdout).await;
         }
