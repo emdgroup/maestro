@@ -16,9 +16,13 @@
 
 ---
 
-Maestro is a desktop app that runs coding agents against your repositories. Tasks live on a Kanban board. Each one moves through refinement, planning, implementation and review, and a different agent can own each stage. Implementation happens in its own git worktree, so several tasks run at once without touching each other's files. You watch every session live, comment on the diff, and decide how the work lands: merge it, push it, or open a pull request.
+Maestro is a desktop app for running coding agents against your repositories, many at a time. Put work on a Kanban board, and each task moves through refinement, planning, implementation and review, with a different agent for each stage if you like. Give an agent a list of checks, and it loops until they pass. Hand recurring work to bots, which remember what they learn, work on a schedule, and come back with questions and suggestions.
 
-Maestro brings no agent of its own. It drives the one you already use (Claude Code, Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCode, goose, Cline and many others that support the [Agent Client Protocol](https://agentclientprotocol.com/) — on your laptop, on a server over SSH, in WSL, or in a container.
+Every task gets its own git worktree, so agents never touch each other's files. You watch each session live, comment on the diff, and decide how the work lands: merge it, push it, or open a pull request.
+
+Or just ask. Every agent can [run Maestro for you](#ask-your-agent): fill the board, set up a loop, schedule an automation, create a bot.
+
+Maestro brings no agent of its own. It drives the one you already use (Claude Code, Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCode, goose, Cline and many others that support the [Agent Client Protocol](https://agentclientprotocol.com/)) on your laptop, on a server over SSH, in WSL, or in a container.
 
 ---
 
@@ -41,22 +45,41 @@ The `.dmg`, `.AppImage` and `-setup.exe` builds update themselves in-app. The `.
 
 ## Features
 
-| Feature             | What it gives you                                                                             |
-| ------------------- | --------------------------------------------------------------------------------------------- |
-| Kanban pipeline     | Tasks move through refine, plan, code and review, with a different agent for each stage       |
-| Loops               | Agents iterate in fresh sessions until your tests and checks pass                             |
-| Parallel worktrees  | Every task works on its own branch, so several agents run at once without conflicts           |
-| Live sessions       | Every tool call, permission prompt and question as it happens, with files, diff and terminals |
-| Diff review         | Comment on lines, send the work back, then merge, push or open a pull request                 |
-| Canvas              | Agents show dashboards, charts and UI mockups you can annotate, not just text                 |
-| Automations         | Agents run on a schedule, from a webhook or on demand, even with no window open               |
-| Collections         | Prompts, skills, MCP servers and automation templates, managed in one place for every agent   |
-| Any ACP agent       | Claude Code, Codex, Gemini CLI, Copilot, Cursor, OpenCode and more, or your own               |
-| Remote connections  | Run agents locally, over SSH, in WSL or in a container                                        |
-| Integrations        | Import issues from GitHub, GitLab, Jira, Linear and others; open pull requests on your forge  |
-| Persistent sessions | Sessions keep running when you close the window and pick up again when you return             |
+| Feature             | What it gives you                                                                              |
+| ------------------- | ---------------------------------------------------------------------------------------------- |
+| Kanban pipeline     | Tasks move through refine, plan, code and review, with a different agent for each stage        |
+| Loops               | Agents iterate in fresh sessions until your tests and checks pass                              |
+| Bots                | Named agents with a purpose and a memory, that do their jobs and suggest what to do next       |
+| Automations         | Agents run on a schedule, from a webhook or on demand, even with no window open                |
+| Agent-run setup     | Ask any agent to create tasks, loops, automations and bots, and it does it in Maestro          |
+| Parallel worktrees  | Every task works on its own branch, so several agents run at once without conflicts            |
+| Live sessions       | Every tool call, permission prompt and question as it happens, with files, diff and terminals  |
+| Diff review         | Comment on lines, send the work back, then merge, push or open a pull request                  |
+| Canvas              | Agents answer with dashboards, charts and UI mockups you can click and annotate, not just text |
+| Collections         | Bots, automations, prompts, skills and MCP servers, managed in one place for every agent       |
+| Home                | Every machine and project on one board, with what is working and what needs you                |
+| Usage               | What your agents cost and the tokens they used, by project, model and day                      |
+| Any ACP agent       | Claude Code, Codex, Gemini CLI, Copilot, Cursor, OpenCode and more, or your own                |
+| Remote connections  | Run agents locally, over SSH, in WSL or in a container                                         |
+| Integrations        | Import issues from GitHub, GitLab, Jira, Linear and others; open pull requests on your forge   |
+| Persistent sessions | Agents and queued tasks keep going when you close the window, and are there when you return    |
 
 The full guide, from setting up an agent to how a task moves across the board, is on the [Maestro website](https://emdgroup.github.io/maestro). Release notes are in the [changelog](https://emdgroup.github.io/maestro/changelog).
+
+### Ask your agent
+
+Every session comes with tools for Maestro itself, so you can ask for what you would otherwise click together:
+
+| Say this to any agent                                            | What happens                                                               |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| "Split this plan into tasks"                                     | The cards appear on your board, in Planning                                |
+| "Make this a loop that runs until `bun test` passes"             | A loop with its checks and limits, ready for you to start                  |
+| "Every Monday at 9, list the dependencies that are safe to bump" | A scheduled automation                                                     |
+| "Create a bot that watches CI on main and tells me what broke"   | A bot with its purpose, jobs and skills, created once you have approved it |
+| "Which tasks are waiting on me?"                                 | An answer read from the board                                              |
+| "Show me the test coverage as a dashboard"                       | A canvas beside the conversation, with controls that work                  |
+
+Running an automation and creating, changing or deleting a bot always ask you first. [What an agent can and cannot do](https://emdgroup.github.io/maestro/guide/ask-your-agent) is in the guide.
 
 ---
 
@@ -75,7 +98,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, branch conventions and PR guid
 | Database | SQLite (rusqlite)                                         |
 | SSH      | russh                                                     |
 | Protocol | ACP (Agent Client Protocol) via resident `maestro-server` |
-| Type gen | ts-rs + tauri-specta                                      |
+| Type gen | specta + tauri-specta                                     |
 
 ### Development commands
 

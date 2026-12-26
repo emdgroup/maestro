@@ -9,10 +9,10 @@ The Tasks tab (**Ctrl+1**) is the Kanban board. Every task crosses it from left 
 The toolbar above the columns:
 
 - **Search tasks...** (**Ctrl+F**) filters by title, and **Priority** and **Label** filter by those.
-- **All**, **Pipeline** and **Loops** filter by how tasks run.
-- The agent slots badge, such as `2/4`, shows how many agents are running against how many the connection allows. A session waiting in Review still holds its slot.
-- **Manual** or **Auto** decides whether tasks in Queue start on their own.
 - **Needs me**, with a count, shows only the tasks waiting on you.
+- **All**, **Pipeline** and **Loops** filter by how tasks run.
+- The agent slots badge, such as **3 of 8**, shows how many agents are running against how many the connection allows. A session waiting in Review still holds its slot.
+- **Auto-run** decides whether tasks in Queue start on their own.
 - **Archive** lists finished and cancelled tasks, searchable, and reopens any of them.
 - **New Task** (**Ctrl+N**).
 
@@ -34,11 +34,11 @@ Turn on **Create another** to keep the dialog open for the next one.
 
 When the project has issue tracking set up (see [Settings, Issue tracking](./settings#issue-tracking)), the dialog header carries an **Import issue** button with the tracker's logo. It opens a searchable list of the project's open issues, with a preview of the one under the cursor and a link to open it in the browser.
 
-Picking an issue fills the dialog: its title and body become the task's, its type becomes a label, and its priority carries over when it matches one of Maestro's. You can still edit everything before pressing **Create**. **Choose another issue** swaps it, and removing the issue clears what it filled in. Import works with GitHub, GitLab, Gitea, Forgejo, Azure DevOps and Jira Cloud.
+Picking an issue fills the dialog: its title and body become the task's, its type becomes a label, and its priority carries over when it matches one of Maestro's. You can still edit everything before pressing **Create**. **Choose another issue** swaps it, and removing the issue clears what it filled in. Import works with GitHub, GitLab, Gitea, Forgejo, Azure DevOps, Jira Cloud and Linear.
 
 <img src="../../docs/assets/issue-import.webp" alt="The Import issue list for emdgroup/maestro with a preview of the highlighted bug report" width="960" />
 
-An agent's answer can become a task too: every message in a session has **Create task from message**, which takes the first line as the title and the rest as the description. Select part of the message first to use only that.
+You can also ask an agent in any session to [create the tasks for you](./ask-your-agent), one or a whole plan's worth. And an agent's answer can become a task: every message in a session has **Create task from message**, which takes the first line as the title and the rest as the description. Select part of the message first to use only that.
 
 ### Refining a thin description
 
@@ -54,7 +54,7 @@ Nothing runs until you move the card. Refine it, edit it, or pick its agents her
 
 ### Queue
 
-Drag a card to Queue and Maestro starts it as soon as there is room. **Auto** starts everything eligible; **Manual** starts only tasks you start yourself with **Execute**. Room is measured per connection, either from free memory or as a fixed number of agents.
+Drag a card to Queue to line it up. With **Auto-run** on, everything eligible starts as soon as there is room; with it off, only the tasks you start yourself with **Execute** do. Room is measured per connection, either from free memory or as a fixed number of agents.
 
 ### In progress
 

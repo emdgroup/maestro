@@ -16,7 +16,7 @@ Pages come in three groups. **Project** pages appear only with a project open. O
 
 **Task workflow stages** sets up the agent for each stage, on two tabs. **Pipeline** holds a [task](./tasks)'s stages, **Refine**, **Plan**, **Implement** and **Review**. **Loops** holds a loop's, **Prepare**, then **Build** and **Judge** for each iteration. Click a stage to see its profiles. **Add profile** creates one, with its own agent, model, permission mode, effort and instructions. A project opened for the first time starts with one profile per stage on the default agent. Without a profile, Refine, Plan and Review are skipped, Implement, Prepare and Build run on the default agent, and Judge runs on Build's agent. Profiles are saved in `.maestro/profiles.json`.
 
-**Waiting on you**, on the Loops tab, sets how many [loops](./loops) may wait on you at once before auto mode starts no more of them. 0 means no limit.
+**Waiting on you**, on the Loops tab, sets how many [loops](./loops) may wait on you at once before **Auto-run** starts no more of them. 0 means no limit.
 
 ### Git
 
@@ -43,7 +43,7 @@ These pages apply to the machine the project lives on, and to every project on i
 
 ### Running agents
 
-How many agents Auto mode runs at once on this machine: estimated **From free memory**, or **A fixed number** from 0 to 64.
+How many agents **Auto-run** starts at once on this machine: estimated **From free memory**, or **A fixed number** from 0 to 64.
 
 <img src="../../docs/assets/settings-running-agents.webp" alt="The Running agents page choosing between free memory and a fixed number" width="960" />
 

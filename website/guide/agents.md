@@ -133,6 +133,6 @@ Agents run in a background Maestro server on each connection, not inside the win
 
 Tasks live in the same server, so the [task pipeline](./tasks#how-a-task-moves) keeps going with every window closed: queued tasks start, plans and reviews run, and Home shows what is waiting on you when you return. Only a task waiting on its pull request needs a window open, since checking the forge uses your keychain token.
 
-## Agents that talk back
+## Agents that run Maestro
 
-Every session gets Maestro's own tools. An agent can create and update tasks on your board, read and comment on the task it works on, manage automations, templates and prompts, and draw canvases. Running an automation always asks you first.
+Every session gets Maestro's own tools, so you can ask an agent to put tasks and loops on your board, set up automations, create a bot, or save and use your prompts. [Ask your agent](./ask-your-agent) lists what it can do and what asks you first.

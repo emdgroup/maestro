@@ -44,6 +44,7 @@ export default defineConfig({
         items: [
           { text: "Getting started", link: "/guide/getting-started" },
           { text: "Home", link: "/guide/home" },
+          { text: "Ask your agent", link: "/guide/ask-your-agent" },
         ],
       },
       {

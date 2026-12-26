@@ -1,6 +1,6 @@
 # Collections
 
-The Collections tab (**Ctrl+3**) holds what you reuse across sessions: **Automations** (with their templates), [**Bots**](./bots), **Prompts**, **Skills** and **MCP servers**. The main button in the toolbar creates a new item of the section you are in.
+The Collections tab (**Ctrl+3**) holds what you reuse across sessions: **Automations** (with their templates), [**Bots**](./bots), **Prompts**, **Skills** and **MCP servers**. The main button in the toolbar creates a new item of the section you are in, and an agent can create automations, bots and prompts when you [ask it to](./ask-your-agent).
 
 ## Automations
 

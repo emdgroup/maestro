@@ -44,6 +44,9 @@ features:
   - title: Bots
     details: Named agents with a memory and a purpose, that do their jobs and suggest what to do next.
     link: /guide/bots
+  - title: Agents that run Maestro
+    details: Ask any agent to fill your board, start a loop, schedule an automation or create a bot.
+    link: /guide/ask-your-agent
   - title: Any ACP agent
     details: Claude Code, Codex, Gemini CLI, Copilot, Cursor, OpenCode and more, or your own.
     link: /guide/custom-agents
