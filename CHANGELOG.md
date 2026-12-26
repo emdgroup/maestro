@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/emdgroup/maestro/compare/v1.2.0...v1.3.0) (2026-12-26)
+
+
+### Features
+
+* **bots:** let an agent create, read, change and delete bots ([96494d0](https://github.com/emdgroup/maestro/commit/96494d0e182eb0950e2184ea3c4de6179410ab98))
+
 ## [1.2.0](https://github.com/emdgroup/maestro/compare/v1.1.0...v1.2.0) (2026-12-24)
 
 
