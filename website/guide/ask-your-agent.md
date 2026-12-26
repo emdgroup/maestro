@@ -4,6 +4,8 @@ Every agent you run in Maestro gets tools for Maestro itself. So most of what yo
 
 There is nothing to install or switch on. The tools come from Maestro's own **maestro** MCP server, which every session starts with.
 
+<img src="../../docs/assets/agent-tools.webp" alt="An agent asked to plan an export command and create a release notes bot: its two queued tasks are already running in the session list, and Maestro asks whether to create the bot, with Deny and Create" width="960" />
+
 ## What you can ask for
 
 | Ask, for example                                                        | What you get                                                                                |
@@ -31,12 +33,17 @@ Maestro shows you the details and waits for your answer before an agent:
 
 The rest happens at once and shows up in the app straight away: a new task waits in Planning, and a new automation is live as soon as it is created. On top of that, the agent's own permission mode decides whether it asks you before using a tool.
 
-## What an agent cannot do
+## Limits
 
-- It works in the project of its session, and cannot see another project's board, bots or automations. Shared prompts and your automation templates are the exception, since every project has them.
-- It can move a task, but not cancel, archive or delete it.
-- Bots cannot create, change or delete bots. Only you decide what a bot is.
-- Maestro gives it no tools for your settings, connections, integrations, skills or MCP servers.
+Two limits are there on purpose:
+
+- **An agent stays in its project.** It cannot see another project's board, bots or automations. Shared prompts and your automation templates are the exception, since every project has them.
+- **Bots cannot create, change or delete bots.** A bot works while nobody watches, and one that could make bots could keep making them. Only you decide what a bot is.
+
+For the rest there is no tool yet, so you do it in the app:
+
+- cancelling, archiving or deleting a task. An agent can move a task to any column;
+- your settings, connections, integrations, skills and MCP servers.
 
 Tasks, loops and the project's prompts work with every Maestro window closed. The other tools need a window open.
 

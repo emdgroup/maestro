@@ -24,7 +24,7 @@ Each automation is a row with a switch that pauses or resumes its trigger. **Run
 - **Runs on**: the agent, model, effort and permission mode.
 - **Workspace** (git projects): where it works. With **Create new worktree**, each run gets its own worktree and branch. It is removed when the run ends with nothing to lose, and kept, with a note saying why, when there is.
 
-<img src="../../docs/assets/automation-editor.webp" alt="The automation editor with a weekday 09:00 schedule, its five cron fields and the next run" width="960" />
+<img src="../../docs/assets/automation-editor.webp" alt="The automation editor with a weekday 09:00 schedule, its five cron fields, the next run, and the agent it runs on" width="720" />
 
 ### Webhooks
 

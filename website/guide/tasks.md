@@ -4,7 +4,7 @@ The Tasks tab (**Ctrl+1**) is the Kanban board. Every task crosses it from left 
 
 ## The board
 
-<img src="../../docs/assets/board.webp" alt="Maestro Kanban board with two agents in progress, a loop and several tasks waiting in Review, and one task queued" width="960" />
+<img src="../../docs/assets/board.webp" alt="Maestro Kanban board with two agents in progress, and a loop and two tasks waiting in Review" width="960" />
 
 The toolbar above the columns:
 

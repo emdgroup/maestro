@@ -12,7 +12,7 @@
 
 ---
 
-<p align="center"><img src="docs/assets/workflow.webp" alt="Running a task from the Kanban board, watching the agent work in its session, and reviewing the diff in Maestro" width="960" /></p>
+<p align="center"><img src="docs/assets/workflow.webp" alt="A tour of Maestro: Home, an agent planning tasks and creating a bot on request, two tasks running on the board, a loop with its checks, the diff review, a canvas dashboard and a bot with a question and suggestions" width="960" /></p>
 
 ---
 
