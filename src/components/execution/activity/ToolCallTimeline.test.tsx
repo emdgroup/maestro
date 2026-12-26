@@ -230,3 +230,45 @@ describe("file rows", () => {
     expect(screen.queryByRole("button", { name: "ToolCallTimeline.tsx" })).toBeNull();
   });
 });
+
+describe("rows only expand onto something", () => {
+  const withContent = (content: unknown[], extra: Partial<ToolCallItem> = {}): ToolCallItem => ({
+    ...call("a", "Read a.jpg"),
+    content: content as ToolCallItem["content"],
+    ...extra,
+  });
+  const toggle = () => document.querySelector("[aria-expanded]");
+
+  it("shows the image a read returned", () => {
+    const image = { type: "image", data: "AAAA", mimeType: "image/jpeg" };
+    render(<ToolCallTimeline items={[withContent([{ type: "content", content: image }])]} />);
+    expect(screen.getByRole("img").getAttribute("src")).toBe("data:image/jpeg;base64,AAAA");
+  });
+
+  it.each([
+    ["empty text", { type: "text", text: "" }],
+    ["an empty fence", { type: "text", text: "```\n\n```" }],
+    ["a block type we do not draw", { type: "audio", data: "AAAA", mimeType: "audio/wav" }],
+  ])("offers no toggle for %s", (_name, content) => {
+    const item = withContent([{ type: "content", content }]);
+    render(<ActivityToolCallGroup items={[item]} />);
+    expect(toggle()).toBeNull();
+  });
+
+  it("explains a failure whose content draws nothing", () => {
+    const empty = { type: "content", content: { type: "text", text: "" } };
+    render(<ToolCallTimeline items={[withContent([empty], { status: "error" })]} />);
+    expect(screen.getByText("Tool call failed")).toBeTruthy();
+  });
+
+  it("still opens a silent command whose text is behind its description", () => {
+    const item = withContent([], {
+      title: "touch x",
+      kind: "execute",
+      meta: { toolName: "Bash", description: "Create the marker" },
+    });
+    const { container } = render(<ToolCallTimeline items={[item]} />);
+    expect(toggle()).not.toBeNull();
+    expect(container.textContent).toContain("touch x");
+  });
+});
