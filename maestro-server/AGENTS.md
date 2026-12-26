@@ -469,7 +469,7 @@ as Done (no changes); one that changed something stops at Approval for the user.
 an open question waits**: a turn that would complete while `asks::open_for_task` holds ends as
 stalled instead (blocked on the user), and the answer goes back to the session that asked.
 
-**Bots hand work to bots with `hand_off`**, listed with `list_bots` only in a bot's session. The
+**Bots hand work to bots with `hand_off`**, listed only in a bot's session. The
 gateway cannot start a run, so the daemon's loop answers `hand_off` itself (`handoffs::tool_call`)
 before the call reaches `handle_host_tool_call`. The guardrails are the daemon's, in
 `handoffs::admit`: never to itself or to a bot already in the chain (`parent_id` links a hand-off to
@@ -719,6 +719,9 @@ without canvas and task tools.
 | `create_task` / `list_tasks`                      | the gateway, scoped to the session's project   | the task, or the list         |
 | `get_task` / `update_task` / `comment_task`       | the gateway, scoped to the session's project   | the task, or the new entry    |
 | automation and run tools (`*_automation*`)        | the host, scoped to the session's project      | the automation, or the run    |
+| `create_bot` / `update_bot` / `delete_bot`        | the host, after the user approves              | the bot and its automations   |
+| `get_bot`                                         | the host, scoped to the session's project      | the bot, soul, skills, jobs   |
+| `list_bots`                                       | the gateway, scoped to the session's project   | a line per bot                |
 | template tools (`*_template*`)                    | the host, app-wide; built-ins are read-only    | the template                  |
 | prompt tools on `project-N`                       | the gateway, scoped to the session's project   | the prompt, or the list       |
 | prompt tools on `shared-N`                        | the host, any one attached window              | the prompt, or the list       |
@@ -726,11 +729,20 @@ without canvas and task tools.
 A task tool works with no window attached: the session's project and task come from its binding
 in the daemon's session map, and the write is pushed to whatever windows there are, or to none.
 
-**`run_automation` asks the user first**, as an ordinary permission prompt: it emits
-`acp://permission-request/<session>` itself and parks the answer in `pending_host_tools`, and
-`respond_acp_permission` takes it from there before anything is forwarded to the server. The call
-waits at most 60 seconds, under the gateway's 90, and answers `{pending}` after that; the answer is
-acted on by a task of its own, so a run approved later still starts.
+**`run_automation`, `create_bot`, `update_bot` and `delete_bot` ask the user first** (`host_tools::ask_first`), as an ordinary
+permission prompt: it emits `acp://permission-request/<session>` itself and parks the answer in
+`pending_host_tools`, and `respond_acp_permission` takes it from there before anything is forwarded
+to the server. The call waits at most 60 seconds, under the gateway's 90, and answers `{pending}`
+after that; the answer is acted on by a task of its own, so a run or a bot approved later is still
+started or made.
+
+**`create_bot` makes a whole bot or none** (`src-tauri/src/acp/bot_tools.rs`): the bot, its
+personality, skills, jobs and patrol, as the New bot dialog does. Names, skill names and schedules
+are checked before the user is asked, the question shows every prompt, check and skill in full
+since approving it approves them all, and a step that fails afterwards deletes the bot again.
+`update_bot` has no such undo: it says that part of the change may be missing. The four tools in
+`mcp_stdio::BOT_ADMIN_TOOLS` are neither listed nor answered in a bot's session: a bot that could
+make bots unattended could make them without end, and only the user decides what a bot is.
 
 A canvas call goes both ways on purpose: the gateway emits the session update because it owns that
 channel, and the _same_ call is then forwarded to `host_tools::canvas_ack`, whose answer carries

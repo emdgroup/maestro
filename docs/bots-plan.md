@@ -794,6 +794,11 @@ Built on 2026-12-15. What the build settled that the bullets above leave open:
     next session. The bot still cannot write its own
     skills: only the user writes the soul and skills, so nothing it reads can rewrite them.
 
+- **An agent can manage bots** (2026-12-26). `create_bot` makes the bot, its personality, skills,
+  jobs and patrol in one call; `update_bot` and `delete_bot` change and delete one; `get_bot` reads
+  one whole. Each change is made after the user approves it. Any session but a bot's has them, and
+  `list_bots` is now every session's. A bot's name stays fixed, as on its page.
+
 ## Phase 7: docs
 
 The website guide gets a Bots page: create, soul and memory, asks, look-around, what the daemon

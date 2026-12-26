@@ -8,31 +8,23 @@
 //! undo on the Automations page; a run is an agent set to work unattended.
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use maestro_protocol::mcp_args::required_text;
 use serde::{de::DeserializeOwned, Serialize};
 use serde_json::{json, Value};
-use tauri::Emitter;
 
 use crate::acp::connection_server::{
     query_automation_runs_via_server, query_delete_automation_via_server,
     query_list_automations_via_server, query_run_automation_via_server,
     query_save_automation_via_server,
 };
+use crate::acp::host_tools::{ask_first, Question};
 use crate::acp::ConnectionKey;
 use crate::core::AppState;
 use crate::project::automations::{Automation, AutomationRun, AutomationWorkspace, WebhookOverlap};
 use crate::project::crud::target;
 use crate::templates::{self, AutomationTemplate, TemplateBody};
 use maestro_protocol::HostToolCall;
-
-/// How long `run_automation` waits for the user before answering that it is still waiting. Under
-/// the 90 seconds the server holds a host call open for.
-const CONFIRM_SECONDS: u64 = 60;
-
-/// The option id the confirmation's Run button answers with.
-const RUN_OPTION: &str = "run";
 
 /// What an agent may set on an automation. The id, the project path, `next_due_at` and the
 /// webhook secret are the server's.
@@ -87,7 +79,7 @@ fn overlay<T: Serialize + DeserializeOwned>(
 
 /// An automation as the agent sees it. Without its webhook secret: a secret an agent can read is
 /// one a prompt injection can send somewhere.
-fn automation_json(automation: &Automation) -> Value {
+pub(super) fn automation_json(automation: &Automation) -> Value {
     let mut value = serde_json::to_value(automation).unwrap_or(Value::Null);
     if let Some(object) = value.as_object_mut() {
         object.remove("webhook_secret");
@@ -109,19 +101,22 @@ fn run_summary(run: &AutomationRun) -> Value {
     })
 }
 
-struct Project {
-    id: i32,
-    key: ConnectionKey,
-    path: String,
+pub(super) struct Project {
+    pub(super) id: i32,
+    pub(super) key: ConnectionKey,
+    pub(super) path: String,
 }
 
-async fn project(app_state: &Arc<AppState>, session_id: &str) -> Result<Project, String> {
+pub(super) async fn project(
+    app_state: &Arc<AppState>,
+    session_id: &str,
+) -> Result<Project, String> {
     let id = super::host_tools::session_project_id(app_state, session_id).await?;
     let (key, path) = target(app_state, id).await?;
     Ok(Project { id, key, path })
 }
 
-async fn project_automations(
+pub(super) async fn project_automations(
     app_state: &Arc<AppState>,
     project: &Project,
 ) -> Result<(Vec<Automation>, String), String> {
@@ -191,6 +186,26 @@ pub(super) async fn get_automation(
     Ok(automation_json(&automation))
 }
 
+/// The agent new work runs on when none is named: the project's default, else the one this session
+/// runs, which is at least installed.
+pub(super) async fn default_agent(
+    app_state: &Arc<AppState>,
+    session_id: &str,
+    config: &crate::project::models::ProjectConfig,
+) -> String {
+    match config.default_agent.clone().filter(|id| !id.is_empty()) {
+        Some(agent_id) => agent_id,
+        None => app_state
+            .acp
+            .sessions
+            .lock()
+            .await
+            .get(session_id)
+            .map(|session| session.agent_id_meta.clone())
+            .unwrap_or_default(),
+    }
+}
+
 /// A new automation, filled in the way the editor fills one: the template's fields if one is
 /// named, the project's default agent and workspace, and then whatever the agent passed.
 pub(super) async fn create_automation(
@@ -204,18 +219,7 @@ pub(super) async fn create_automation(
         .await
         .unwrap_or_default();
 
-    let agent_id = match config.default_agent.clone().filter(|id| !id.is_empty()) {
-        Some(agent_id) => agent_id,
-        // A project with no default agent: the one this session runs is at least installed.
-        None => app_state
-            .acp
-            .sessions
-            .lock()
-            .await
-            .get(session_id)
-            .map(|session| session.agent_id_meta.clone())
-            .unwrap_or_default(),
-    };
+    let agent_id = default_agent(app_state, session_id, &config).await;
     let workspace = match config.default_workspace_mode() {
         crate::task::WorkspaceMode::NewWorktree => AutomationWorkspace::NewWorktree {
             base_branch: super::host_tools::default_base_branch(app_state, project.id, &config)
@@ -339,11 +343,6 @@ fn run_summary_text(automation: &Automation) -> String {
 }
 
 /// Start a run, once the user has said yes.
-///
-/// The question is a permission prompt like any other: the same event, the same sheet, answered
-/// through `respond_acp_permission`, which hands the answer back here rather than to the server.
-/// The answer is acted on by a task of its own, so a user who replies after this call has given
-/// up waiting still gets the run they approved.
 pub(super) async fn run_automation(
     app_state: &Arc<AppState>,
     session_id: &str,
@@ -352,72 +351,21 @@ pub(super) async fn run_automation(
     let (project, automation) =
         find_automation(app_state, session_id, &call.arguments, "id").await?;
 
-    let (answer_tx, answer_rx) = tokio::sync::oneshot::channel::<Value>();
-    app_state
-        .acp
-        .pending_host_tools
-        .lock()
-        .await
-        .insert((session_id.to_string(), call.request_id.clone()), answer_tx);
-
-    let task = {
-        let sessions = app_state.acp.sessions.lock().await;
-        sessions
-            .get(session_id)
-            .and_then(|session| session.task_key())
+    let question = Question {
+        title: format!("Run automation \u{201c}{}\u{201d}?", automation.name),
+        text: run_summary_text(&automation),
+        approve: "Run now",
+        pending: "The user has not answered yet. The question stays on their screen, and the run starts if they approve it. Do not call run_automation again for this; check list_automation_runs later.",
     };
-    if let Some(task) = task {
-        crate::acp::reader_task::mark_task_blocked(app_state, task).await;
-    }
-
-    let payload = json!({
-        "toolCall": {
-            "toolCallId": call.request_id,
-            "title": format!("Run automation \u{201c}{}\u{201d}?", automation.name),
-            "kind": "other",
-            "content": [{ "type": "text", "text": run_summary_text(&automation) }],
-        },
-        "options": [
-            { "optionId": "deny", "name": "Deny", "kind": "reject_once" },
-            { "optionId": RUN_OPTION, "name": "Run now", "kind": "allow_once" },
-        ],
-    });
-    if let Err(e) = app_state.app_handle.emit(
-        &format!("acp://permission-request/{session_id}"),
-        &json!({ "session_id": session_id, "request_id": call.request_id, "payload": payload }),
-    ) {
-        log::warn!("[acp] emit permission-request/{session_id} failed: {e}");
-    }
-
-    let (done_tx, done_rx) = tokio::sync::oneshot::channel();
     let state = Arc::clone(app_state);
-    let automation_id = automation.id.clone();
-    tokio::spawn(async move {
-        // A dropped sender is a question nobody answered, which is not a yes.
-        let approved = matches!(answer_rx.await, Ok(Value::String(option)) if option == RUN_OPTION);
-        let outcome = if approved {
-            query_run_automation_via_server(project.key, automation_id, &state)
-                .await
-                .map(|()| {
-                    json!({
-                        "started": true,
-                        "note": "The run is starting. Follow it with list_automation_runs.",
-                    })
-                })
-        } else {
-            Ok(json!({ "denied": true }))
-        };
-        let _ = done_tx.send(outcome);
-    });
-
-    match tokio::time::timeout(Duration::from_secs(CONFIRM_SECONDS), done_rx).await {
-        Ok(Ok(outcome)) => outcome,
-        Ok(Err(_)) => Err("the confirmation was dropped".to_string()),
-        Err(_) => Ok(json!({
-            "pending": true,
-            "note": "The user has not answered yet. The question stays on their screen, and the run starts if they approve it. Do not call run_automation again for this; check list_automation_runs later.",
-        })),
-    }
+    ask_first(app_state, session_id, call, question, async move {
+        query_run_automation_via_server(project.key, automation.id, &state).await?;
+        Ok(json!({
+            "started": true,
+            "note": "The run is starting. Follow it with list_automation_runs.",
+        }))
+    })
+    .await
 }
 
 pub(super) async fn list_automation_runs(

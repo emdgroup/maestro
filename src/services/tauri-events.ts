@@ -11,6 +11,7 @@ import { promptQueryKeys } from "@/services/prompt.service";
 import { projectQueryKeys } from "@/services/project.service";
 import { settingsQueryKeys } from "@/services/settings.service";
 import { botQueryKeys } from "@/services/bot.service";
+import { connectionQueryKeys } from "@/services/connection.service";
 
 /**
  * One transition emits several of the events the queue capacity answers to, and answering each
@@ -75,6 +76,13 @@ export function useServerEventSync(projectId: number | undefined) {
 
     // An agent changed them through Maestro's MCP tools, with no mutation here to invalidate.
     on("automations-changed", () => invalidate(automationQueryKeys.base));
+
+    // The bot tools, likewise, which also write its soul and skills, open on its page.
+    on("bots-changed", () => {
+      invalidate(botQueryKeys.base);
+      invalidate(connectionQueryKeys.files());
+      invalidate(connectionQueryKeys.fileBrowser());
+    });
 
     on("templates-changed", () => invalidate(templateQueryKeys.list()));
 

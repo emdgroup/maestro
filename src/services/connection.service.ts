@@ -57,8 +57,9 @@ export const connectionQueryKeys = {
   drives: () => [...connectionQueryKeys.fileBrowser(), "drives"] as const,
   status: (connectionId: number | null) =>
     [...connectionQueryKeys.base, "status", connectionId] as const,
+  files: () => [...connectionQueryKeys.base, "file"] as const,
   file: (connection: ConnectionKey | null | undefined, path: string | null, binary: boolean) =>
-    [...connectionQueryKeys.base, "file", connection, path, binary] as const,
+    [...connectionQueryKeys.files(), connection, path, binary] as const,
   localImage: (path: string) => [...connectionQueryKeys.base, "localImage", path] as const,
 };
 

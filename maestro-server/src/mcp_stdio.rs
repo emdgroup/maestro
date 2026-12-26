@@ -267,22 +267,23 @@ pub(crate) fn canvas_payload(name: &str, arguments: &Value) -> Value {
 
 // --- Tool definitions ---
 
-/// The tools this session is offered: all of them, less the bot tools (memory, hand-offs,
-/// `suggest` and `rewrite_memory`) outside a bot. The gateway refuses `suggest` outside a look-around and
-/// `rewrite_memory` outside a tidy-up.
+/// The tools that manage the project's bots, kept from a bot's own session: its runs are
+/// unattended, and only the user decides what a bot is.
+pub(crate) const BOT_ADMIN_TOOLS: [&str; 4] = ["create_bot", "get_bot", "update_bot", "delete_bot"];
+
+/// The tools this session is offered: all of them, less [`BOT_ADMIN_TOOLS`] in a bot's session and
+/// the bot tools (memory, hand-offs, `suggest` and `rewrite_memory`) outside one. The gateway refuses
+/// `suggest` outside a look-around and `rewrite_memory` outside a tidy-up.
 fn listed(shim: &Shim) -> impl Iterator<Item = &'static Value> + '_ {
     tools().iter().filter(|tool| {
-        shim.bot
-            || !tool
-                .get("name")
-                .and_then(Value::as_str)
-                .is_some_and(|name| {
-                    crate::bot_memory::MEMORY_TOOLS.contains(&name)
-                        || name == "suggest"
-                        || name == "rewrite_memory"
-                        || name == "hand_off"
-                        || name == "list_bots"
-                })
+        let name = tool.get("name").and_then(Value::as_str).unwrap_or_default();
+        if shim.bot {
+            return !BOT_ADMIN_TOOLS.contains(&name);
+        }
+        !(crate::bot_memory::MEMORY_TOOLS.contains(&name)
+            || name == "suggest"
+            || name == "rewrite_memory"
+            || name == "hand_off")
     })
 }
 
@@ -435,6 +436,28 @@ mod tests {
         assert_ne!(refused.as_deref(), Some("unknown tool: remember"));
     }
 
+    #[test]
+    fn a_bot_s_shim_is_not_offered_the_tools_that_manage_bots() {
+        let offered = |bot: bool| {
+            let shim = Shim {
+                port: 1,
+                token: String::new(),
+                session_id: "session-1".to_string(),
+                bot,
+                next_request_id: AtomicU64::new(0),
+            };
+            listed(&shim)
+                .filter(|tool| {
+                    tool["name"]
+                        .as_str()
+                        .is_some_and(|n| BOT_ADMIN_TOOLS.contains(&n))
+                })
+                .count()
+        };
+        assert_eq!(offered(false), BOT_ADMIN_TOOLS.len());
+        assert_eq!(offered(true), 0);
+    }
+
     #[tokio::test]
     async fn tools_list_names_every_tool_with_an_input_schema() {
         let responses = exchange(
@@ -467,6 +490,10 @@ mod tests {
                 "run_automation",
                 "list_automation_runs",
                 "get_automation_run",
+                "create_bot",
+                "get_bot",
+                "update_bot",
+                "delete_bot",
                 "list_templates",
                 "get_template",
                 "update_template",
@@ -477,6 +504,7 @@ mod tests {
                 "create_prompt",
                 "update_prompt",
                 "delete_prompt",
+                "list_bots",
                 "leave_question"
             ]
         );

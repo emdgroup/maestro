@@ -806,31 +806,48 @@ async fn from_bot(
 /// One line for each of the project's bots but `me`: name, title, slug, whether it takes work from
 /// other bots, and its purpose. What `list_bots` answers and a bot's preamble lists.
 pub fn colleagues(me: &Bot, bots: &[Bot]) -> Vec<String> {
-    bots.iter()
-        .filter(|bot| bot.id != me.id)
-        .map(|bot| {
-            let refuses = if bot.refuses_handoffs {
-                " (does not take work from other bots)"
-            } else {
-                ""
-            };
-            format!(
-                "- {}, {} (`{}`){refuses}: {}",
-                bot.name, bot.title, bot.slug, bot.purpose
-            )
-        })
-        .collect()
+    lines(bots.iter().filter(|bot| bot.id != me.id))
 }
 
-/// The `list_bots` tool: the project's other bots, and whether each takes hand-offs.
-pub async fn list_bots_call(bot_id: Option<&str>, store: Option<&Store>) -> Result<String, String> {
-    let bot_id = bot_id.ok_or("This session is not a bot's, so it has no other bots to list")?;
+fn lines<'a>(bots: impl Iterator<Item = &'a Bot>) -> Vec<String> {
+    bots.map(|bot| {
+        let refuses = if bot.refuses_handoffs {
+            " (does not take work from other bots)"
+        } else {
+            ""
+        };
+        format!(
+            "- {}, {} (`{}`){refuses}: {}",
+            bot.name, bot.title, bot.slug, bot.purpose
+        )
+    })
+    .collect()
+}
+
+/// The `list_bots` tool: the project's bots, less the one asking when a bot does, and whether each
+/// takes hand-offs.
+pub async fn list_bots_call(
+    bot_id: Option<&str>,
+    project_path: Option<&str>,
+    store: Option<&Store>,
+) -> Result<String, String> {
     let store = store.ok_or(crate::automations::UNAVAILABLE)?;
     let conn = store.lock().await;
-    let me = crate::bots::get(&conn, bot_id)?.ok_or("This bot has been deleted")?;
-    let lines = colleagues(&me, &crate::bots::list(&conn, &me.project_path)?);
+    let (lines, none) = match bot_id {
+        Some(bot_id) => {
+            let me = crate::bots::get(&conn, bot_id)?.ok_or("This bot has been deleted")?;
+            let bots = crate::bots::list(&conn, &me.project_path)?;
+            (colleagues(&me, &bots), "You are this project's only bot.")
+        }
+        None => {
+            let path = project_path.ok_or("This session has no project, so it has no bots")?;
+            let path = crate::project_path::canonical_project_path(path);
+            let bots = crate::bots::list(&conn, &path)?;
+            (lines(bots.iter()), "This project has no bots.")
+        }
+    };
     Ok(if lines.is_empty() {
-        "You are this project's only bot.".to_string()
+        none.to_string()
     } else {
         lines.join("\n")
     })
