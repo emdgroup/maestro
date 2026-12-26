@@ -969,9 +969,13 @@ async fn run_server(
 
             ended = turn_rx.recv() => {
                 let Some(ended) = ended else { continue };
+                // No prompt of ours ended, so only the gate and the resume list hear of it.
+                let self_started = ended.facts.self_started;
                 // A task session the daemon prompted before adopting it: held until it is.
                 let ended = if sessions.contains_key(&ended.session_id) {
                     ended
+                } else if self_started {
+                    continue;
                 } else {
                     match task_runner::hold_turn_end(ended) {
                         Some(ended) => ended,
@@ -984,16 +988,21 @@ async fn run_server(
                 let mut limited_until = None;
                 if let (Some(store), Some(session)) = (project_store.as_ref(), ending) {
                     let conn = store.lock().await;
-                    project_store::report(usage_store::record(
-                        &conn,
-                        &usage_store::Turn::of(&ended.session_id, session, &ended),
-                        chrono::Utc::now(),
-                    ));
+                    if !self_started {
+                        project_store::report(usage_store::record(
+                            &conn,
+                            &usage_store::Turn::of(&ended.session_id, session, &ended),
+                            chrono::Utc::now(),
+                        ));
+                    }
                     let task = task_turn::task_of(session);
                     limited_until = agent_gate::turn_ended(
                         &conn,
                         &session.agent_id,
-                        task.as_ref().map(|(path, id)| (path.as_str(), *id)),
+                        // The task's own turn is resolved already, so it does not wait.
+                        task.as_ref()
+                            .filter(|_| !self_started)
+                            .map(|(path, id)| (path.as_str(), *id)),
                         &ended.facts,
                         &ended.stop_reason,
                         chrono::Utc::now(),
@@ -1011,6 +1020,9 @@ async fn run_server(
                     if limited_until.is_some() && task.is_none() && !in_run {
                         agent_gate::wait(&conn, &ended.session_id, &session.agent_id);
                     }
+                }
+                if self_started {
+                    continue;
                 }
                 if let (Some(store), Some(session)) = (project_store.as_ref(), ending) {
                     session_title::send_name(store, &ended.session_id, session).await;
