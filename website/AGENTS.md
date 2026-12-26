@@ -20,6 +20,6 @@ gh workflow run website.yml -R emdgroup/maestro
 ```
 
 Its first and last frames are the same poster, `website/public/maestro-poster.webp`, so replace
-that too if the opening frame changes, and update the `1:26` on the play button if the length
+that too if the opening frame changes, and update the `0:56` on the play button if the length
 does. The release is not marked Latest and must stay that way: the download page links
 `releases/latest/download/`.

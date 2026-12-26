@@ -94,7 +94,7 @@ onUnmounted(() => {
     <button
       v-if="!playing"
       class="play"
-      aria-label="Watch the video, 1 minute 26 seconds, with sound"
+      aria-label="Watch the video, 56 seconds, with sound"
       @click="play"
     >
       <span class="disc">
@@ -102,7 +102,7 @@ onUnmounted(() => {
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5v11l9-5.5z" /></svg>
       </span>
       <span class="label">Watch the video</span>
-      <span class="time">1:26</span>
+      <span class="time">0:56</span>
     </button>
     <button class="scroll" aria-label="Scroll to the introduction" @click="toHero">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
