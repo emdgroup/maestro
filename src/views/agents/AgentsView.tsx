@@ -63,6 +63,10 @@ import type { ActivityVisibility } from "@/types/bindings";
 
 import { useConnectionAuthEvents } from "@/components/execution/agent-activity-panel/useAgentAuthFlow";
 
+function isBotSession(session: MonitorSession) {
+  return "bot_id" in session && session.bot_id != null;
+}
+
 interface AgentsViewProps {
   projectId?: number;
   repoPath?: string;
@@ -145,7 +149,7 @@ export const AgentsView: React.FC<AgentsViewProps> = ({ projectId, repoPath, con
     "agents-close": () => {
       const session = visibleSessions.find((s) => s.session_id === selectedSessionId);
       // A bot's session has no close button, and the shortcut keeps to that.
-      if (session && !("bot_id" in session && session.bot_id)) handleCloseSession(session);
+      if (session && !isBotSession(session)) handleCloseSession(session);
     },
   });
   const spawnMutation = useSpawnInteractiveExecutionMutation();
@@ -226,8 +230,11 @@ export const AgentsView: React.FC<AgentsViewProps> = ({ projectId, repoPath, con
     ? visibleSessions.find((s) => String(s.task_id) === pendingAgentId)
     : undefined;
   const deepLinkedSessionKey = (linkedByKey ?? linkedByTask)?.session_id ?? null;
+  // A bot's session is only ever opened by the user, so it is never the default.
   const defaultSessionKey =
-    selectedSessionId == null && visibleSessions.length > 0 ? visibleSessions[0].session_id : null;
+    selectedSessionId == null
+      ? (visibleSessions.find((s) => !isBotSession(s))?.session_id ?? null)
+      : null;
   const targetSessionId = deepLinkedSessionKey ?? defaultSessionKey;
 
   // Starts empty rather than at the target: sessions already loaded at mount would otherwise
@@ -275,8 +282,8 @@ export const AgentsView: React.FC<AgentsViewProps> = ({ projectId, repoPath, con
 
   function selectAfterClosing(sessionId: string) {
     if (selectedSessionId !== sessionId) return;
-    const remaining = visibleSessions.filter((s) => s.session_id !== sessionId);
-    setSelectedSessionId(remaining.length > 0 ? remaining[0].session_id : null);
+    const next = visibleSessions.find((s) => s.session_id !== sessionId && !isBotSession(s));
+    setSelectedSessionId(next?.session_id ?? null);
   }
 
   function closeFileSession(sessionId: string) {
