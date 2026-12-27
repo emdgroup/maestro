@@ -5,8 +5,16 @@
 <h3 align="center">Conduct your coding agents. All of them, in concert.</h3>
 
 <p align="center">
+  <a href="https://emdgroup.github.io/maestro/"><strong>Website</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://emdgroup.github.io/maestro/guide/getting-started"><strong>Documentation</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://emdgroup.github.io/maestro/download"><strong>Download</strong></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/emdgroup/maestro/releases/latest"><img src="https://img.shields.io/github/v/release/emdgroup/maestro?label=latest" alt="Latest release" /></a>
-  <a href="#install"><img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey" alt="Platform" /></a>
+  <a href="#supported-platforms"><img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey" alt="Platform" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License" /></a>
 </p>
 
@@ -26,18 +34,15 @@ Maestro brings no agent of its own. It drives the one you already use (Claude Co
 
 ---
 
-## Install
+<p align="center">
+  <a href="https://emdgroup.github.io/maestro/download"><img src="https://img.shields.io/badge/Download_Maestro-d63a22?style=for-the-badge" alt="Download Maestro" height="40" /></a>
+</p>
 
-| Platform                            | Download                                                                                                                                        |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| macOS — Apple Silicon (M1/M2/M3/M4) | [Maestro_macos_aarch64.dmg](https://github.com/emdgroup/maestro/releases/latest/download/Maestro_macos_aarch64.dmg)                             |
-| Linux — x86_64                      | [Maestro_linux_x86_64.AppImage](https://github.com/emdgroup/maestro/releases/latest/download/Maestro_linux_x86_64.AppImage) ✓ recommended       |
-| Linux — x86_64 (no auto-update)     | [Maestro_linux_x86_64.deb](https://github.com/emdgroup/maestro/releases/latest/download/Maestro_linux_x86_64.deb)                               |
-| Linux — arm64                       | [Maestro_linux_aarch64.AppImage](https://github.com/emdgroup/maestro/releases/latest/download/Maestro_linux_aarch64.AppImage) ✓ recommended     |
-| Windows — x86_64                    | [Maestro_windows_x86_64-setup.exe](https://github.com/emdgroup/maestro/releases/latest/download/Maestro_windows_x86_64-setup.exe) ✓ recommended |
-| Windows — x86_64 (no auto-update)   | [Maestro_windows_x86_64.msi](https://github.com/emdgroup/maestro/releases/latest/download/Maestro_windows_x86_64.msi)                           |
+### Supported platforms
 
-The `.dmg`, `.AppImage` and `-setup.exe` builds update themselves in-app. The `.deb` and `.msi` do not: Maestro tells you when a new version exists and you download it.
+- **macOS**: Apple Silicon (M1 and later)
+- **Linux**: x86_64 and arm64
+- **Windows**: x86_64
 
 **No Maestro account is required.** There is no Maestro service to register for or sign in to.
 
