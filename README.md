@@ -34,15 +34,15 @@ Maestro brings no agent of its own. It drives the one you already use (Claude Co
 
 ---
 
-<p align="center">
-  <a href="https://emdgroup.github.io/maestro/download"><img src="https://img.shields.io/badge/Download_Maestro-d63a22?style=for-the-badge" alt="Download Maestro" height="40" /></a>
-</p>
-
 ### Supported platforms
 
 - **macOS**: Apple Silicon (M1 and later)
 - **Linux**: x86_64 and arm64
 - **Windows**: x86_64
+
+<p align="center">
+  <a href="https://emdgroup.github.io/maestro/download"><img src="https://img.shields.io/badge/Download_Maestro-d63a22?style=for-the-badge" alt="Download Maestro" height="40" /></a>
+</p>
 
 **No Maestro account is required.** There is no Maestro service to register for or sign in to.
 
