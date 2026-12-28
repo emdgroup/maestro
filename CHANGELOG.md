@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.2](https://github.com/emdgroup/maestro/compare/v1.3.1...v1.3.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **settings:** rename the project Appearance page to Preferences ([8a7760f](https://github.com/emdgroup/maestro/commit/8a7760f4188ff68a8954fe3e4a1ac7b5246865a8))
+
 ## [1.3.1](https://github.com/emdgroup/maestro/compare/v1.3.0...v1.3.1) (2026-12-26)
 
 
