@@ -1,4 +1,4 @@
-import { Bot, FolderGit2, LayoutDashboard, Library, Palette } from "lucide-react";
+import { Bot, FolderGit2, LayoutDashboard, Library, SlidersHorizontal } from "lucide-react";
 import { useTheme } from "@/providers/ThemeProvider";
 import { SwatchPicker } from "@/components/common/accent-color-picker/AccentColorPicker";
 import { Label } from "@/ui/label";
@@ -21,29 +21,33 @@ const STARTUP_TABS: { value: string | null; label: string; icon: typeof Bot }[] 
   { value: "worktrees", label: "Workspaces", icon: FolderGit2 },
 ];
 
-interface ProjectAppearanceSectionProps {
+interface ProjectPreferencesSectionProps {
   /** Null means no preference — the project opens on Tasks. */
   startupTab: string | null;
   /** Persists immediately, this section has no Save button behind it. */
   onChange: (patch: Partial<ProjectConfigRequest>) => void;
 }
 
-export function ProjectAppearanceSection({ startupTab, onChange }: ProjectAppearanceSectionProps) {
+export function ProjectPreferencesSection({
+  startupTab,
+  onChange,
+}: ProjectPreferencesSectionProps) {
   const { isDark, projectAccentHue, setProjectAccentColor, globalAccentHue, systemAccentHue } =
     useTheme();
 
   return (
     <div className="settings-section rounded-[14px] p-4 space-y-4">
       <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
-        <Palette className="w-4 h-4 text-muted-foreground" />
-        Appearance
+        <SlidersHorizontal className="w-4 h-4 text-muted-foreground" />
+        Preferences
       </h3>
 
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <div className="text-sm font-medium text-foreground">This Project&apos;s Color</div>
+          <div className="text-sm font-medium text-foreground">Project color</div>
           <div className="text-xs text-muted-foreground">
-            Colors the header so you can tell projects apart at a glance
+            Tints the whole app while this project is open, so you can tell projects apart at a
+            glance
           </div>
         </div>
         <SwatchPicker
@@ -58,7 +62,7 @@ export function ProjectAppearanceSection({ startupTab, onChange }: ProjectAppear
       </div>
 
       <div className="space-y-1.5">
-        <Label className="text-sm font-medium">Opens On</Label>
+        <Label className="text-sm font-medium">Opens on</Label>
         <div className="grid grid-cols-4 gap-2">
           {STARTUP_TABS.map((tab) => {
             const Icon = tab.icon;

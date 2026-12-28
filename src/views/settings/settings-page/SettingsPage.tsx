@@ -16,7 +16,7 @@ import { AgentDefaultsSection } from "./AgentDefaultsSection";
 import { GitSection } from "./GitSection";
 import { CodeHostingSection } from "./CodeHostingSection";
 import { AppearanceSection } from "./AppearanceSection";
-import { ProjectAppearanceSection } from "./ProjectAppearanceSection";
+import { ProjectPreferencesSection } from "./ProjectPreferencesSection";
 import { NotificationsSection } from "./NotificationsSection";
 import { ConcurrencySection } from "./ConcurrencySection";
 import { BackgroundServerSection } from "./BackgroundServerSection";
@@ -264,8 +264,8 @@ function ProjectScopePane({
           issueTrackingIntegrations={issueTrackingIntegrations}
         />
       )}
-      {pageId === "project-appearance" && (
-        <ProjectAppearanceSection
+      {pageId === "project-preferences" && (
+        <ProjectPreferencesSection
           startupTab={settings?.startup_tab ?? null}
           onChange={updateSettings}
         />

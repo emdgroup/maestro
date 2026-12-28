@@ -5,7 +5,7 @@ import { Label } from "@/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { Switch } from "@/ui/switch";
 import { Kbd, KbdGroup } from "@/ui/kbd";
-import { ArrowBigUp, CornerDownLeft, Keyboard, Monitor, Moon, Sun, SunMoon } from "lucide-react";
+import { ArrowBigUp, CornerDownLeft, Keyboard, Moon, Palette, Sun, SunMoon } from "lucide-react";
 import { isMacOS } from "@/lib/platform-utils";
 import type { EnterKeyBehavior, NewProjectColor, TerminalColorMode } from "@/types/bindings";
 import { OptionTile } from "./OptionTile";
@@ -138,7 +138,7 @@ export function AppearanceSection() {
   return (
     <div className="settings-section rounded-[14px] p-4 space-y-4">
       <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
-        <Monitor className="w-4 h-4 text-muted-foreground" />
+        <Palette className="w-4 h-4 text-muted-foreground" />
         Appearance
       </h3>
 
@@ -220,7 +220,7 @@ export function AppearanceSection() {
       </div>
 
       {/* A project's own colour is not here: it is a project setting, and lives on the
-          project's Appearance page. */}
+          project's Preferences page. */}
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="text-sm font-medium text-foreground">Global Default Color</div>

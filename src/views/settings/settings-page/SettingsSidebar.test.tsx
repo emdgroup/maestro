@@ -104,12 +104,12 @@ describe("SettingsSidebar", () => {
   });
 
   /**
-   * "Appearance" exists under both Application and Project, and a search for it must keep
-   * both — collapsing them would hide the very distinction the grouping exists to make.
+   * An accent color exists under both Application and Project, and a search for it must keep
+   * both: collapsing them would hide the very distinction the grouping exists to make.
    */
-  it("keeps same-named pages from different scopes apart", () => {
+  it("keeps same-named settings from different scopes apart", () => {
     const { withQuery } = renderSidebar();
-    withQuery("appearance");
+    withQuery("accent color");
 
     expect(pageNames()).toHaveLength(2);
     expect(screen.getByText("Application")).toBeTruthy();

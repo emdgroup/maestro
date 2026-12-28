@@ -4,10 +4,10 @@ import {
   CircleDot,
   Cpu,
   GitBranch,
-  Monitor,
   Palette,
   ScrollText,
   Server,
+  SlidersHorizontal,
   Webhook,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -39,7 +39,7 @@ export const SETTINGS_PAGES: SettingsPageDef[] = [
   {
     id: "appearance",
     label: "Appearance",
-    icon: Monitor,
+    icon: Palette,
     scope: "app",
     keywords: [
       "system title bar",
@@ -150,18 +150,11 @@ export const SETTINGS_PAGES: SettingsPageDef[] = [
     keywords: ["jira", "github", "gitlab", "linear", "azure devops", "gitea", "forgejo", "issues"],
   },
   {
-    id: "project-appearance",
-    label: "Appearance",
-    icon: Palette,
+    id: "project-preferences",
+    label: "Preferences",
+    icon: SlidersHorizontal,
     scope: "project",
-    keywords: [
-      "project color",
-      "accent color",
-      "header color",
-      "opens on",
-      "startup tab",
-      "default tab",
-    ],
+    keywords: ["project color", "accent color", "opens on", "startup tab", "default tab"],
   },
 ];
 
