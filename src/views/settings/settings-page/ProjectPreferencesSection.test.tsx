@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ProjectAppearanceSection } from "./ProjectAppearanceSection";
+import { ProjectPreferencesSection } from "./ProjectPreferencesSection";
 
 /** Only for the colour picker, which reads the resolved accent out of the provider. */
 vi.mock("@/providers/ThemeProvider", () => ({
@@ -16,13 +16,13 @@ vi.mock("@/providers/ThemeProvider", () => ({
 
 function renderSection(startupTab: string | null) {
   const onChange = vi.fn();
-  render(<ProjectAppearanceSection startupTab={startupTab} onChange={onChange} />);
+  render(<ProjectPreferencesSection startupTab={startupTab} onChange={onChange} />);
   return onChange;
 }
 
 const tile = (name: string) => screen.getByRole("button", { name });
 
-describe("ProjectAppearanceSection", () => {
+describe("ProjectPreferencesSection", () => {
   it("shows Tasks as the choice when no startup tab is stored", () => {
     renderSection(null);
 

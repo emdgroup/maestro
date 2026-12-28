@@ -31,11 +31,11 @@ Pages come in three groups. **Project** pages appear only with a project open. O
 
 Pick the connected provider to import issues from, with its project fields, such as the repository for GitHub or the team for Linear. When the git remote points at a provider you have not connected, Maestro offers to connect it. **Remove** clears the setup.
 
-### Appearance
+### Preferences
 
-The project's own accent colour, and the tab it **Opens On**: Tasks, Agents, Collections or Workspaces.
+**Project color** tints the whole app while the project is open, so you can tell projects apart. **Opens on** sets the tab it starts on: Tasks, Agents, Collections or Workspaces.
 
-<img src="../../docs/assets/settings-project-appearance.webp" alt="The project Appearance page with the project color and the tab it opens on" width="960" />
+<img src="../../docs/assets/settings-project-preferences.webp" alt="The project Preferences page with the project color and the tab it opens on" width="960" />
 
 ## Connection
 
