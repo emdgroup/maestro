@@ -628,6 +628,8 @@ async fn run_server(
     // Before the first request, because a project opening on this connection loads its sessions
     // before it lists any agents, and a custom agent missing here would make those loads final.
     agent::registry::apply_custom_agents(&mut agents_with_spawn);
+    // The list above is the cached or bundled registry, so nothing waits on the network.
+    tokio::spawn(agent::registry::keep_fresh(settle_tx.clone()));
     // The queue drains itself. Its slot count is asked of this loop.
     let mut scheduler_rx = project_store.as_ref().map(|store| {
         scheduler::start(scheduler::Deps {

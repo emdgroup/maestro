@@ -51,7 +51,7 @@ jobs:
       - run: bun run format:fix
 
       # The real gate. maestro-server needs no Tauri system libraries, so this runs on a
-      # bare runner. load_registry() falls back to an empty agent list rather than failing,
+      # bare runner. bundled_registry() falls back to an empty agent list rather than failing,
       # so a payload that no longer matches AcpRegistry would otherwise ship as "no agents
       # available" — bundled_registry_parses_and_is_populated catches that here instead.
       # It matters that this runs in this job: pull requests opened with GITHUB_TOKEN do

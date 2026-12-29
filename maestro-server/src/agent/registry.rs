@@ -1,10 +1,16 @@
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
 use crate::helpers::send_diag;
 
 const REGISTRY_JSON: &str = include_str!("../assets/registry.json");
+const REGISTRY_URL: &str = "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json";
+const REGISTRY_CACHE_FILE: &str = "agent-registry.json";
+const REFRESH_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
+const FETCH_TIMEOUT: Duration = Duration::from_secs(30);
 
 // The ACP agent registry's schema, as the bundled registry and `custom-agents.json` are written.
 
@@ -84,7 +90,7 @@ pub struct DiscoveredAgentWithSpawn {
     pub spawn_args: Vec<String>,
     pub spawn_env: std::collections::HashMap<String, String>,
     pub spawn_deps: Vec<String>,
-    /// Came from the user's `custom-agents.json` rather than the bundled registry. Detection has
+    /// Came from the user's `custom-agents.json` rather than the registry. Detection has
     /// no entry for these, so they are reported as installed on the user's say-so.
     pub custom: bool,
 }
@@ -196,11 +202,123 @@ fn resolve_spawn(dist: &AgentDistribution) -> Option<ResolvedSpawn> {
     None
 }
 
-pub fn load_registry() -> AcpRegistry {
+fn bundled_registry() -> AcpRegistry {
     serde_json::from_str(REGISTRY_JSON).unwrap_or_else(|_| AcpRegistry {
         version: "0.0.0".to_string(),
         agents: Vec::new(),
     })
+}
+
+/// A registry from outside the binary. One listing no agents is refused, since accepting it would
+/// empty the picker.
+fn parse_registry(json: &[u8]) -> Result<AcpRegistry, String> {
+    let registry: AcpRegistry = serde_json::from_slice(json).map_err(|e| e.to_string())?;
+    if registry.agents.is_empty() {
+        return Err("it lists no agents".to_string());
+    }
+    Ok(registry)
+}
+
+fn cache_path() -> Result<PathBuf, String> {
+    Ok(crate::daemon::dir()?.join(REGISTRY_CACHE_FILE))
+}
+
+/// The registry last fetched, or the bundled one when there is none that can be read.
+pub fn load_registry() -> AcpRegistry {
+    match cache_path() {
+        Ok(path) => cached_or_bundled(&path),
+        Err(_) => bundled_registry(),
+    }
+}
+
+fn cached_or_bundled(cache: &Path) -> AcpRegistry {
+    let Ok(contents) = std::fs::read(cache) else {
+        return bundled_registry();
+    };
+    parse_registry(&contents).unwrap_or_else(|error| {
+        send_diag(
+            "warn",
+            format!("[registry] ignoring {}: {error}", cache.display()),
+        );
+        bundled_registry()
+    })
+}
+
+async fn fetch_registry() -> Result<AcpRegistry, String> {
+    let body = async {
+        reqwest::Client::builder()
+            .timeout(FETCH_TIMEOUT)
+            .build()?
+            .get(REGISTRY_URL)
+            .send()
+            .await?
+            .error_for_status()?
+            .bytes()
+            .await
+    }
+    .await
+    .map_err(|e| e.to_string())?;
+    parse_registry(&body)
+}
+
+/// Fetch the registry now and every 24 hours, cache it, and hand its agents to the loop. A failed
+/// fetch changes nothing: the loop keeps the agents it has.
+pub async fn keep_fresh(settle_tx: tokio::sync::mpsc::UnboundedSender<crate::dispatch::Settle>) {
+    let mut interval = tokio::time::interval(REFRESH_INTERVAL);
+    interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        interval.tick().await;
+        let registry = match fetch_registry().await {
+            Ok(registry) => registry,
+            Err(error) => {
+                send_diag("warn", format!("[registry] refresh failed: {error}"));
+                continue;
+            }
+        };
+        // Off the loop: resolving each agent's binary scans PATH, which is slow on Windows.
+        let agents = tokio::task::spawn_blocking(move || {
+            if let Err(error) =
+                cache_path().and_then(|path| crate::mcp_store::write_json_atomic(&path, &registry))
+            {
+                send_diag("warn", format!("[registry] {error}"));
+            }
+            discover_agents(&registry)
+        })
+        .await;
+        let Ok(agents) = agents else { continue };
+        send_diag(
+            "info",
+            format!("[registry] refreshed, {} agents", agents.len()),
+        );
+        if settle_tx
+            .send(crate::dispatch::Settle::Registry(agents))
+            .is_err()
+        {
+            return;
+        }
+    }
+}
+
+/// Swap in a refreshed registry's agents.
+///
+/// Detection also looks outside PATH, and writes the path it finds into `spawn_cmd`. That path is
+/// carried over for a binary PATH alone does not resolve, or a refresh would undo it.
+pub fn replace_registry_agents(
+    agents: &mut Vec<DiscoveredAgentWithSpawn>,
+    mut fresh: Vec<DiscoveredAgentWithSpawn>,
+) {
+    for agent in &mut fresh {
+        if !agent.spawn_deps.is_empty() || Path::new(&agent.spawn_cmd).is_absolute() {
+            continue;
+        }
+        if let Some(old) = agents.iter().find(|old| {
+            !old.custom && old.id == agent.id && Path::new(&old.spawn_cmd).is_absolute()
+        }) {
+            agent.spawn_cmd = old.spawn_cmd.clone();
+        }
+    }
+    *agents = fresh;
+    apply_custom_agents(agents);
 }
 
 fn discover_agent(entry: &AgentRegistryEntry, custom: bool) -> Option<DiscoveredAgentWithSpawn> {
@@ -246,12 +364,12 @@ fn read_custom_agents() -> Result<Vec<AgentRegistryEntry>, String> {
     }
 }
 
-/// Re-apply `~/.maestro/custom-agents.json` on top of the bundled agents.
+/// Re-apply `~/.maestro/custom-agents.json` on top of the registry's agents.
 ///
 /// Read on every agent listing rather than once at startup so an agent the user just added shows
 /// up without restarting the app — the file is small and usually absent.
 ///
-/// Custom entries are additive: an id that collides with a bundled agent is rejected rather than
+/// Custom entries are additive: an id that collides with a registry agent is rejected rather than
 /// shadowing it, so a typo cannot make a working agent disappear.
 pub fn apply_custom_agents(agents: &mut Vec<DiscoveredAgentWithSpawn>) {
     match read_custom_agents() {
@@ -267,7 +385,7 @@ fn merge_custom_agents(agents: &mut Vec<DiscoveredAgentWithSpawn>, custom: &[Age
             send_diag(
                 "warn",
                 format!(
-                    "[registry] custom agent {:?} ignored: that id is already a bundled agent",
+                    "[registry] custom agent {:?} ignored: that id is already a registry agent",
                     entry.id
                 ),
             );
@@ -323,7 +441,7 @@ mod tests {
     /// otherwise replace a working agent with a broken one.
     #[test]
     fn merging_custom_agents_is_repeatable_and_never_shadows_a_bundled_agent() {
-        let mut agents = super::discover_agents(&super::load_registry());
+        let mut agents = super::discover_agents(&super::bundled_registry());
         let bundled_ids: Vec<String> = agents.iter().map(|agent| agent.id.clone()).collect();
         let collision = bundled_ids.first().cloned().expect("a bundled agent");
         let custom = vec![
@@ -362,6 +480,57 @@ mod tests {
         );
     }
 
+    /// Whatever is wrong with the cache, the picker still has the bundled agents to show.
+    #[test]
+    fn a_cached_registry_is_used_only_when_it_is_usable() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let cache = dir.path().join(super::REGISTRY_CACHE_FILE);
+        let bundled = super::bundled_registry();
+        assert_eq!(super::cached_or_bundled(&cache), bundled);
+
+        for unusable in ["{ truncated", r#"{"version":"1.0.0","agents":[]}"#] {
+            std::fs::write(&cache, unusable).expect("write");
+            assert_eq!(super::cached_or_bundled(&cache), bundled, "{unusable}");
+        }
+
+        let fetched = super::AcpRegistry {
+            version: "1.0.0".to_string(),
+            agents: vec![custom_entry("brand-new", "Brand New")],
+        };
+        crate::mcp_store::write_json_atomic(&cache, &fetched).expect("write");
+        assert_eq!(super::cached_or_bundled(&cache), fetched);
+    }
+
+    #[test]
+    fn a_refresh_updates_agents_and_keeps_a_detected_binary_path() {
+        let agent = |id: &str, cmd: &str, deps: &[&str]| super::DiscoveredAgentWithSpawn {
+            id: id.to_string(),
+            name: id.to_string(),
+            icon: String::new(),
+            spawn_cmd: cmd.to_string(),
+            spawn_args: vec![],
+            spawn_env: Default::default(),
+            spawn_deps: deps.iter().map(|dep| dep.to_string()).collect(),
+            custom: false,
+        };
+        let detected = std::env::temp_dir().join("goose");
+        let detected = detected.to_str().expect("utf-8");
+        let mut agents = vec![
+            agent("goose", detected, &[]),
+            agent("gemini", "npx", &["npx"]),
+            agent("withdrawn", "npx", &["npx"]),
+        ];
+        let mut gemini = agent("gemini", "npx", &["npx"]);
+        gemini.spawn_args = vec!["gemini@2".to_string()];
+
+        super::replace_registry_agents(&mut agents, vec![agent("goose", "goose", &[]), gemini]);
+
+        let find = |id: &str| agents.iter().find(|agent| agent.id == id);
+        assert_eq!(find("goose").expect("goose").spawn_cmd, detected);
+        assert_eq!(find("gemini").expect("gemini").spawn_args, ["gemini@2"]);
+        assert!(find("withdrawn").is_none());
+    }
+
     #[test]
     fn absolute_binary_cmd_is_kept_verbatim() {
         #[cfg(windows)]
@@ -394,14 +563,14 @@ mod tests {
         }
     }
 
-    /// The bundled registry is the only source of agent definitions, and `load_registry`
+    /// The bundled registry is the last resort for agent definitions, and `bundled_registry`
     /// falls back to an empty list rather than failing when it cannot be parsed — so a
     /// malformed file would surface as "no agents available" with nothing reporting why.
     /// This is also what makes the scheduled registry-update workflow a real check: a CDN
     /// payload that no longer matches `AcpRegistry` fails here instead of shipping.
     #[test]
     fn bundled_registry_parses_and_is_populated() {
-        let registry = super::load_registry();
+        let registry = super::bundled_registry();
 
         assert!(
             !registry.agents.is_empty(),
@@ -427,7 +596,7 @@ mod tests {
     /// that resolves nowhere is dead weight in the picker.
     #[test]
     fn bundled_registry_agents_are_launchable() {
-        let registry = super::load_registry();
+        let registry = super::bundled_registry();
         let launchable = super::discover_agents(&registry);
 
         assert!(

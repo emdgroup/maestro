@@ -252,6 +252,8 @@ pub(crate) enum Settle {
         session_id: String,
         stdout: crate::ClientOut,
     },
+    /// A refreshed agent registry, resolved to spawn commands.
+    Registry(Vec<agent::registry::DiscoveredAgentWithSpawn>),
     /// A task's session up and prompted, to go into the map.
     TaskStarted(Box<crate::task_runner::Started>),
     /// A read-only stage delivered its plan through a permission request: close its session, and
@@ -362,8 +364,12 @@ pub(crate) async fn settle(
             }
             return;
         }
+        Settle::Registry(fresh) => {
+            agent::registry::replace_registry_agents(agents_with_spawn, fresh);
+            return;
+        }
         Settle::Detected(mut response, stdout) => {
-            // The detection table only knows the bundled agents, and the host drops anything it
+            // The detection table only knows the registry's agents, and the host drops anything it
             // does not report. A custom agent is one the user declared themselves, so take their
             // word for it and let a wrong command fail loudly at spawn rather than vanish here.
             agent::registry::apply_custom_agents(agents_with_spawn);
@@ -1361,7 +1367,7 @@ pub(crate) async fn dispatch_message(
             });
         }
 
-        // The probe scans PATH for every bundled agent, which is slow on Windows. What it finds
+        // The probe scans PATH for every known agent, which is slow on Windows. What it finds
         // is applied to the agent list back on the loop, which owns it.
         ServerRequest::DetectInstalledAgents(_req) => {
             let settle_tx = settle_tx.clone();

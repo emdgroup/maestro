@@ -9,9 +9,9 @@ disable-model-invocation: true
 The user ran `/maestro-custom-agents`. Anything they typed after it describes the agent they want
 added — use it to skip whichever question below it already answers.
 
-Maestro's agent picker is filled from a registry bundled inside the app. It is deliberately fixed:
-its entries decide which executable gets spawned, so it is reviewed as a supply-chain surface and
-updated by release. The escape hatch is `~/.maestro/custom-agents.json`, a file the user owns, read
+Maestro's agent picker is filled from the ACP registry, which it refreshes daily. Do not edit its
+cached copy (`agent-registry.json`) or the one bundled in the app: a refresh or an update replaces
+them. The escape hatch is `~/.maestro/custom-agents.json`, a file the user owns, read
 fresh every time Maestro lists agents. Anything expressible as "run this command with these
 arguments and these environment variables, speaking ACP on stdio" belongs there.
 

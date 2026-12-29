@@ -1,6 +1,6 @@
 # Custom agents
 
-Maestro's agent picker lists the agents from a registry bundled in the app. Anything it does not
+Maestro's agent picker lists the agents from the ACP registry, refreshed daily. Anything it does not
 ship — a local model served through Ollama or another Anthropic-compatible gateway, an in-house
 ACP adapter, a second profile of a listed agent pointed at a different endpoint — goes in
 `~/.maestro/custom-agents.json` (`%USERPROFILE%\.maestro\custom-agents.json` on Windows).
