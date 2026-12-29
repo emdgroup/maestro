@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.4.0](https://github.com/emdgroup/maestro/compare/v1.3.2...v1.4.0) (2026-12-29)
+
+
+### Features
+
+* **server:** refresh the ACP agent registry daily without a release ([#743](https://github.com/emdgroup/maestro/issues/743)) ([1fea82e](https://github.com/emdgroup/maestro/commit/1fea82ec00f303a4e4dd22e74edd5db16942bcd5))
+
+
+### Bug Fixes
+
+* **execution:** open the side panel over the session in narrow windows ([#745](https://github.com/emdgroup/maestro/issues/745)) ([2330c38](https://github.com/emdgroup/maestro/commit/2330c381b73e92e9f23adadcabaa297b02a883f0))
+
 ## [1.3.2](https://github.com/emdgroup/maestro/compare/v1.3.1...v1.3.2) (2026-12-28)
 
 
