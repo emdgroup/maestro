@@ -212,15 +212,17 @@ describe("expanding the side panel", () => {
     observerCallback = null;
   });
 
-  // react-resizable-panels 4.25.1+ loses the pre-collapse size when the group is resized while
-  // the panel is collapsed, and expand() then lands back on collapsed.
-  it("restores the size it had when collapsed if expand() leaves it collapsed", () => {
+  /** The library's panel handle, collapsed or at 35%, with the buttons a session drives it by. */
+  function renderPanel() {
     let panelCollapsed = false;
     const handle = {
       collapse: vi.fn(() => {
         panelCollapsed = true;
       }),
       expand: vi.fn(),
+      setCollapsed: (v: boolean) => {
+        panelCollapsed = v;
+      },
       isCollapsed: () => panelCollapsed,
       getSize: () => ({ asPercentage: 35, inPixels: 1050 }),
       resize: vi.fn(() => {
@@ -238,19 +240,114 @@ describe("expanding the side panel", () => {
       });
       panel.sidePanelRef.current = handle;
       return (
-        <div ref={panel.groupElementRef} data-group="1">
+        <div
+          ref={panel.groupElementRef}
+          data-group="1"
+          data-testid="group"
+          data-collapsed={String(panel.sidePanelCollapsed)}
+          data-floating={String(panel.floating)}
+        >
           <button type="button" onClick={() => panel.setSidePanelCollapsed(false)}>
             open
+          </button>
+          <button type="button" onClick={() => panel.setSidePanelCollapsed(true)}>
+            close
+          </button>
+          <button type="button" onClick={() => panel.handleMaximizedChange(true)}>
+            maximize
+          </button>
+          <button type="button" onClick={panel.syncCollapsedFromPanel}>
+            library resized
           </button>
         </div>
       );
     }
 
     render(<PanelHarness />);
+    return handle;
+  }
+
+  const click = (name: string) => act(() => screen.getByText(name).click());
+  const state = () => {
+    const { collapsed, floating } = screen.getByTestId("group").dataset;
+    return { collapsed: collapsed === "true", floating: floating === "true" };
+  };
+  const SHUT = { collapsed: true, floating: false };
+  const SPLIT = { collapsed: false, floating: false };
+  const COVERING = { collapsed: false, floating: true };
+
+  it("restores the size it had beside the stream", () => {
+    const handle = renderPanel();
     expect(handle.collapse).toHaveBeenCalled();
 
-    act(() => screen.getByText("open").click());
-    expect(handle.expand).toHaveBeenCalled();
-    expect(handle.resize).toHaveBeenCalledWith("35%");
+    click("open");
+    expect(handle.resize).toHaveBeenLastCalledWith("40%");
+    click("library resized"); // dragged to 35%
+    click("close");
+    click("open");
+    expect(handle.resize).toHaveBeenLastCalledWith("35%");
+  });
+
+  it("covers the stream when there is no room for both, and survives further resizes", () => {
+    const handle = renderPanel();
+    resizeGroupTo(790);
+    click("open");
+    expect(state()).toEqual(COVERING);
+    expect(handle.resize).not.toHaveBeenCalled();
+
+    // The library keeps reporting its own panel as collapsed; that is not the user closing it.
+    click("library resized");
+    resizeGroupTo(770);
+    expect(state()).toEqual(COVERING);
+
+    click("close");
+    expect(state()).toEqual(SHUT);
+  });
+
+  it("keeps the strip's slot if the library gives the panel its split back while narrow", () => {
+    const handle = renderPanel();
+    resizeGroupTo(790);
+    handle.setCollapsed(false);
+    handle.collapse.mockClear();
+    click("library resized");
+    expect(handle.collapse).toHaveBeenCalled();
+    expect(state()).toEqual(SHUT);
+  });
+
+  it("closes for lack of room and comes back with it", () => {
+    renderPanel();
+    resizeGroupTo(1400);
+    click("open");
+    resizeGroupTo(790);
+    expect(state()).toEqual(SHUT);
+    resizeGroupTo(1400);
+    expect(state()).toEqual(SPLIT);
+  });
+
+  it("stays closed when the room returns if the user closed it", () => {
+    renderPanel();
+    resizeGroupTo(1400);
+    click("open");
+    resizeGroupTo(790);
+    click("open");
+    click("close");
+    resizeGroupTo(1400);
+    expect(state()).toEqual(SHUT);
+  });
+
+  it("stays maximized across a narrow spell, and closing it ends that", () => {
+    renderPanel();
+    resizeGroupTo(1400);
+    click("maximize");
+    resizeGroupTo(790);
+    expect(state()).toEqual(COVERING);
+    resizeGroupTo(1400);
+    expect(state()).toEqual(COVERING);
+
+    resizeGroupTo(790);
+    click("close");
+    click("open");
+    resizeGroupTo(1400);
+    expect(state()).toEqual(SPLIT);
   });
 });

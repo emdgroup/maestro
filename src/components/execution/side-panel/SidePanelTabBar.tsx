@@ -85,7 +85,8 @@ export function SidePanelTabBar({
 
   return (
     <div className="flex items-center shrink-0 px-2 py-1.5 gap-2">
-      {!maximized && (
+      {/* Maximized steps back through Restore, unless there is no split to restore to. */}
+      {(!maximized || !onMaximizedChange) && (
         <Tooltip>
           <TooltipTrigger
             type="button"
