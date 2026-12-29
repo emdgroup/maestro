@@ -258,7 +258,8 @@ export function AgentActivityPanel({
     syncCollapsedFromPanel,
     groupElementRef,
     streamPanelElementRef,
-    maximized,
+    floating,
+    narrow,
     sidePanelPlan,
     handleMaximizedChange,
     handleOpenPlanOverlaySplit,
@@ -679,15 +680,15 @@ export function AgentActivityPanel({
           <ResizablePanelGroup
             orientation="horizontal"
             elementRef={groupElementRef}
-            disabled={maximized}
+            disabled={floating}
             className="relative flex-1 min-h-0 overflow-hidden"
           >
             <ResizablePanel
               elementRef={streamPanelElementRef}
-              minSize="42rem"
-              // Hidden under a maximized side panel, which floats over this one and is transparent
-              // outside its own inset well.
-              className={cn("flex flex-col min-h-0 overflow-hidden", maximized && "invisible")}
+              minSize={narrow ? 0 : "42rem"}
+              // Hidden under a floating side panel, maximized or open in a narrow window, which
+              // covers this one and is transparent outside its own inset well.
+              className={cn("flex flex-col min-h-0 overflow-hidden", floating && "invisible")}
             >
               <div className="flex flex-col flex-1 min-h-0">
                 <div className="flex flex-col flex-1 min-h-0 rounded-t-xl border-t border-l border-r inner-glass overflow-hidden">
@@ -698,16 +699,16 @@ export function AgentActivityPanel({
             </ResizablePanel>
             {/*
           Draggable but not drawn: transparent, like the panels either side of it, so the
-          window's tint runs through the slot. Collapsed or maximized there is nothing to
+          window's tint runs through the slot. Collapsed or floating there is nothing to
           drag between, so it goes away entirely; `disabled` is what suppresses the drag
           target, since the library falls back to the panel edge when a separator is
           missing.
         */}
             <ResizableHandle
-              disabled={sidePanelCollapsed || maximized}
+              disabled={sidePanelCollapsed || floating}
               className={cn(
                 "bg-transparent hover:bg-transparent",
-                (sidePanelCollapsed || maximized) && "hidden",
+                (sidePanelCollapsed || floating) && "hidden",
               )}
             />
             <ResizablePanel
@@ -720,9 +721,9 @@ export function AgentActivityPanel({
               onResize={syncCollapsedFromPanel}
               className={cn(
                 "flex flex-col min-h-0 overflow-hidden",
-                // Maximized floats the panel over the group; the group keeps the dragged
-                // layout underneath for when the panel comes back.
-                maximized && "absolute inset-0 z-20",
+                // Floating puts the panel over the group; the group keeps its layout
+                // underneath for when the panel comes back.
+                floating && "absolute inset-0 z-20",
               )}
             >
               <SessionPanelContext.Provider
@@ -766,8 +767,9 @@ export function AgentActivityPanel({
                   collapsed={sidePanelCollapsed}
                   onCollapsedChange={(v) => setSidePanelCollapsed(v)}
                   unseenTabIds={unseenTabIds}
-                  maximized={maximized}
-                  onMaximizedChange={handleMaximizedChange}
+                  maximized={floating}
+                  // Narrow, open already covers the stream: there is no split to restore to.
+                  onMaximizedChange={narrow ? undefined : handleMaximizedChange}
                 />
               </SessionPanelContext.Provider>
             </ResizablePanel>
