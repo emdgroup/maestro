@@ -834,12 +834,22 @@ catalogs, is `src-tauri/src/collections/`.
   `ListMcpServers` / `ListSkills` with a `project_path`; and Maestro's own `maestro` server and
   bundled skills, drawn read-only.
 
-## Bundled ACP agent registry
+## ACP agent registry
 
-`maestro-server/src/assets/registry.json` is vendored: it is committed, `include_str!`'d by
-`agent/registry.rs`, and never fetched during a build. Entries in it decide which executable and
-arguments `maestro-server` spawns, so treat changes to `package`, `version`, `args`, `cmd` and
-`archive` fields as supply-chain changes and review them as such.
+The daemon fetches the registry from the ACP CDN on start and every 24 hours
+(`registry::keep_fresh`), so a new agent version needs no Maestro release. It is cached as
+`agent-registry.json` in the daemon's directory. The daemon starts from the cache, or from the
+bundled copy when there is no usable cache, and never waits on the network: the fetched list reaches
+the loop through `Settle::Registry`. A failed or unusable fetch leaves the current list and the
+cache alone. An agent process already running keeps its version until it is next spawned.
+
+This means agent versions reach users **without review by Maestro**: the CDN decides what `npx`,
+`uvx` and binary agents spawn. The review below covers only the bundled copy.
+
+`maestro-server/src/assets/registry.json` is that copy, and it is vendored: it is committed,
+`include_str!`'d by `agent/registry.rs`, and never fetched during a build. Entries in it decide
+which executable and arguments `maestro-server` spawns, so treat changes to `package`, `version`,
+`args`, `cmd` and `archive` fields as supply-chain changes and review them as such.
 
 Refresh it through the `Update agent registry` workflow (weekly, or run it manually), which
 fetches, validates and opens a pull request. Do not reintroduce a build-time fetch: writing to the
@@ -847,7 +857,7 @@ tracked file on every build made builds unreproducible and let agent version bum
 unrelated commits.
 
 **Never add a hand-written entry to `registry.json`, and never synthesize an agent in
-`registry.rs`.** Anything the bundled list does not cover — a local gateway, an internal adapter,
+`registry.rs`.** Anything the registry does not cover — a local gateway, an internal adapter,
 the same adapter with different environment variables — is user configuration and belongs in
 `~/.maestro/custom-agents.json` on the machine that runs the agent, merged by
 `registry::apply_custom_agents` (see below). Hardcoding one costs a release per variant and, since
@@ -860,7 +870,7 @@ WSL and container connections, next to the `tools.json` that `tool_config.rs` al
 
 It is re-read on every `ListAgents` and `DetectInstalledAgents` rather than at startup, so an agent
 added mid-session appears without restarting the server; the host's five-minute discovery cache is
-what still delays it in the UI. Entries are additive — an id colliding with a bundled agent is
+what still delays it in the UI. Entries are additive — an id colliding with a registry agent is
 rejected and logged, so a typo cannot shadow a working agent. There is no detection table entry for
 a custom agent, so `maestro-server` reports it as installed unconditionally and a wrong command
 surfaces as a spawn failure instead of a silently missing picker entry.
