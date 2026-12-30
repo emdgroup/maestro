@@ -248,6 +248,25 @@ flattens the wire's nested token counts.
 - `tsconfig.json` - TypeScript strict mode
 - `Cargo.toml` - Rust deps
 
+## Experimental channel
+
+`experimental.yml`, run by hand on the `experimental` branch, publishes a prerelease that installs
+beside the stable app as `Maestro Experimental` (`com.maestro.experimental`). GitHub never serves a
+prerelease as `releases/latest`, so stable users are not offered it; the experimental app updates from
+`latest.json` on the rolling `experimental-channel` release.
+
+- **The version is the switch.** `1.5.0-12` is experimental, `1.5.0` is not.
+  `stamp-experimental.cjs` writes it to a commit only the tag points to; never commit it to a branch.
+- **A name both apps would use on one machine goes through `maestro_protocol::channel_name!`**: the
+  server binary, the remote daemon directory, the autostart entry, the keychain services.
+- **`~/.maestro` skills, MCP servers and custom agents stay shared**, so an experimental build must
+  not change their file formats.
+- **The two apps must not open the same checkout.** Each has its own daemon and database, so the
+  project lock does not span them, and loop sandboxes are named by task id, which both number from 1:
+  one app would force-remove the other's.
+- Channel plumbing lands on `main`, where it changes nothing for a stable build, and is merged into
+  `experimental` from there.
+
 ## Important Notes
 
 - SQLite DB location managed by Tauri app data directory, overridable with `MAESTRO_DATA_DIR` (see `src-tauri/AGENTS.md`)

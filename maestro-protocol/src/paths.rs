@@ -10,8 +10,9 @@ use std::path::{Path, PathBuf};
 /// Maestro's per-user directory under home, and its per-project directory under a repository.
 pub const MAESTRO_DIR: &str = ".maestro";
 
-/// The installed app's identifier, which names its directory in the OS app-data location.
-const INSTALLED_APP_ID: &str = "com.maestro.app";
+/// The installed apps' identifiers, stable and experimental, which name their directories in the OS
+/// app-data location.
+const INSTALLED_APP_IDS: [&str; 2] = ["com.maestro.app", "com.maestro.experimental"];
 
 /// Refuse, in a debug build, a data directory belonging to the installed app.
 ///
@@ -30,8 +31,11 @@ pub fn refuse_installed_data(dir: &Path) -> Result<(), String> {
 }
 
 fn is_installed_data(dir: &Path) -> bool {
-    dir.components()
-        .any(|part| part.as_os_str().eq_ignore_ascii_case(INSTALLED_APP_ID))
+    dir.components().any(|part| {
+        INSTALLED_APP_IDS
+            .iter()
+            .any(|id| part.as_os_str().eq_ignore_ascii_case(id))
+    })
 }
 
 /// The current user's home directory.
@@ -119,6 +123,7 @@ mod tests {
         let data = Path::new("/home/me/.local/share");
         assert!(is_installed_data(&data.join("com.maestro.app")));
         assert!(is_installed_data(&data.join("com.maestro.app/daemon")));
+        assert!(is_installed_data(&data.join("com.maestro.experimental")));
         assert!(is_installed_data(&data.join("Com.Maestro.App")));
         assert!(!is_installed_data(&data.join("com.maestro.dev62/daemon")));
         assert!(!is_installed_data(Path::new(

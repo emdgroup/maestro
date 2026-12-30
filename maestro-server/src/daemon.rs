@@ -25,7 +25,10 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 
 /// Fallback daemon directory, relative to the home directory of the user the server runs as.
-pub const DAEMON_DIR_DEFAULT: &str = ".maestro/daemon";
+///
+/// Per channel: a daemon only serves its own build, and the stable one cannot open databases the
+/// experimental one has migrated.
+pub const DAEMON_DIR_DEFAULT: &str = maestro_protocol::channel_name!(".maestro/daemon");
 /// Held open by the running daemon for as long as it lives.
 ///
 /// The lock, not the runtime file, is what answers "is a daemon alive here": a killed process
@@ -103,7 +106,7 @@ pub(crate) fn dir() -> Result<PathBuf, String> {
 /// The host sets `MAESTRO_DAEMON_DIR` for a local connection so a development build pointed at its
 /// own `MAESTRO_DATA_DIR` gets its own daemon instead of contending with the installed app. On a
 /// remote machine there is no such directory and the home-relative default applies, which means
-/// one daemon per machine whichever build reached it.
+/// one daemon per machine and channel, whichever build reached it.
 fn read_dir() -> Result<PathBuf, String> {
     if let Some(custom) = std::env::var(DAEMON_DIR_ENV)
         .ok()

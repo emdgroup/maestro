@@ -1,0 +1,53 @@
+name: Experimental release
+
+# Run by hand on the `experimental` branch. Publishes a prerelease, which GitHub never serves as
+# `releases/latest`, so the stable app's updater and download links do not see it.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  tag:
+    name: Tag and start the build
+    if: github.ref == 'refs/heads/experimental'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Tag a stamped commit
+        id: tag
+        run: |
+          version="$(node .github/scripts/stamp-experimental.cjs "$GITHUB_RUN_NUMBER")"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore: experimental build $version"
+          git tag "v$version"
+          git push origin "refs/tags/v$version"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+      # Holds only the update manifest of the newest experimental build, at a fixed address.
+      - name: Create the channel's rolling release
+        run: |
+          gh release view experimental-channel > /dev/null 2>&1 ||
+            gh release create experimental-channel --prerelease --target "$GITHUB_SHA" \
+              --title "Experimental channel" \
+              --notes "Update manifest read by Maestro Experimental. Not a build: download one of the v*-N prereleases instead."
+
+      - name: Create the prerelease
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          gh release create "$TAG" --prerelease --verify-tag \
+            --title "$TAG (experimental)" \
+            --notes "Experimental build of $GITHUB_SHA. Installs beside the stable Maestro. Use a separate clone of your projects with it."
+
+      # Pushing a tag with GITHUB_TOKEN starts no workflow, so the build is started explicitly.
+      - name: Start the release build
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: gh workflow run release.yml --ref "$TAG"

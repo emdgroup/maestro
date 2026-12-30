@@ -88,3 +88,11 @@ const updaterFiles = [
 ].filter(Boolean);
 
 execFileSync("gh", ["release", "upload", tag, ...updaterFiles, "--clobber"], { stdio: "inherit" });
+
+// The experimental app reads its manifest from this fixed release, since `releases/latest` never
+// points at a prerelease. Last, so that it never offers a build whose files are not there yet.
+if (version.includes("-")) {
+  execFileSync("gh", ["release", "upload", "experimental-channel", "latest.json", "--clobber"], {
+    stdio: "inherit",
+  });
+}

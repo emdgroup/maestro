@@ -27,7 +27,8 @@ use maestro_protocol::{ServerRequest, ServerResponse};
 
 use super::mcp_oauth::{self, AUTHORIZATION, OAUTH_KEY};
 
-pub(crate) const KEYCHAIN_SERVICE: &str = "maestro.mcp";
+/// Per channel, because an account carries a connection id from this app's own database.
+pub(crate) const KEYCHAIN_SERVICE: &str = maestro_protocol::channel_name!("maestro.mcp");
 const REGISTRY_URL: &str = "https://api.mcp.github.com/v0.1/servers";
 
 /// One environment variable or header. A secret's `value` is `""` when read back; sending `""`

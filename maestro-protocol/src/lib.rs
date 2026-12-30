@@ -11,6 +11,25 @@ pub mod skill_names;
 pub mod worktree_names;
 
 pub const PROTOCOL_VERSION: u32 = 25;
+
+/// Whether this is a build of the experimental channel, which installs beside the stable app.
+///
+/// Read off the version, so nothing else has to be set: `1.5.0-12` is experimental, `1.5.0` is not.
+pub const EXPERIMENTAL: bool = !env!("CARGO_PKG_VERSION_PRE").is_empty();
+
+/// A name the two channels must not share, as a constant: `-experimental` goes after the first
+/// literal in an experimental build, and nothing does in a stable one, whose names never change.
+#[macro_export]
+macro_rules! channel_name {
+    ($name:literal $(, $rest:literal)?) => {
+        if $crate::EXPERIMENTAL {
+            concat!($name, "-experimental" $(, $rest)?)
+        } else {
+            concat!($name $(, $rest)?)
+        }
+    };
+}
+
 /// Canonical error string returned by spawn when the agent requires authentication.
 /// Both Rust (session_ops) and TypeScript frontends check for this exact value.
 ///
@@ -54,7 +73,7 @@ pub const SERVER_BUSY_ERROR: &str = "server_busy";
 /// Set by the host for a local connection, so a development build pointed at its own
 /// `MAESTRO_DATA_DIR` gets its own daemon rather than contending with the installed app. Unset on
 /// a remote machine, where there is no such directory and the daemon falls back to
-/// `~/.maestro/daemon`.
+/// `~/.maestro/daemon`, or `~/.maestro/daemon-experimental` for that channel.
 pub const DAEMON_DIR_ENV: &str = "MAESTRO_DAEMON_DIR";
 
 mod ask;
@@ -82,3 +101,19 @@ pub use project::*;
 pub use session::*;
 pub use task::*;
 pub use usage::*;
+
+#[cfg(test)]
+mod tests {
+    /// Stable names are on users' machines already, so a stable build must leave them alone.
+    #[test]
+    fn only_a_prerelease_version_changes_a_channel_name() {
+        let experimental = env!("CARGO_PKG_VERSION").contains('-');
+        let (name, whole) = if experimental {
+            ("server-experimental", "server-experimental.exe")
+        } else {
+            ("server", "server.exe")
+        };
+        assert_eq!(channel_name!("server"), name);
+        assert_eq!(channel_name!("server", ".exe"), whole);
+    }
+}

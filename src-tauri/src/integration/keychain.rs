@@ -19,7 +19,7 @@ pub enum KeychainOutcome<T> {
     FileFallback(T),
 }
 
-const SERVICE: &str = "maestro.ticketing";
+const SERVICE: &str = maestro_protocol::channel_name!("maestro.ticketing");
 
 /// keyring 4 reports a credential store that could not start (no Secret Service on a headless
 /// Linux host) from `Entry::new` as `NoDefaultStore`, where keyring 3 failed the read or write
