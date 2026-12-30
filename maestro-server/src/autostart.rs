@@ -10,9 +10,9 @@ use maestro_protocol::AutostartMethod;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-const UNIT: &str = "maestro-server.service";
+const UNIT: &str = maestro_protocol::channel_name!("maestro-server", ".service");
 /// Ends the crontab line this module owns, so it can be found and removed again.
-const CRON_MARK: &str = "# maestro-server autostart";
+const CRON_MARK: &str = maestro_protocol::channel_name!("# maestro-server", " autostart");
 
 pub(crate) fn supported() -> bool {
     cfg!(target_os = "linux")

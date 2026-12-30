@@ -22,9 +22,9 @@ whether one is.
 the daemon's whole life, so the OS releases it on death; `<dir>/runtime.json` carries
 `{port, token, version, protocol_version, pid}` and is left behind by a crash, pointing at a dead
 port. The directory is `<MAESTRO_DATA_DIR>/daemon/` locally — so a dev build gets its own daemon
-rather than contending with the installed app — and `~/.maestro/daemon/` on a remote machine,
-passed through `MAESTRO_DAEMON_DIR`. `daemon::claim_dir` reads that variable once at startup and
-removes it, so no agent, terminal or loop check inherits it: a development `maestro-server` or a
+rather than contending with the installed app — and `~/.maestro/daemon/` on a remote machine
+(`daemon-experimental/` for the experimental channel, see the root `AGENTS.md`), passed through
+`MAESTRO_DAEMON_DIR`. `daemon::claim_dir` reads that variable once at startup and removes it, so no agent, terminal or loop check inherits it: a development `maestro-server` or a
 `cargo test` run from an agent session would otherwise open this daemon's databases and migrate
 them. A test that spawns the binary sets its own directory.
 
@@ -96,7 +96,7 @@ is `RenameSession` on the row rather than the app's `session_aliases` table.
 refuses a file at a version newer than it knows, as the app refuses a newer database.
 `automations.db` kept no version before, so its version 1 is the schema those releases shipped,
 written with `IF NOT EXISTS`, and an unversioned file first gets the columns builds added to its
-existing tables (`LATE_COLUMNS`). A remote daemon directory, `~/.maestro/daemon/`, is shared by every build on that host,
+existing tables (`LATE_COLUMNS`). A remote daemon directory, `~/.maestro/daemon/`, is shared by every stable build on that host,
 dev and released alike, so a dev build that migrated it leaves an older daemon there without its
 store until that one is updated. That is accepted, as it is for the app database.
 

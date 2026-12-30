@@ -4,7 +4,10 @@ use maestro_protocol::command_ext::NoConsoleWindow;
 use tauri::{AppHandle, Manager};
 
 const REMOTE_INSTALL_DIR: &str = ".local/bin";
-const REMOTE_BINARY_NAME: &str = "maestro-server";
+/// What the server is called on every machine it is installed on, per channel so that the stable
+/// and experimental apps do not keep replacing each other's.
+const SERVER_NAME: &str = maestro_protocol::channel_name!("maestro-server");
+const SERVER_NAME_WINDOWS: &str = maestro_protocol::channel_name!("maestro-server", ".exe");
 
 #[derive(Clone, serde::Serialize)]
 pub struct DeployStatus {
@@ -62,8 +65,8 @@ fn linux_triple_for_arch(arch: &str) -> Result<&'static str, String> {
 /// Returns the platform-appropriate binary name for the remote target.
 fn remote_binary_name(triple: &str) -> &'static str {
     match triple {
-        "x86_64-pc-windows-msvc" => "maestro-server.exe",
-        _ => REMOTE_BINARY_NAME,
+        "x86_64-pc-windows-msvc" => SERVER_NAME_WINDOWS,
+        _ => SERVER_NAME,
     }
 }
 
@@ -108,7 +111,7 @@ pub async fn ensure_remote_server(
             || echo MISSING)\" \
          \"$(echo ~)\"",
         dir = REMOTE_INSTALL_DIR,
-        name = REMOTE_BINARY_NAME,
+        name = SERVER_NAME,
     );
 
     // The PowerShell probe is the fallback for when the Unix one fails entirely
@@ -120,12 +123,14 @@ pub async fn ensure_remote_server(
     // string Replace: `-replace` takes a regex, and a lone backslash is not a valid one.
     // The release server is a GUI-subsystem binary, and PowerShell neither waits for one nor
     // captures its output when it is assigned to a variable; piping it into a cmdlet does both.
-    let windows_ps_probe = "\
+    let windows_ps_probe = format!(
+        "\
         $a=$env:PROCESSOR_ARCHITECTURE; \
         $h=$env:USERPROFILE.Replace([char]92,[char]47); \
-        $p=$env:USERPROFILE+[char]92+'.local'+[char]92+'bin'+[char]92+'maestro-server.exe'; \
-        $v=if(Test-Path $p){try{(& $p --app-version 2>$null | Out-String).Trim()}catch{'MISSING'}}else{'MISSING'}; \
-        Write-Output ('Windows_NT|||' + $a + '|||' + $v + '|||' + $h)";
+        $p=$env:USERPROFILE+[char]92+'.local'+[char]92+'bin'+[char]92+'{SERVER_NAME_WINDOWS}'; \
+        $v=if(Test-Path $p){{try{{(& $p --app-version 2>$null | Out-String).Trim()}}catch{{'MISSING'}}}}else{{'MISSING'}}; \
+        Write-Output ('Windows_NT|||' + $a + '|||' + $v + '|||' + $h)"
+    );
 
     let (probe_output, is_windows_native) = match ssh.execute_command(&unix_probe).await {
         Ok(output) if output.contains("|||") => (output, false),
@@ -133,7 +138,7 @@ pub async fn ensure_remote_server(
             // Direct, not `execute_command`: that one wraps the line in `sh -c`, which a native
             // Windows shell does not have.
             let output = ssh
-                .execute_command_direct(&powershell_encoded(windows_ps_probe))
+                .execute_command_direct(&powershell_encoded(&windows_ps_probe))
                 .await
                 .map_err(|e| format!("Remote probe failed: {}", e))?;
             (output, true)
@@ -302,7 +307,7 @@ async fn ensure_linux_server(
     let (home, remote_version, arch) = parse_linux_probe(&text)?;
 
     let abs_dir = format!("{}/{}", home, REMOTE_INSTALL_DIR);
-    let abs_path = format!("{}/{}", abs_dir, REMOTE_BINARY_NAME);
+    let abs_path = format!("{}/{}", abs_dir, SERVER_NAME);
     if remote_version == deployment_version() {
         return Ok(DeployResult {
             path: abs_path,
@@ -352,7 +357,7 @@ async fn ensure_linux_server(
 fn linux_probe_script() -> String {
     format!(
         "printf '%s|||%s|||%s' \"$HOME\" \"$(\"$HOME\"/{}/{} --app-version 2>/dev/null || echo MISSING)\" \"$(uname -m)\"",
-        REMOTE_INSTALL_DIR, REMOTE_BINARY_NAME
+        REMOTE_INSTALL_DIR, SERVER_NAME
     )
 }
 
@@ -383,7 +388,7 @@ pub async fn ensure_local_server(app_handle: &AppHandle) -> Result<std::path::Pa
     let cached = ensure_cached_binary(app_handle, crate::acp::HOST_TRIPLE, Some(0)).await?;
     if let Err(e) = install_local_link(&cached).await {
         log::warn!(
-            "Warning: failed to install ~/.local/bin/maestro-server: {}",
+            "Warning: failed to install ~/.local/bin/{SERVER_NAME}: {}",
             e
         );
     }
@@ -402,26 +407,26 @@ async fn install_local_link(src: &std::path::Path) -> Result<(), String> {
 
     #[cfg(unix)]
     {
-        let dest = bin_dir.join("maestro-server");
+        let dest = bin_dir.join(SERVER_NAME);
         // Remove stale symlink or file before recreating.
         let _ = tokio::fs::remove_file(&dest).await;
-        tokio::fs::symlink(src, &dest).await.map_err(|e| {
-            format!(
-                "Failed to create symlink ~/.local/bin/maestro-server: {}",
-                e
-            )
-        })?;
+        tokio::fs::symlink(src, &dest)
+            .await
+            .map_err(|e| format!("Failed to create symlink ~/.local/bin/{SERVER_NAME}: {}", e))?;
     }
 
     #[cfg(windows)]
     {
-        let dest = bin_dir.join("maestro-server.exe");
-        let old = bin_dir.join("maestro-server.exe.old");
+        let dest = bin_dir.join(SERVER_NAME_WINDOWS);
+        let old = bin_dir.join(format!("{SERVER_NAME_WINDOWS}.old"));
         // Rename existing binary aside first so Windows doesn't block overwrite of a running file.
         let _ = tokio::fs::rename(&dest, &old).await;
-        tokio::fs::copy(src, &dest)
-            .await
-            .map_err(|e| format!("Failed to copy maestro-server.exe to ~/.local/bin: {}", e))?;
+        tokio::fs::copy(src, &dest).await.map_err(|e| {
+            format!(
+                "Failed to copy {SERVER_NAME_WINDOWS} to ~/.local/bin: {}",
+                e
+            )
+        })?;
         // Clean up the old copy; ignore failure — it may still be in use by a running process.
         let _ = tokio::fs::remove_file(&old).await;
     }
@@ -726,7 +731,8 @@ mod tests {
             Ok(("/home/a b", "MISSING", "aarch64"))
         );
         assert!(parse_linux_probe("wsl: no such distro").is_err());
-        assert!(linux_probe_script().contains("\"$HOME\"/.local/bin/maestro-server --app-version"));
+        assert!(linux_probe_script()
+            .contains(&format!("\"$HOME\"/.local/bin/{SERVER_NAME} --app-version")));
     }
 
     /// The PowerShell probe reports the architecture as Windows names it, not as `uname` does.

@@ -2,7 +2,7 @@ name: Dependency security
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, experimental]
   schedule:
     - cron: "0 7 * * 1"
   workflow_dispatch:

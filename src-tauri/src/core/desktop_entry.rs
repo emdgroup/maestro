@@ -16,8 +16,15 @@
 /// Must stay equal to `productName` in `tauri.conf.json`: that is what the bundled binary is
 /// called, so it is what GTK reports as `prgname`, and the desktop entry is only found if its file
 /// name matches. `CARGO_PKG_NAME` is the crate name (`maestro`, lower case) and is *not* it.
+///
+/// The experimental build is named by `mainBinaryName` instead, which
+/// `.github/scripts/stamp-experimental.cjs` sets to this value.
 #[cfg(target_os = "linux")]
-const APP_NAME: &str = "Maestro";
+const APP_NAME: &str = if maestro_protocol::EXPERIMENTAL {
+    "maestro-experimental"
+} else {
+    "Maestro"
+};
 
 /// Escape a path for the `Exec` key, which is `"`-quoted so that spaces survive.
 ///
@@ -140,8 +147,8 @@ mod tests {
         let entry = desktop_entry("/opt/Maestro.AppImage");
         // These three are the whole point: the file name, the WM class and the icon name all have
         // to agree with the binary name for the desktop to find the icon.
-        assert!(entry.contains("StartupWMClass=Maestro\n"));
-        assert!(entry.contains("Icon=Maestro\n"));
+        assert!(entry.contains(&format!("StartupWMClass={APP_NAME}\n")));
+        assert!(entry.contains(&format!("Icon={APP_NAME}\n")));
         assert!(entry.contains("Exec=\"/opt/Maestro.AppImage\"\n"));
     }
 }
