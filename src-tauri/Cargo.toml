@@ -45,7 +45,7 @@ base64 = "0.23"
 machine-uid = "0.6"
 rand = "0.10"
 portable-pty = "0.9.0"
-russh = { version = "0.66", default-features = false, features = ["ring", "rsa", "flate2"] }
+russh = { version = "0.67", default-features = false, features = ["ring", "rsa", "flate2"] }
 russh-sftp = "4.0"
 keyring = "4"
 sha2 = "0.11"
