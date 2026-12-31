@@ -255,7 +255,8 @@ beside the stable app as `Maestro Experimental` (`com.maestro.experimental`). Gi
 prerelease as `releases/latest`, so stable users are not offered it; the experimental app updates from
 `latest.json` on the rolling `experimental-channel` release.
 
-- **The version is the switch.** `1.5.0-12` is experimental, `1.5.0` is not.
+- **The version is the switch.** `1.5.0-12` is experimental, `1.5.0` is not. It names the stable
+  release the build is based on and the build number, not a release it leads to.
   `stamp-experimental.cjs` writes it to a commit only the tag points to; never commit it to a branch.
 - **A name both apps would use on one machine goes through `maestro_protocol::channel_name!`**: the
   server binary, the remote daemon directory, the autostart entry, the keychain services.

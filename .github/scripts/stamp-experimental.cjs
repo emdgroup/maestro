@@ -20,9 +20,12 @@ const root = path.join(__dirname, "../..");
 const configPath = path.join(root, "src-tauri/tauri.conf.json");
 const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
 
-const stable = config.version.match(/^(\d+)\.(\d+)\.\d+$/);
-if (!stable) throw new Error(`${config.version} is not a stable version; is it already stamped?`);
-const version = `${stable[1]}.${Number(stable[2]) + 1}.0-${build}`;
+if (!/^\d+\.\d+\.\d+$/.test(config.version)) {
+  throw new Error(`${config.version} is not a stable version; is it already stamped?`);
+}
+// The stable version this build contains, not the next one: when the experiment ships, and in which
+// release, is not known. Semver orders 1.5.0-12 before 1.5.0, which nothing here compares.
+const version = `${config.version}-${build}`;
 
 config.version = version;
 config.productName = "Maestro Experimental";
