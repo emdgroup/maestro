@@ -23,12 +23,11 @@ pub(crate) async fn open_handle(
     port: u16,
     pinned: Option<HostKey>,
 ) -> Result<(Handle<SshClientHandler>, HostKey), SshError> {
-    let config = Arc::new(client::Config {
-        inactivity_timeout: Some(Duration::from_secs(300)),
-        keepalive_interval: Some(Duration::from_secs(30)),
-        keepalive_max: 3,
-        ..Default::default()
-    });
+    let mut config = client::Config::default();
+    config.inactivity_timeout = Some(Duration::from_secs(300));
+    config.keepalive_interval = Some(Duration::from_secs(30));
+    config.keepalive_max = 3;
+    let config = Arc::new(config);
     let addr = format!("{}:{}", host, port);
     let presented = Arc::new(std::sync::Mutex::new(None));
     let handler = SshClientHandler {
