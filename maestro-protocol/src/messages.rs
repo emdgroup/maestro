@@ -175,6 +175,7 @@ pub enum ServerRequest {
     /// Remove a skill from every agent, and from the library.
     DeleteSkill(DeleteSkillRequest),
     DetectInstalledAgents(DetectInstalledAgentsRequest),
+    ProbeAgentProtocol(ProbeAgentProtocolRequest),
     SpawnAuthTerminal(SpawnAuthTerminalRequest),
     KillAuthTerminal(KillAuthTerminalRequest),
     AuthTerminalInput(AuthTerminalInputRequest),
@@ -362,6 +363,7 @@ pub enum ServerResponse {
     ApplySkillOk,
     DeleteSkillOk,
     DetectInstalledAgentsOk(DetectInstalledAgentsResponse),
+    ProbeAgentProtocolOk(ProbeAgentProtocolResponse),
     /// An agent called a Maestro MCP tool the host has to answer. Tauri replies with
     /// `ServerRequest::HostToolResult` carrying the same `request_id`.
     HostToolCall(HostToolCall),
@@ -547,6 +549,7 @@ impl ServerResponse {
             | Self::ApplySkillOk
             | Self::DeleteSkillOk
             | Self::DetectInstalledAgentsOk(_)
+            | Self::ProbeAgentProtocolOk(_)
             | Self::AcquireProjectLockOk(_)
             | Self::HomeSummaryOk(_)
             | Self::TakeoverResultOk(_)

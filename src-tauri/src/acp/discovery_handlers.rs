@@ -10,8 +10,8 @@ use crate::acp::registry::{AgentDiscoveryCacheEntry, AgentDiscoveryResult, Disco
 use crate::acp::ConnectionKey;
 use crate::core::AppState;
 use maestro_protocol::{
-    CheckToolsRequest, CheckToolsResponse, InstallSkillsRequest, ServerRequest, ServerResponse,
-    SetToolPathRequest,
+    CheckToolsRequest, CheckToolsResponse, InstallSkillsRequest, ProbeAgentProtocolRequest,
+    ServerRequest, ServerResponse, SetToolPathRequest,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -516,6 +516,25 @@ pub async fn set_tool_path(
         Some(error) if !result.available => Err(error),
         _ => Ok(()),
     }
+}
+
+/// The ACP version an agent speaks. The first question about an agent starts it, so only ask about
+/// one the user already runs: `npx` would download any other.
+#[tauri::command]
+pub async fn probe_agent_protocol(
+    app_state: State<'_, Arc<AppState>>,
+    connection: crate::acp::ConnectionKey,
+    agent_id: String,
+) -> Result<u16, String> {
+    let response = query_via_server_within(
+        connection,
+        &app_state,
+        ServerRequest::ProbeAgentProtocol(ProbeAgentProtocolRequest { agent_id }),
+        reply!(ServerResponse::ProbeAgentProtocolOk(response) => response),
+        60,
+    )
+    .await?;
+    Ok(response.version)
 }
 
 #[tauri::command]

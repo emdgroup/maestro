@@ -29,6 +29,25 @@ export function useAgentAuthInfoQuery(
 }
 
 /**
+ * The highest ACP version an agent speaks. Asking starts the agent the first time, so `enabled` is
+ * for one Maestro has run already. The server remembers the answer. No label is worth a toast or a
+ * retry, so a failure just leaves this without data.
+ */
+export function useAgentProtocolQuery(
+  agentId: string,
+  connection: ConnectionKey,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: ["agentProtocol", agentId, connection] as const,
+    queryFn: () => api.probeAgentProtocol(connection, agentId),
+    enabled,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+}
+
+/**
  * The account an agent says it signs in with: the ones it marks in use, else its only one. Agents
  * that do not answer ACP `auth/status` have none.
  */

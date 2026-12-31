@@ -331,6 +331,18 @@ pub struct DetectInstalledAgentsResponse {
     pub all_checked_ids: Vec<String>,
 }
 
+/// Ask which ACP version an agent speaks. Starts a process of its own for it, never a session's.
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+pub struct ProbeAgentProtocolRequest {
+    pub agent_id: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+pub struct ProbeAgentProtocolResponse {
+    /// The highest version the agent supports, up to 2.
+    pub version: u16,
+}
+
 #[derive(Debug, Serialize, Deserialize, PartialEq)]
 pub struct ListAgentsResponse {
     pub agents: Vec<DiscoveredAgent>,

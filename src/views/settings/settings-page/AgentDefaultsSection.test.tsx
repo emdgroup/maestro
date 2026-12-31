@@ -5,9 +5,14 @@ import { AgentDefaultsSection } from "./AgentDefaultsSection";
 import type { AgentAuthInfo, DiscoveredAgent } from "@/types/bindings";
 
 let authInfo: Partial<AgentAuthInfo> | null = { authenticated: false, supportsLogout: false };
+const askedProtocol = vi.fn();
 vi.mock("@/services/acp-auth.service", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/services/acp-auth.service")>()),
   useAgentAuthInfoQuery: () => ({ data: authInfo }),
+  useAgentProtocolQuery: (agentId: string, _connection: unknown, enabled: boolean) => {
+    if (enabled) askedProtocol(agentId);
+    return { data: enabled ? (agentId === "claude-acp" ? 2 : 1) : undefined };
+  },
   useAcpLogoutMutation: () => ({ mutate: vi.fn(), isPending: false }),
   useAcpAuthenticateMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
@@ -119,6 +124,24 @@ describe("AgentDefaultsSection", () => {
     renderSection({ defaultAgent: "claude-acp" });
 
     expect(screen.queryByRole("button", { name: /sign in/i })).toBeNull();
+    authInfo = { authenticated: false, supportsLogout: false };
+  });
+
+  it("labels only the agents that speak ACP v2", () => {
+    renderSection();
+
+    expect(screen.getAllByText("ACP v2")).toHaveLength(1);
+    expect(screen.queryByText("ACP v1")).toBeNull();
+  });
+
+  /** Asking starts the agent, and `npx` would download one the user never ran. */
+  it("does not ask an agent Maestro has not started which version it speaks", () => {
+    authInfo = null;
+    askedProtocol.mockClear();
+    renderSection();
+
+    expect(askedProtocol).not.toHaveBeenCalled();
+    expect(screen.queryByText("ACP v2")).toBeNull();
     authInfo = { authenticated: false, supportsLogout: false };
   });
 

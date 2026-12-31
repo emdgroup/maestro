@@ -1378,6 +1378,34 @@ pub(crate) async fn dispatch_message(
             });
         }
 
+        // Offloaded like a spawn: starting the agent process takes seconds.
+        ServerRequest::ProbeAgentProtocol(req) => {
+            let Some((cmd, args, env)) =
+                resolve_agent_spawn_params(&req.agent_id, agents_with_spawn, stdout).await
+            else {
+                return true;
+            };
+            let stdout = Arc::clone(stdout);
+            tokio::spawn(async move {
+                let response = match agent::probe::acp_version(&cmd, &args, &env).await {
+                    Ok(version) => {
+                        send_diag(
+                            "info",
+                            format!("[probe] {} speaks ACP v{version}", req.agent_id),
+                        );
+                        ServerResponse::ProbeAgentProtocolOk(
+                            maestro_protocol::ProbeAgentProtocolResponse { version },
+                        )
+                    }
+                    Err(e) => {
+                        send_diag("warn", format!("[probe] {}: {e}", req.agent_id));
+                        error_response(e)
+                    }
+                };
+                reply(&stdout, &response).await;
+            });
+        }
+
         ServerRequest::AcquireProjectLock(req) => {
             let path = crate::project_path::canonical_project_path(&req.project_path);
             let mut resp = stdout

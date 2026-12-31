@@ -732,18 +732,10 @@ fn test_fast_request_is_answered_while_a_slow_one_is_outstanding() {
     let _ = child.wait();
 }
 
-/// An agent must not inherit the daemon directory: a `maestro-server` it runs would open, and
-/// migrate, the stores of the daemon that started it.
-#[test]
-fn test_agents_do_not_inherit_the_daemon_directory() {
-    let home = tempfile::tempdir().expect("temp home");
-    let config_dir = home.path().join(".maestro");
+/// Declare a custom agent that runs `cmd`, on every platform, for a server whose home is `home`.
+fn write_binary_agent(home: &std::path::Path, id: &str, cmd: &str, args: &[&str]) {
+    let config_dir = home.join(".maestro");
     std::fs::create_dir_all(&config_dir).expect("create .maestro");
-    // Writes its environment to a file in its working directory and exits.
-    #[cfg(windows)]
-    let (cmd, args) = ("cmd", ["/d", "/c", "set > agent-env.txt"]);
-    #[cfg(not(windows))]
-    let (cmd, args) = ("sh", ["-c", "env > agent-env.txt", "sh"]);
     let platforms: serde_json::Map<String, serde_json::Value> = [
         "darwin-aarch64",
         "darwin-x86_64",
@@ -761,12 +753,65 @@ fn test_agents_do_not_inherit_the_daemon_directory() {
     })
     .collect();
     let agents = serde_json::json!({ "agents": [{
-        "id": "prints-env",
-        "name": "Prints its environment",
+        "id": id,
+        "name": id,
         "distribution": { "binary": platforms },
     }] });
     std::fs::write(config_dir.join("custom-agents.json"), agents.to_string())
         .expect("write custom-agents.json");
+}
+
+/// The version comes from a process the server starts for it, in the home directory.
+#[test]
+fn test_probing_an_agent_answers_its_acp_version() {
+    let home = tempfile::tempdir().expect("temp home");
+    std::fs::write(
+        home.path().join("answer.json"),
+        "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":2}}\n",
+    )
+    .expect("write answer");
+    #[cfg(windows)]
+    let (cmd, args) = ("cmd", ["/d", "/c", "type answer.json"]);
+    #[cfg(not(windows))]
+    let (cmd, args) = ("sh", ["-c", "cat answer.json", "sh"]);
+    write_binary_agent(home.path(), "speaks-v2", cmd, &args);
+
+    let mut child = spawn_server_with_home(Some(home.path()));
+    let stdin = child.stdin.as_mut().unwrap();
+    let stdout = child.stdout.as_mut().unwrap();
+    do_handshake(stdin, stdout);
+    let probe = |agent_id: &str| {
+        ServerRequest::ProbeAgentProtocol(maestro_protocol::ProbeAgentProtocolRequest {
+            agent_id: agent_id.to_string(),
+        })
+    };
+
+    write_msg_with_id(stdin, Some(31), probe("speaks-v2"));
+    match read_msg_with_id(stdout) {
+        (Some(31), ServerResponse::ProbeAgentProtocolOk(answer)) => assert_eq!(answer.version, 2),
+        other => panic!("expected ProbeAgentProtocolOk, got: {other:?}"),
+    }
+    write_msg_with_id(stdin, Some(32), probe("no-such-agent"));
+    assert!(matches!(
+        read_msg_with_id(stdout),
+        (Some(32), ServerResponse::Error(_))
+    ));
+
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+/// An agent must not inherit the daemon directory: a `maestro-server` it runs would open, and
+/// migrate, the stores of the daemon that started it.
+#[test]
+fn test_agents_do_not_inherit_the_daemon_directory() {
+    let home = tempfile::tempdir().expect("temp home");
+    // Writes its environment to a file in its working directory and exits.
+    #[cfg(windows)]
+    let (cmd, args) = ("cmd", ["/d", "/c", "set > agent-env.txt"]);
+    #[cfg(not(windows))]
+    let (cmd, args) = ("sh", ["-c", "env > agent-env.txt", "sh"]);
+    write_binary_agent(home.path(), "prints-env", cmd, &args);
 
     let mut child = spawn_server_with_home(Some(home.path()));
     let stdin = child.stdin.as_mut().unwrap();

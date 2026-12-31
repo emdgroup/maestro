@@ -1,4 +1,5 @@
 pub mod detection;
+pub mod probe;
 pub mod registry;
 pub mod spawn;
 

@@ -273,6 +273,14 @@ fn session_messages() -> Vec<AnyMessage> {
                 all_checked_ids: vec!["claude-acp".to_string(), "codex-acp".to_string()],
             },
         )),
+        AnyMessage::Request(ServerRequest::ProbeAgentProtocol(
+            ProbeAgentProtocolRequest {
+                agent_id: "claude-acp".to_string(),
+            },
+        )),
+        AnyMessage::Response(ServerResponse::ProbeAgentProtocolOk(
+            ProbeAgentProtocolResponse { version: 2 },
+        )),
         AnyMessage::Request(ServerRequest::Pong { seq: 42 }),
         AnyMessage::Response(ServerResponse::HostToolCall(HostToolCall {
             session_id: "session".to_string(),
