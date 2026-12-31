@@ -863,6 +863,16 @@ the same adapter with different environment variables — is user configuration 
 `registry::apply_custom_agents` (see below). Hardcoding one costs a release per variant and, since
 `detection.rs` has no entry for it, a matching special case in the host's discovery filter.
 
+## Which ACP version an agent speaks
+
+Sessions connect with ACP v1. `agent/probe.rs` answers a different question, for Settings: whether an
+agent could speak v2. It starts the agent on its own, asks `initialize` for version 2, and closes its
+input so it exits. Keep it apart from `pre_initialize_agent`, which every session goes through.
+
+The answer is kept in memory by launch command, one agent is asked at a time, and a failure is not
+kept. The app only asks about an agent Maestro has already run, because the first `npx` start of any
+other would download it.
+
 ## User-defined ACP agents (`~/.maestro/custom-agents.json`)
 
 Same schema as `registry.json`, on the machine `maestro-server` runs on — the remote home for SSH,

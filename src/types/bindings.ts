@@ -840,6 +840,11 @@ export const commands = {
 	 */
 	setToolPath: (connection: ConnectionKey, tool: string, path: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("set_tool_path", { connection, tool, path }, options)),
 	discoverAgents: (connection: ConnectionKey, options?: InvokeOptions) => typedError<AgentDiscoveryResult, string>(__TAURI_INVOKE("discover_agents", { connection }, options)),
+	/**
+	 * The ACP version an agent speaks. The first question about an agent starts it, so only ask about
+	 * one the user already runs: `npx` would download any other.
+	 */
+	probeAgentProtocol: (connection: ConnectionKey, agentId: string, options?: InvokeOptions) => typedError<number, string>(__TAURI_INVOKE("probe_agent_protocol", { connection, agentId }, options)),
 	setAcpConfigOption: (sessionId: string, optionId: string, value: string, options?: InvokeOptions) => typedError<null, string>(__TAURI_INVOKE("set_acp_config_option", { sessionId, optionId, value }, options)),
 	searchSessionFiles: (sessionId: string, query: string, limit: number | null, options?: InvokeOptions) => typedError<string[], string>(__TAURI_INVOKE("search_session_files", { sessionId, query, limit }, options)),
 	readSessionFile: (sessionId: string, relativePath: string, options?: InvokeOptions) => typedError<string, string>(__TAURI_INVOKE("read_session_file", { sessionId, relativePath }, options)),

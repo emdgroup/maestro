@@ -207,6 +207,7 @@ pub fn create_builder() -> Builder<tauri::Wry> {
         crate::acp::discovery_handlers::preflight_connection,
         crate::acp::discovery_handlers::set_tool_path,
         crate::acp::discovery_handlers::discover_agents,
+        crate::acp::discovery_handlers::probe_agent_protocol,
         crate::acp::prompt_handlers::set_acp_config_option,
         crate::acp::file_handlers::search_session_files,
         crate::acp::file_handlers::read_session_file,

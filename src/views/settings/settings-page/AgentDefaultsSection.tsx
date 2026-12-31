@@ -7,6 +7,7 @@ import type { ConnectionKey, DiscoveredAgent, ProjectConfigRequest } from "@/typ
 import {
   accountLabel,
   useAgentAuthInfoQuery,
+  useAgentProtocolQuery,
   useAcpLogoutMutation,
 } from "@/services/acp-auth.service";
 import { cn } from "@/lib/utils";
@@ -31,6 +32,7 @@ interface AgentAuthRowProps {
 
 function AgentAuthRow({ agent, isDefault, onSetDefault, connection }: AgentAuthRowProps) {
   const { data: authInfo } = useAgentAuthInfoQuery(agent.id, connection);
+  const { data: acpVersion = 1 } = useAgentProtocolQuery(agent.id, connection, !!authInfo);
   const logout = useAcpLogoutMutation();
   const [signingIn, setSigningIn] = useState(false);
 
@@ -78,6 +80,9 @@ function AgentAuthRow({ agent, isDefault, onSetDefault, connection }: AgentAuthR
         <span className="flex-1 min-w-0 flex items-baseline gap-2">
           <span className="text-sm font-medium truncate">{agent.name}</span>
           {account && <span className="text-[11px] text-muted-foreground truncate">{account}</span>}
+          {acpVersion >= 2 && (
+            <span className="text-[11px] text-muted-foreground shrink-0">ACP v{acpVersion}</span>
+          )}
           {signedOut && <span className="text-[11px] text-warning shrink-0">Signed out</span>}
         </span>
 
