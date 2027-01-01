@@ -44,7 +44,13 @@ Maestro brings no agent of its own. It drives the one you already use (Claude Co
   <a href="https://emdgroup.github.io/maestro/download"><img src="https://img.shields.io/badge/Download_Maestro-d63a22?style=for-the-badge" alt="Download Maestro" height="40" /></a>
 </p>
 
+
+### Data privacy and security
+**No telemetry or any kind of data harvesting.** Everything stays locally. 
+The only external accesses from Maestro is to check and download Maestro updates from github and to retrieve the latest version of the ACP registry.
 **No Maestro account is required.** There is no Maestro service to register for or sign in to.
+**Any token you may use in Maestro is stored in OS keychain, not in Maestro database.** 
+
 
 ---
 
