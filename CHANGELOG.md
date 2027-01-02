@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.1](https://github.com/emdgroup/maestro/compare/v1.4.0...v1.4.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **ssh:** build the russh client config from its default ([#752](https://github.com/emdgroup/maestro/issues/752)) ([254e8bd](https://github.com/emdgroup/maestro/commit/254e8bdc762b7ae941cd30b60c05445cf92ac5ff))
+
 ## [1.4.0](https://github.com/emdgroup/maestro/compare/v1.3.2...v1.4.0) (2026-12-29)
 
 
