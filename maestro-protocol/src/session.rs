@@ -366,9 +366,23 @@ pub struct CancelRequest {
 #[derive(Debug, Serialize, Deserialize, PartialEq)]
 pub struct InterruptTurnRequest {
     pub session_id: String,
-    /// Stops this one subagent (an ACP child session) instead of the turn.
+    /// Stops this one thing instead of the turn.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub subagent_session_id: Option<String>,
+    pub target: Option<InterruptTarget>,
+}
+
+/// One thing of a session that can be stopped on its own, by its id. Only an agent that speaks ACP
+/// v2 has any but the first.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub enum InterruptTarget {
+    /// A subagent, by its ACP child session.
+    Subagent(String),
+    /// A command the agent runs.
+    Terminal(String),
+    ToolCall(String),
+    /// A prompt the agent has not taken in yet, by the `waitingId` it was announced with.
+    Prompt(String),
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq)]

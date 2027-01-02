@@ -18,17 +18,23 @@ import { useState } from "react";
 import type { TabKind } from "./useSidePanelTabs";
 import type { ConnectionKey } from "@/types/bindings";
 import type { PlanEntry, ToolCallItem } from "@/components/execution/activity/types";
-import type { ArtifactFile } from "@/types/bindings";
+import type { BackgroundRow } from "@/components/execution/activity/v2/background";
+import type { ArtifactFile, InterruptTarget } from "@/types/bindings";
 import { useTaskAttachmentsQuery } from "@/services/task.service";
 import type { SessionShipState } from "./useSessionShipState";
 import type { SessionDiffScope } from "./useSessionDiffStats";
 import { BLOCKER_LABELS, commitAndPushPrompt } from "./shipActions";
 import { OpenPullRequestDialog } from "./OpenPullRequestDialog";
+import { BackgroundCard } from "./BackgroundCard";
 import { Card, CardAction } from "./OverviewCard";
 import { PullRequestCard } from "./PullRequestCard";
+import { revealSubagent } from "@/components/execution/activity/subagent-controls";
 
 interface OverviewPanelProps {
   subagentItems: ToolCallItem[];
+  /** What the agent runs beside its turn. */
+  background?: BackgroundRow[];
+  onStopItem?: (target: InterruptTarget) => void;
   canvasCount: number;
   changedFilesCount: number;
   planEntries?: PlanEntry[] | null;
@@ -140,6 +146,8 @@ const MAX_ROWS = 5;
 
 export function OverviewPanel({
   subagentItems,
+  background = [],
+  onStopItem,
   canvasCount,
   changedFilesCount,
   planEntries,
@@ -227,6 +235,19 @@ export function OverviewPanel({
   return (
     <div className="absolute inset-0 overflow-y-auto p-3">
       <div className="[column-count:2] [column-width:268px] gap-2">
+        {/* First, since the composer's "in background" line opens this tab to show it. */}
+        {background.length > 0 && (
+          <BackgroundCard
+            rows={background}
+            onStop={onStopItem}
+            onOpenSubagent={(sessionId) => {
+              onNavigate("subagents");
+              // Once the tab has drawn its cards.
+              setTimeout(() => revealSubagent(sessionId), 0);
+            }}
+          />
+        )}
+
         {/* Plan */}
         <Card
           available={

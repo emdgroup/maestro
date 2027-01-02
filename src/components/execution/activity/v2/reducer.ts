@@ -7,6 +7,7 @@ import {
   replaceToolCall,
 } from "../reducerUtils";
 import { childCallId, ensureCard, replaceCard, withReport } from "../subagentReducer";
+import { backgroundEntries } from "./background";
 import { terminalContent, terminalKey, toolCallContent } from "./content";
 import { countLines } from "./patch";
 import { appendOutput, updateTerminal, type AgentTerminal } from "./terminal";
@@ -49,6 +50,8 @@ export function applyV2Event(state: ActivityState, raw: Raw): ActivityState | nu
       return applyTerminal(state, child, raw, (known) => updateTerminal(known, raw));
     case "terminal_output_chunk":
       return applyTerminal(state, child, raw, (known) => appendOutput(known, raw.data));
+    case "background_update":
+      return { ...state, background: backgroundEntries(raw.background, state.background) };
     default:
       return null;
   }

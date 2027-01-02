@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { activityReducer } from "../activityReducer";
 import { subagentCardId } from "../subagentReducer";
 import { INITIAL_ACTIVITY_STATE, type ActivityState, type SessionUpdatePayload } from "../types";
+import { backgroundRows } from "./background";
 import { terminalText } from "./terminal";
 
 type Update = Record<string, unknown>;
@@ -243,5 +244,73 @@ describe("v2 subagents", () => {
       content: [{ type: "terminal", output: "hey" }],
     });
     expect(t1(state).title).toBe("mine");
+  });
+});
+
+describe("messages sent while the agent works", () => {
+  // Maestro's own payloads, which carry no protocol version.
+  const own = (from: ActivityState, ...updates: Update[]) =>
+    updates.reduce<ActivityState>((state, raw) => {
+      const payload = raw as unknown as SessionUpdatePayload;
+      return activityReducer(state, { type: "event", payload, raw });
+    }, from);
+  const sent = { sessionUpdate: "user_message", content: "also", sentAt: 1, waitingId: "w" };
+
+  it("wait outside the transcript, and join it where the agent read them", () => {
+    const waiting = own(apply([chunk("agent_message_chunk", "a", "one")]), sent);
+    expect(waiting.speaksV2).toBe(true);
+    expect(shown(waiting)).toEqual([["message", "one"]]);
+
+    const more = apply([chunk("agent_message_chunk", "b", "two")], waiting);
+    const taken = own(more, { sessionUpdate: "prompt_taken", waitingId: "w" });
+    expect(shown(taken)[2]).toEqual(["userMessage", "also"]);
+    expect(taken.waitingPrompts).toEqual([]);
+  });
+
+  it("are kept when dropped until their text is back in the composer", () => {
+    const dropped = own(INITIAL_ACTIVITY_STATE, sent, {
+      sessionUpdate: "prompt_dropped",
+      waitingId: "w",
+    });
+    expect(dropped.items).toEqual([]);
+    expect(dropped.waitingPrompts[0]).toMatchObject({ waitingId: "w", dropped: true });
+    const forgotten = activityReducer(dropped, { type: "forget_waiting", waitingId: "w" });
+    expect(forgotten.waitingPrompts).toEqual([]);
+  });
+});
+
+describe("background work", () => {
+  const list = (...background: Update[]) => ({ sessionUpdate: "background_update", background });
+  const shell = (fields: Update) => ({
+    sessionUpdate: "terminal_update",
+    terminalId: "s1",
+    ...fields,
+  });
+
+  it("outlives the turn, and lists what can be stopped by its own id", () => {
+    const listed = apply([
+      shell({ command: "bun run dev", capabilities: { cancel: {} } }),
+      call({
+        title: "Dev server",
+        status: "in_progress",
+        content: [{ type: "terminal", terminalId: "s1" }],
+      }),
+      { ...call({ title: "Other", status: "in_progress" }), toolCallId: "t2" },
+      list({ type: "terminal", terminalId: "s1" }, { type: "tool_call", toolCallId: "t3" }),
+    ]);
+    const ended = activityReducer(listed, { type: "turn_ended" });
+    expect(t1(ended).status).toBe("in_progress");
+    expect(ended.toolCallMap.get("t2")!.status).toBe("interrupted");
+    expect(backgroundRows(ended)).toMatchObject([
+      { title: "bun run dev", target: { Terminal: "s1" } },
+      { title: "Tool call", target: null },
+    ]);
+
+    // The same entry keeps its start, and a shorter list takes the rest away.
+    const shorter = apply([list({ type: "terminal", terminalId: "s1" })], ended);
+    expect(shorter.background).toEqual([ended.background![0]]);
+    const unstoppable = apply([shell({ capabilities: null })], shorter);
+    expect(backgroundRows(unstoppable)[0].target).toBeNull();
+    expect(activityReducer(shorter, { type: "session_ended" }).background).toBeNull();
   });
 });

@@ -835,8 +835,13 @@
   pointer-events: none;
   transform-origin: 20px 20px;
 }
-.send-stop[data-stop="false"]:not([data-play]) .send-stop-whip {
+.send-stop[data-stop="false"][data-busy="false"]:not([data-play]) .send-stop-whip {
   visibility: hidden;
+}
+/* Mid-turn the button changes with each message typed or cleared, so it only fades. */
+.send-stop[data-busy="true"]:not([data-play]) > .send-stop-plane,
+.send-stop[data-busy="true"]:not([data-play]) > .send-stop-square {
+  transition: opacity 150ms;
 }
 /* Animate the svg root, not the circle: transform animations on SVG child elements run on the
    renderer main thread and freeze under load, while the root element composites. Origin matches the
@@ -849,7 +854,7 @@
   overflow: visible;
   transform-origin: 20px 20px;
 }
-.send-stop[data-stop="true"] .send-stop-arc,
+.send-stop[data-busy="true"] .send-stop-arc,
 .send-stop[data-play="return"] .send-stop-arc {
   animation: arc-spin-cw 0.9s linear infinite;
 }

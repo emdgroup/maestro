@@ -68,6 +68,8 @@ export function SidePanelContent({
     isSessionActive,
     sessionId,
     subagentItems,
+    background,
+    onStopItem,
     toolCallMap,
     sidePanelPlan,
     canvasMap,
@@ -90,6 +92,7 @@ export function SidePanelContent({
     terminalBuffers,
     onSendAnnotations,
     isProcessing,
+    sendBlocked,
     canSendImages,
     onSeedPrompt,
   } = useSessionPanel();
@@ -326,6 +329,8 @@ export function SidePanelContent({
             {kind === "overview" && (
               <OverviewPanel
                 subagentItems={subagentItems}
+                background={background}
+                onStopItem={onStopItem}
                 canvasCount={canvasMap.size}
                 changedFilesCount={changedFilesCount ?? 0}
                 planEntries={planEntries}
@@ -358,7 +363,7 @@ export function SidePanelContent({
                     className="flex-1"
                     sessionId={sessionId}
                     onSend={onSendAnnotations}
-                    sendDisabled={isProcessing}
+                    sendDisabled={sendBlocked}
                     sendLabel={sidePanelPlan ? "Revise plan" : undefined}
                   >
                     <MarkdownBlock text={planBody} />
@@ -432,7 +437,7 @@ export function SidePanelContent({
                   frameNodes={frameNodes}
                   frame={canvasFrameRef}
                   onSend={onSendAnnotations}
-                  sendDisabled={isProcessing}
+                  sendDisabled={sendBlocked}
                   canCapture={canSendImages}
                   onRequestSurface={(surfaceId) => {
                     const idx = canvasEntries.findIndex(([id]) => id === surfaceId);
@@ -596,7 +601,7 @@ export function SidePanelContent({
                 isActive={isActive}
                 baseBranch={ship.baseBranch}
                 onSendAnnotations={onSendAnnotations}
-                annotationSendDisabled={isProcessing}
+                annotationSendDisabled={sendBlocked}
                 onOpenFile={onOpenFile}
               />
             )}

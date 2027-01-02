@@ -21,7 +21,8 @@ export function Card({
   children,
 }: {
   available: boolean;
-  onClick: () => void;
+  /** Omitted: the card leads nowhere, and only what is in it can be used. */
+  onClick?: () => void;
   icon: React.ReactNode;
   iconBg: string;
   label: string;
@@ -35,11 +36,11 @@ export function Card({
   return (
     <div className="w-full mb-2 break-inside-avoid">
       <div
-        role="button"
-        tabIndex={0}
+        role={onClick && "button"}
+        tabIndex={onClick && 0}
         onClick={onClick}
-        onKeyDown={(e) => e.key === "Enter" && onClick()}
-        className="glass-tile rounded-[14px] overflow-hidden cursor-pointer"
+        onKeyDown={(e) => e.key === "Enter" && onClick?.()}
+        className={cn("glass-tile rounded-[14px] overflow-hidden", onClick && "cursor-pointer")}
       >
         <div className="flex items-center gap-2.5 px-3 py-2.5">
           <div
@@ -64,7 +65,9 @@ export function Card({
               {badge}
             </span>
           )}
-          <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/40 flex-shrink-0" />
+          {onClick && (
+            <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/40 flex-shrink-0" />
+          )}
         </div>
         {children && (
           <div className="px-3 pb-3 pt-0 border-t border-foreground/7">

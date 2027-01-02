@@ -1,5 +1,13 @@
 import { useState } from "react";
-import { User, MousePointerClick, BookmarkPlus, Bot, ChevronDown } from "lucide-react";
+import {
+  User,
+  MousePointerClick,
+  BookmarkPlus,
+  Bot,
+  ChevronDown,
+  Clock,
+  Undo2,
+} from "lucide-react";
 import type { UserMessageItem } from "./types";
 import { parseCanvasPrompt } from "./canvas/canvas-prompt";
 import type { CanvasPrompt } from "./canvas/canvas-prompt";
@@ -103,6 +111,8 @@ interface ActivityUserMessageProps {
   onOpenFile?: (uri: string) => void;
   /** Project whose prompt collection the message can be saved to. Omitted: the action is hidden. */
   projectId?: number;
+  /** The agent has not read this one. Its way back is offered while there is a live agent. */
+  waiting?: { onTakeBack?: () => void };
 }
 
 export type ParsedContentBlock =
@@ -174,6 +184,39 @@ export function parseUserContent(raw: string): ParsedUserContent {
     const stripped = stripContextBlocks(raw).trim();
     return { text: stripped, attachments: [], blocks: [{ type: "text", text: stripped }] };
   }
+}
+
+/** What goes back in the composer from a message the agent never read, and whether that is all. */
+export function draftOf(content: string): { text: string; complete: boolean } {
+  const { blocks } = parseUserContent(content);
+  const text = blocks
+    .map((b) => (b.type === "text" ? b.text : b.type === "attachment" ? `@${b.name}` : ""))
+    .join("");
+  return { text, complete: blocks.every((b) => b.type === "text") };
+}
+
+function WaitingBar({ onTakeBack }: { onTakeBack?: () => void }) {
+  const [asked, setAsked] = useState(false);
+  return (
+    <div className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+      <Clock className="size-3 shrink-0" />
+      {onTakeBack ? "Waiting for the agent" : "Not read by the agent"}
+      {onTakeBack && (
+        <button
+          type="button"
+          disabled={asked}
+          onClick={() => {
+            setAsked(true);
+            onTakeBack();
+          }}
+          className="flex items-center gap-1 rounded px-1 hover:bg-foreground/7 hover:text-foreground disabled:opacity-40"
+        >
+          <Undo2 className="size-3" />
+          Take back
+        </button>
+      )}
+    </div>
+  );
 }
 
 /**
@@ -307,6 +350,7 @@ function UserMessage({
   message,
   onOpenFile,
   projectId,
+  waiting,
   parsed,
 }: ActivityUserMessageProps & { parsed: ParsedUserContent }) {
   const canvasPrompt = parseCanvasPrompt(parsed.text);
@@ -350,7 +394,10 @@ function UserMessage({
             path, a code span) grows it past the max-width above and, being right-
             aligned, it overflows off the left edge of the stream. */}
         <div
-          className="rounded-[18px] rounded-tr-md border border-accent/20 bg-linear-[160deg] from-accent/22 to-accent/6 shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_8px_22px_-14px_color-mix(in_oklab,var(--accent)_35%,transparent)] backdrop-blur-md backdrop-saturate-150 dark:border-accent/20 dark:from-accent/20 dark:to-accent/5 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_10px_28px_-14px_rgb(0_0_0/0.6)] px-3.5 py-2.5 text-sm leading-relaxed text-foreground wrap-break-word max-w-full"
+          className={cn(
+            "rounded-[18px] rounded-tr-md border border-accent/20 bg-linear-[160deg] from-accent/22 to-accent/6 shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_8px_22px_-14px_color-mix(in_oklab,var(--accent)_35%,transparent)] backdrop-blur-md backdrop-saturate-150 dark:border-accent/20 dark:from-accent/20 dark:to-accent/5 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_10px_28px_-14px_rgb(0_0_0/0.6)] px-3.5 py-2.5 text-sm leading-relaxed text-foreground wrap-break-word max-w-full",
+            waiting && "border-dashed border-accent/50 opacity-70 dark:border-accent/50",
+          )}
           onClick={handleClick}
         >
           {hasAttachments ? (
@@ -425,11 +472,15 @@ function UserMessage({
             </div>
           )}
         </div>
-        <MessageActionBar copyText={parsed.text} sentAt={message.sentAt} align="end">
-          {projectId !== undefined && parsed.text.trim() && (
-            <SaveAsPromptButton projectId={projectId} text={parsed.text} />
-          )}
-        </MessageActionBar>
+        {waiting ? (
+          <WaitingBar onTakeBack={waiting.onTakeBack} />
+        ) : (
+          <MessageActionBar copyText={parsed.text} sentAt={message.sentAt} align="end">
+            {projectId !== undefined && parsed.text.trim() && (
+              <SaveAsPromptButton projectId={projectId} text={parsed.text} />
+            )}
+          </MessageActionBar>
+        )}
       </MessageContent>
     </Message>
   );

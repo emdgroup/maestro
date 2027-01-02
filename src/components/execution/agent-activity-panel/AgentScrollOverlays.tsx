@@ -135,6 +135,7 @@ interface AgentScrollOverlaysProps {
   isProcessing: boolean;
   /** Subagents still working after the turn ended; only the docked composer says so. */
   workingSubagents?: number;
+  canJoinTurn?: boolean;
   commands: AvailableCommand[];
   embeddedContext: boolean;
   sessionId: string;
@@ -158,6 +159,7 @@ export function AgentScrollOverlays({
   onSend,
   onCancel,
   isProcessing,
+  canJoinTurn,
   commands,
   embeddedContext,
   sessionId,
@@ -205,6 +207,7 @@ export function AgentScrollOverlays({
                 onSend={onSend}
                 onCancel={onCancel}
                 isProcessing={isProcessing}
+                canJoinTurn={canJoinTurn}
                 commands={commands}
                 embeddedContext={embeddedContext}
                 sessionId={sessionId}

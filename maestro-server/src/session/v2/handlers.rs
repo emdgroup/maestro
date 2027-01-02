@@ -128,18 +128,20 @@ impl Handlers {
                 .await;
         }
         mark(&mut payload);
-        let msg = ServerResponse::SessionUpdate(MaestroUpdate {
-            session_id: maestro_sid,
-            payload,
-        });
-        send_response(&shared.stdout, &msg)
-            .await
-            .map_err(|e| acp::Error::new(-32603, e.to_string()))
+        tell(&shared.stdout, &maestro_sid, payload).await
     }
 
     async fn handle_state(&self, session: &Session, state: &StateUpdate, payload: &Value) {
         let sid = &session.maestro_sid;
         let stdout = &self.shared.stdout;
+        // Ahead of the turn's end, which the work listed here outlives.
+        if state.background().is_some() {
+            let mut listed = json!({
+                "sessionUpdate": "background_update", "background": payload["background"],
+            });
+            mark(&mut listed);
+            let _ = tell(stdout, sid, listed).await;
+        }
         match state {
             StateUpdate::Running(_) | StateUpdate::RequiresAction(_) => {
                 if session.turns(|turns| turns.works()) {
@@ -174,6 +176,28 @@ impl Handlers {
             _ => {}
         }
     }
+}
+
+/// Sends the windows one session update.
+pub(super) async fn tell(out: &crate::ClientOut, sid: &str, payload: Value) -> acp::Result<()> {
+    let msg = ServerResponse::SessionUpdate(MaestroUpdate {
+        session_id: sid.to_string(),
+        payload,
+    });
+    send_response(out, &msg)
+        .await
+        .map_err(|e| acp::Error::new(-32603, e.to_string()))
+}
+
+/// Tells the user that the agent refused something. A notice, because a window takes
+/// `ServerResponse::Error` for the end of the session, and one without a session id for the end of
+/// every session on the connection.
+pub(super) async fn tell_failure(out: &crate::ClientOut, sid: &str, title: &str, e: &acp::Error) {
+    let notice = json!({
+        "sessionUpdate": "notice", "severity": "error", "title": title,
+        "description": e.to_string(),
+    });
+    let _ = tell(out, sid, notice).await;
 }
 
 /// An agent may end its work without saying why, which is no reason to take it for done.
@@ -292,9 +316,5 @@ pub(super) async fn prompt_refused(session: &Session, e: acp::Error, out: &crate
         return;
     }
     // The agent goes on with what it was doing, and nothing else would say the message is lost.
-    let msg = ServerResponse::Error(maestro_protocol::ErrorResponse {
-        message: format!("The agent did not take your message: {e}"),
-        session_id: None,
-    });
-    let _ = send_response(out, &msg).await;
+    tell_failure(out, &sid, "The agent did not take your message", &e).await;
 }

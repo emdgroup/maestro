@@ -888,7 +888,17 @@ What an answer decides is shared and has to stay so: the router, `handle_permiss
 `handle_elicitation`, `task_gate`, usage, titles, and the task pipeline.
 
 - **v2 payloads carry `protocolVersion: 2`**, which is how the frontend picks the reducer. Maestro's
-  own payloads (the announced prompt, canvases, `request_withdrawn`) carry none.
+  own payloads (the announced prompt, canvases, `request_withdrawn`, `prompt_taken`,
+  `prompt_dropped`) carry none.
+- **A prompt sent while the agent works joins its turn.** It is announced with a `waitingId`, and
+  `prompt_taken` or `prompt_dropped` settles it: the agent read it, or let go of it because it was
+  taken back, the turn was stopped or the agent refused it. A dropped one goes back to the composer.
+- **Background work is a list the agent sends whole** in `state_update`, passed on as
+  `background_update` ahead of `TurnEnded`, so that the turn's end spares the calls in it. Stopping
+  the turn leaves that work running. `InterruptTarget` names the one thing to stop instead, and
+  v1 knows only its subagent.
+- **A failure the session survives is told as an error `notice`**, never as `ServerResponse::Error`
+  without a session id: the app takes that one as every session on the connection having ended.
 - **Config options reach everything else under v1's names** (`convert.rs`), because the composer, usage
   and automations all read them.
 - **A permission request about no tool call is always put to the user**, in a task too: nothing in it

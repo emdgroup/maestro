@@ -53,6 +53,8 @@ pub(crate) struct Session {
 struct State {
     turns: Turns,
     calls: calls::ToolCalls,
+    /// The prompts sent while the agent worked that it has not taken in, by their `waitingId`.
+    waiting: HashMap<String, acp::v2::schema::RequestId>,
     /// `session/resume` is sending the history, so user messages are news to the window.
     replaying: bool,
 }

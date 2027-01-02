@@ -26,6 +26,10 @@ interface AgentBottomBarProps {
   isProcessing: boolean;
   /** Subagents still working after the turn ended: the session works on, the composer is free. */
   workingSubagents?: number;
+  /** What the agent runs beside its turn, and the way to the list of it. */
+  backgroundCount?: number;
+  onShowBackground?: () => void;
+  canJoinTurn?: boolean;
   commands: AvailableCommand[];
   embeddedContext: boolean;
   sessionId: string;
@@ -49,6 +53,9 @@ export function AgentBottomBar({
   onCancel,
   isProcessing,
   workingSubagents = 0,
+  backgroundCount = 0,
+  onShowBackground,
+  canJoinTurn,
   commands,
   embeddedContext,
   sessionId,
@@ -108,11 +115,22 @@ export function AgentBottomBar({
               </span>
             </div>
           )}
+          {backgroundCount > 0 && (
+            <button
+              type="button"
+              onClick={onShowBackground}
+              className="mb-1.5 flex items-center gap-1.5 rounded-md px-1 py-0.5 text-[11px] font-medium text-foreground/80 transition-colors hover:bg-foreground/7"
+            >
+              <span className="size-1.5 animate-pulse rounded-full bg-accent" />
+              {backgroundCount} in background
+            </button>
+          )}
           <ComposeBar
             ref={composeBarRef}
             onSend={onSend}
             onCancel={onCancel}
             isProcessing={isProcessing}
+            canJoinTurn={canJoinTurn}
             commands={commands}
             embeddedContext={embeddedContext}
             sessionId={sessionId}

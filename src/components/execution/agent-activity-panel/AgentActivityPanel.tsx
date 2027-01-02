@@ -28,7 +28,9 @@ import {
   type SubagentControls,
 } from "../activity/subagent-controls";
 import { isSubagentWorking } from "../activity/subagentReducer";
-import { stopAcpSubagent } from "@/services/execution.service";
+import { stopAcpItem } from "@/services/execution.service";
+import { backgroundRows } from "../activity/v2/background";
+import { draftOf } from "../activity/ActivityUserMessage";
 import type { PendingRequest } from "../activity/sessionRuntime";
 import type { TaskDraft } from "../activity/task-draft";
 
@@ -45,7 +47,7 @@ import { opensExternally } from "../activity/fileTypeUtils";
 import { useSessionActivity, useSessionActivityActions } from "@/store/sessionActivityStore";
 import { useActiveTab } from "@/store/navigationStore";
 import { useTauriEvent } from "@/services/tauri-events";
-import type { ArtifactFile, Value, ConnectionKey } from "@/types/bindings";
+import type { ArtifactFile, Value, ConnectionKey, InterruptTarget } from "@/types/bindings";
 import { ExecutionSidePanel } from "@/components/execution/side-panel/ExecutionSidePanel";
 import { SessionPanelContext } from "@/components/execution/side-panel/SessionPanelContext";
 import { useSidePanelTabs } from "@/components/execution/side-panel/useSidePanelTabs";
@@ -350,9 +352,13 @@ export function AgentActivityPanel({
 
   const removeAnnotations = useAnnotationStore((s) => s.removeAnnotations);
 
+  const canJoinTurn = liveState.speaksV2;
+  const sendBlocked = isProcessing && !canJoinTurn;
+
   const { handleSend, handleCancel, handleSendWithTransition } = useMessageSender({
     sessionId,
     isProcessing,
+    canJoinTurn,
     pendingPermission,
     pendingElicitation,
     handlePermissionRespond: handlePermissionRespond,
@@ -382,7 +388,7 @@ export function AgentActivityPanel({
       if (asker && subagentNames.has(asker)) waiting.add(asker);
     }
     return {
-      stop: (child) => void stopAcpSubagent(sessionId, child).catch(console.error),
+      stop: (child) => void stopAcpItem(sessionId, { Subagent: child }).catch(console.error),
       waiting,
       showRequest: (child) => {
         const request = pendingRequests.find((r) => requestSessionId(r) === child);
@@ -417,7 +423,7 @@ export function AgentActivityPanel({
   // there must not take the user's notes with it.
   const handleSendAnnotations = useCallback(
     async (annotations: Annotation[]) => {
-      if (annotations.length === 0 || isProcessing) return;
+      if (annotations.length === 0 || sendBlocked) return;
       const blocks = await buildAnnotationBlocks(annotations, {
         sessionId: sessionId,
         canSendImages: promptCapabilities?.image ?? false,
@@ -428,8 +434,39 @@ export function AgentActivityPanel({
         annotations.map((a) => a.id),
       );
     },
-    [handleSend, isProcessing, removeAnnotations, sessionId, promptCapabilities],
+    [handleSend, sendBlocked, removeAnnotations, sessionId, promptCapabilities],
   );
+
+  const { background, agentTerminals, toolCallMap, waitingPrompts } = liveState;
+  const backgroundItems = useMemo(
+    () => backgroundRows({ background, agentTerminals, toolCallMap }),
+    [background, agentTerminals, toolCallMap],
+  );
+  const handleStopItem = useCallback(
+    (target: InterruptTarget) => void stopAcpItem(sessionId, target).catch(console.error),
+    [sessionId],
+  );
+  const handleTakeBack = useCallback(
+    (waitingId: string) => handleStopItem({ Prompt: waitingId }),
+    [handleStopItem],
+  );
+  const handleShowBackground = useCallback(() => {
+    openTabKind("overview");
+    setSidePanelCollapsed(false);
+  }, [openTabKind, setSidePanelCollapsed]);
+
+  // A message the agent let go of goes back to where it was typed.
+  useEffect(() => {
+    for (const { waitingId, message, dropped } of waitingPrompts) {
+      if (!dropped || !composeBarRef.current) continue;
+      const { text, complete } = draftOf(message.content);
+      // Seeding flushes synchronously, which React refuses inside an effect.
+      const composeBar = composeBarRef.current;
+      queueMicrotask(() => composeBar.seed(text));
+      if (!complete) toast.info("Attachments have to be added to the message again");
+      liveDispatch({ type: "forget_waiting", waitingId });
+    }
+  }, [waitingPrompts, liveDispatch, composeBarRef]);
 
   const handleConfigChange = useCallback(
     async (optionId: string, value: string) => {
@@ -563,7 +600,11 @@ export function AgentActivityPanel({
     onSend: handleSendWithTransition as (content: string, contentBlocks?: Value) => void,
     onCancel: handleCancel,
     isProcessing: isProcessing && pendingCanvasAwaits.length === 0,
-    workingSubagents: subagentsOnly ? workingSubagents : 0,
+    canJoinTurn,
+    // An agent that lists its background work counts its subagents in it.
+    workingSubagents: subagentsOnly && !background ? workingSubagents : 0,
+    backgroundCount: backgroundItems.length,
+    onShowBackground: handleShowBackground,
     commands: availableCommands,
     embeddedContext: promptCapabilities?.embedded_context ?? false,
     sessionId: sessionId,
@@ -629,7 +670,9 @@ export function AgentActivityPanel({
                 bot={bot}
                 notes={notes}
                 onForwardNote={handleSendWithTransition}
-                forwardDisabled={isProcessing}
+                forwardDisabled={sendBlocked}
+                waitingPrompts={waitingPrompts}
+                onTakeBack={isSessionDead ? undefined : handleTakeBack}
               />
             )}
             <AgentBottomBar
@@ -731,6 +774,8 @@ export function AgentActivityPanel({
                   sessionId,
                   isSessionActive,
                   subagentItems,
+                  background: backgroundItems,
+                  onStopItem: isSessionDead ? undefined : handleStopItem,
                   toolCallMap: liveState.toolCallMap,
                   sidePanelPlan,
                   canvasMap: liveState.canvasMap,
@@ -753,6 +798,7 @@ export function AgentActivityPanel({
                   terminalBuffers: liveState.terminalBuffers,
                   onSendAnnotations: handleSendAnnotations,
                   isProcessing,
+                  sendBlocked,
                   canSendImages: promptCapabilities?.image ?? false,
                   onSeedPrompt: isSessionDead ? undefined : handleSeedPrompt,
                 }}

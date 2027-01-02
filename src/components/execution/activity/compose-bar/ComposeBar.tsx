@@ -81,6 +81,8 @@ interface ComposeBarProps {
   onSend: (content: string, contentBlocks?: Value) => void;
   onCancel: () => void;
   isProcessing: boolean;
+  /** The agent takes messages while it works. Without text to send, the button is still Stop. */
+  canJoinTurn?: boolean;
   commands: AvailableCommand[];
   embeddedContext?: boolean;
   sessionId?: string | null;
@@ -106,6 +108,7 @@ export function ComposeBar({
   onSend,
   onCancel,
   isProcessing,
+  canJoinTurn = false,
   commands,
   embeddedContext = false,
   sessionId,
@@ -121,7 +124,7 @@ export function ComposeBar({
   bots,
   onMentionBots,
 }: ComposeBarProps) {
-  const blocked = isProcessing;
+  const blocked = isProcessing && !canJoinTurn;
   const [value, setValue] = useState("");
   const [isFocused, setIsFocused] = useState(false);
   const [isSending, setIsSending] = useState(false);
@@ -431,7 +434,7 @@ export function ComposeBar({
 
   const hasAttachmentErrors = attach.attachments.some((a) => !!a.error);
   const sendDisabled = blocked || isSending || !value.trim() || hasAttachmentErrors;
-  const showStop = isProcessing;
+  const showStop = isProcessing && !(canJoinTurn && value.trim());
 
   return (
     <>
@@ -530,6 +533,7 @@ export function ComposeBar({
             <div className="ml-auto">
               <SendStopButton
                 stop={showStop}
+                busy={isProcessing}
                 disabled={sendDisabled}
                 onSend={() => void handleSend()}
                 onCancel={onCancel}

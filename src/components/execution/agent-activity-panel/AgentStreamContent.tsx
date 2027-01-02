@@ -2,7 +2,7 @@ import { ActivityUserMessage } from "../activity/ActivityUserMessage";
 import { AgentResponseSection } from "../activity/AgentResponseSection";
 import { AgentStreamItem } from "./AgentStreamItem";
 import type { AgentSectionItem, GroupedDisplayItem } from "../activity/utils";
-import type { ToolCallItem, AvailableCommand } from "../activity/types";
+import type { ToolCallItem, AvailableCommand, WaitingPrompt } from "../activity/types";
 import { cn } from "@/lib/utils";
 import { useSettings } from "@/services/settings.service";
 import React, { memo, useMemo, useRef } from "react";
@@ -138,6 +138,10 @@ interface AgentStreamContentProps {
   /** Sends a bot's reply on to the session's agent. */
   onForwardNote?: (text: string) => void;
   forwardDisabled?: boolean;
+  /** Messages the agent has not read yet. They follow everything else until it does. */
+  waitingPrompts?: WaitingPrompt[];
+  /** Takes one of those back. Omitted: there is no live agent to ask. */
+  onTakeBack?: (waitingId: string) => void;
 }
 
 const NO_NOTES: BotNote[] = [];
@@ -157,6 +161,8 @@ export function AgentStreamContent({
   notes = NO_NOTES,
   onForwardNote,
   forwardDisabled,
+  waitingPrompts,
+  onTakeBack,
 }: AgentStreamContentProps) {
   const { data: appSettings } = useSettings();
   const isCompact = appSettings?.agent_stream_width === "compact";
@@ -328,6 +334,17 @@ export function AgentStreamContent({
                     );
                   })}
                   {renderNotes(noteSlots[noteSlots.length - 1])}
+                  {waitingPrompts
+                    ?.filter((p) => !p.dropped)
+                    .map(({ waitingId, message }) => (
+                      <MessageScrollerItem key={message.id} messageId={message.id} className="px-3">
+                        <ActivityUserMessage
+                          message={message}
+                          onOpenFile={onOpenFile}
+                          waiting={{ onTakeBack: onTakeBack && (() => onTakeBack(waitingId)) }}
+                        />
+                      </MessageScrollerItem>
+                    ))}
                 </MessageScrollerContent>
               </MessageScrollerViewport>
             </MessageScroller>

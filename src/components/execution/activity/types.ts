@@ -4,6 +4,7 @@
 import type { AgentMeta } from "./agentMeta";
 import type { PatchFile } from "./v2/patch";
 import type { AgentTerminal } from "./v2/terminal";
+import type { BackgroundEntry } from "./v2/background";
 
 export type ConfigOptionValue = {
   name: string;
@@ -159,6 +160,14 @@ export type UserMessagePayload = {
   sessionUpdate: "user_message";
   content: string;
   sentAt: number;
+  /** Sent while a v2 agent worked: it waits under this id until one of `PromptSettled` names it. */
+  waitingId?: string;
+};
+
+/** The agent read a waiting prompt, or let go of it: taken back, stopped with the turn, refused. */
+export type PromptSettled = {
+  sessionUpdate: "prompt_taken" | "prompt_dropped";
+  waitingId: string;
 };
 
 export type UserMessageChunkPayload = {
@@ -264,6 +273,7 @@ export type SessionUpdatePayload =
   | PlanOperationUpdate
   | PlanRemoved
   | UserMessagePayload
+  | PromptSettled
   | UserMessageChunkPayload
   | UsageUpdatePayload
   | TokenUsagePayload
@@ -303,6 +313,14 @@ export type UserMessageItem = {
   messageId?: string;
   /** The ACP blocks `content` was made from, for the next one to be added to. v2 only. */
   blocks?: unknown[];
+};
+
+/** A message the agent has not read yet. */
+export type WaitingPrompt = {
+  waitingId: string;
+  message: UserMessageItem;
+  /** The agent will not read it, so its text goes back to the composer. */
+  dropped: boolean;
 };
 
 export type ToolCallItem = {
@@ -413,6 +431,12 @@ export type ActivityState = {
   terminalBuffers: Map<string, string>;
   /** The commands v2 agents run, which the tool call rows show. */
   agentTerminals: Map<string, AgentTerminal>;
+  /** The agent speaks ACP v2, which among other things takes a prompt while it works. */
+  speaksV2: boolean;
+  /** What a v2 agent runs beside its turn. Null until it reports any: not every agent does. */
+  background: BackgroundEntry[] | null;
+  /** Messages sent while the agent worked, oldest first. Each joins `items` once it is read. */
+  waitingPrompts: WaitingPrompt[];
   /**
    * The context size from the last `usage_update`. ACP's compaction carries no token counts, so
    * a compaction row reads its "before" from here and its "after" from the next update.
@@ -443,6 +467,9 @@ export const INITIAL_ACTIVITY_STATE: ActivityState = {
   canvasMap: new Map(),
   terminalBuffers: new Map(),
   agentTerminals: new Map(),
+  speaksV2: false,
+  background: null,
+  waitingPrompts: [],
   contextUsed: null,
   compactionAwaitingUsage: null,
 };
