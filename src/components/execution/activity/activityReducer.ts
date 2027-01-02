@@ -27,6 +27,7 @@ import {
   subagentOfPromptMessage,
 } from "./subagentReducer";
 import { limitReachedNotice, parsePlanLimits } from "./planLimits";
+import { isInBackground } from "./v2/background";
 import { applyV2Event } from "./v2/reducer";
 
 export type ActivityAction =
@@ -40,7 +41,9 @@ export type ActivityAction =
   | { type: "append_error"; stopReason: "error" | "auth_required"; message: string }
   | { type: "terminal_output"; terminalId: string; output: string }
   | { type: "restore_canvases"; surfaces: CanvasSurface[] }
-  | { type: "close_canvas"; surfaceId: string };
+  | { type: "close_canvas"; surfaceId: string }
+  /** A dropped prompt's text is back in the composer. */
+  | { type: "forget_waiting"; waitingId: string };
 
 /**
  * `terminalBuffers` is a catch-up buffer, not a scrollback. Its only consumer is
@@ -81,12 +84,15 @@ function trimCatchUpBuffer(buffer: string): string {
  */
 export function activityReducer(state: ActivityState, action: ActivityAction): ActivityState {
   switch (action.type) {
-    case "event":
-      return (
+    case "event": {
+      const next =
         applyV2Event(state, action.raw) ??
         applySubagentEvent(state, action.payload, action.raw) ??
-        processEvent(state, action.payload, action.raw)
-      );
+        processEvent(state, action.payload, action.raw);
+      return action.raw.protocolVersion === 2 && !next.speaksV2
+        ? { ...next, speaksV2: true }
+        : next;
+    }
     case "session_ended": {
       const interrupted = interruptStalledToolCalls(state);
       return {
@@ -95,8 +101,14 @@ export function activityReducer(state: ActivityState, action: ActivityAction): A
         isTurnActive: false,
         sessionEnded: true,
         endReason: "completed",
+        background: null,
       };
     }
+    case "forget_waiting":
+      return {
+        ...state,
+        waitingPrompts: state.waitingPrompts.filter((p) => p.waitingId !== action.waitingId),
+      };
     case "turn_started":
       return state.isTurnActive ? state : { ...state, isTurnActive: true };
     case "turn_ended": {
@@ -190,6 +202,7 @@ function interruptStalledToolCalls(state: ActivityState, keepSubagents = false):
     if (!open && (keepSubagents || tc.status !== "paused")) continue;
     const owner = tc.parentToolCallId ? state.toolCallMap.get(tc.parentToolCallId) : undefined;
     if (keepSubagents && owner && isSubagentWorking(owner)) continue;
+    if (keepSubagents && isInBackground(state, tc)) continue;
     changed.set(id, { ...tc, status: "interrupted" });
   }
   if (changed.size === 0) return state;
@@ -397,6 +410,11 @@ function processEvent(
         content: payload.content,
         sentAt: payload.sentAt,
       };
+      const { waitingId } = payload;
+      if (waitingId) {
+        const waiting = { waitingId, message: userMsg, dropped: false };
+        return { ...newState, waitingPrompts: [...state.waitingPrompts, waiting] };
+      }
       return {
         ...newState,
         items: [...newState.items, { type: "userMessage", item: userMsg }],
@@ -404,6 +422,26 @@ function processEvent(
         suppressUserChunks: true,
       };
     }
+
+    case "prompt_taken": {
+      const waiting = state.waitingPrompts.find((p) => p.waitingId === payload.waitingId);
+      if (!waiting) return state;
+      const entry = { type: "userMessage" as const, item: waiting.message };
+      return {
+        ...newState,
+        items: [...finalizeStreaming(state.items), entry],
+        lastUserMessageId: waiting.message.id,
+        waitingPrompts: state.waitingPrompts.filter((p) => p !== waiting),
+      };
+    }
+
+    case "prompt_dropped":
+      return {
+        ...newState,
+        waitingPrompts: state.waitingPrompts.map((p) =>
+          p.waitingId === payload.waitingId ? { ...p, dropped: true } : p,
+        ),
+      };
 
     case "user_message_chunk": {
       // Suppress agent echo during live sessions — user_message already captured it.

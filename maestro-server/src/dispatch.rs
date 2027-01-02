@@ -1016,8 +1016,8 @@ pub(crate) async fn dispatch_message(
 
         ServerRequest::InterruptTurn(req) => {
             if let Some(session) = sessions.get(&req.session_id) {
-                let command = match req.subagent_session_id {
-                    Some(child) => SessionCommand::CancelSubagent(child),
+                let command = match req.target {
+                    Some(target) => SessionCommand::CancelOne(target),
                     None => SessionCommand::CancelTurn,
                 };
                 let _ = session.cmd_tx.send(command).await;

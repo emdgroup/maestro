@@ -5,6 +5,8 @@ export type AgentTerminal = {
   output: string;
   /** Set once the command is over, even when neither value is known. */
   exit?: { exitCode?: number | null; signal?: string | null };
+  /** The agent says it can stop this one by itself. */
+  canCancel?: boolean;
 };
 
 /** A row is where this output is read, so it keeps what a person might scroll through. */
@@ -14,6 +16,7 @@ type TerminalUpdate = {
   command?: string | null;
   output?: { data?: unknown } | null;
   exitStatus?: AgentTerminal["exit"] | null;
+  capabilities?: { cancel?: unknown } | null;
 };
 
 /** An omitted field stays as it was, and `null` clears it. */
@@ -22,6 +25,8 @@ export function updateTerminal(known: AgentTerminal, update: TerminalUpdate): Ag
     command: update.command === undefined ? known.command : (update.command ?? undefined),
     output: update.output === undefined ? known.output : trim(bytesOf(update.output?.data)),
     exit: update.exitStatus === undefined ? known.exit : (update.exitStatus ?? undefined),
+    canCancel:
+      update.capabilities === undefined ? known.canCancel : update.capabilities?.cancel != null,
   };
 }
 

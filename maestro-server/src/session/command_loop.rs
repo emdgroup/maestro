@@ -114,22 +114,28 @@ fn prompt_request(
 
 /// The prompt itself, for the transcript. Sent here rather than where a client's prompt arrives,
 /// so the ones the daemon sends on its own, a task's or an automation's, are shown as well.
+/// `waiting` is the id of one the agent may take in later, which only v2 allows.
 pub(super) async fn announce_prompt(
     stdout: &crate::ClientOut,
     session_id: &str,
     content: serde_json::Value,
+    waiting: Option<&str>,
 ) {
     let sent_at = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis() as u64;
+    let mut payload = serde_json::json!({
+        "sessionUpdate": "user_message",
+        "content": content,
+        "sentAt": sent_at,
+    });
+    if let Some(id) = waiting {
+        payload["waitingId"] = id.into();
+    }
     let msg = ServerResponse::SessionUpdate(SessionUpdate {
         session_id: session_id.to_string(),
-        payload: serde_json::json!({
-            "sessionUpdate": "user_message",
-            "content": content,
-            "sentAt": sent_at,
-        }),
+        payload,
     });
     let _ = send_response(stdout, &msg).await;
 }
@@ -314,6 +320,7 @@ pub(crate) async fn run_command_loop(
                     &so,
                     &maestro_sid,
                     serde_json::Value::String(content.clone()),
+                    None,
                 )
                 .await;
                 announce_turn(&so, &maestro_sid).await;
@@ -363,7 +370,8 @@ pub(crate) async fn run_command_loop(
                 let so_err = Arc::clone(&so);
                 crate::turn::note_turn_started(&maestro_sid);
                 let sid = maestro_sid.clone();
-                announce_prompt(&so, &maestro_sid, serde_json::Value::Array(blocks.clone())).await;
+                let shown = serde_json::Value::Array(blocks.clone());
+                announce_prompt(&so, &maestro_sid, shown, None).await;
                 let content_blocks: Vec<acp::v1::schema::ContentBlock> = blocks
                     .into_iter()
                     .filter_map(|b| serde_json::from_value(b).ok())
@@ -406,11 +414,13 @@ pub(crate) async fn run_command_loop(
                     break;
                 }
             }
-            SessionCommand::CancelSubagent(child) => {
+            SessionCommand::CancelOne(maestro_protocol::InterruptTarget::Subagent(child)) => {
                 // The only request a client may send a subagent. The agent confirms with an idle
                 // `subagent_update`, which is what the window waits for.
                 let _ = cx.send_notification(CancelNotification::new(child));
             }
+            // v1 reports nothing else that could be stopped by itself.
+            SessionCommand::CancelOne(_) => {}
             SessionCommand::CancelTurn => {
                 // Only `InterruptTurn` sends this, and only a user stops a turn.
                 crate::turn::note_interrupted(&maestro_sid);

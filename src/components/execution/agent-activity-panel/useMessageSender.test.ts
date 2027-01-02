@@ -92,6 +92,17 @@ describe("handleSend", () => {
     expect(sendAcpPrompt).toHaveBeenCalledWith("7", "stop that and look at this");
   });
 
+  it("sends into the turn of an agent that takes it, and ends a canvas wait behind it", async () => {
+    const pendingCanvasAwaitsRef = { current: [{ requestId: "w", surfaceId: null }] };
+    const pendingSendRef = { current: false };
+    const { result } = render({ canJoinTurn: true, pendingCanvasAwaitsRef, pendingSendRef });
+    await result.current.handleSend("also this");
+    expect(sendAcpPrompt).toHaveBeenCalledWith("7", "also this");
+    expect(interruptAcpTurn).not.toHaveBeenCalled();
+    expect(respondHostTool).toHaveBeenCalledWith("7", "w", { timeout: true });
+    expect(pendingSendRef.current).toBe(false);
+  });
+
   it("still refuses to send while the agent is genuinely working", async () => {
     const { result } = render({ isProcessing: true });
     await result.current.handleSend("hello");

@@ -5,6 +5,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/tooltip";
 
 interface SendStopButtonProps {
   stop: boolean;
+  /** The agent works. The arc turns for it, around Send as well when that is what is offered. */
+  busy: boolean;
   /** Only ever stops Send: a turn can always be interrupted. */
   disabled: boolean;
   onSend: () => void;
@@ -15,22 +17,25 @@ interface SendStopButtonProps {
  * The compose bar's main action. One button rather than two, so it can play the change: the plane
  * flies off as the turn starts, and the arc closes into a ring when it ends. The steps are in
  * index.css under `.send-stop`. Nothing plays on mount, so a session opened mid-turn just shows Stop.
+ * Nor does it while the turn runs on: typing turns Stop into Send and back, which only fades.
  */
-export function SendStopButton({ stop, disabled, onSend, onCancel }: SendStopButtonProps) {
-  const [shown, setShown] = useState(stop);
+export function SendStopButton({ stop, busy, disabled, onSend, onCancel }: SendStopButtonProps) {
+  const [shown, setShown] = useState({ stop, busy });
   const [play, setPlay] = useState<"start" | "return" | null>(null);
-  if (stop !== shown) {
-    setShown(stop);
-    setPlay(stop ? "start" : "return");
+  if (stop !== shown.stop || busy !== shown.busy) {
+    setShown({ stop, busy });
+    const turned = stop !== shown.stop && busy !== shown.busy;
+    setPlay(turned ? (stop ? "start" : "return") : null);
   }
 
-  const label = stop ? "Cancel" : "Send (Enter)";
+  const label = stop ? "Cancel" : busy ? "Send (Enter). Esc stops the agent" : "Send (Enter)";
   return (
     <Tooltip>
       <TooltipTrigger
         render={<button type="button" disabled={!stop && disabled} />}
         aria-label={label}
         data-stop={stop}
+        data-busy={busy}
         data-play={play ?? undefined}
         onClick={stop ? onCancel : onSend}
         // Every part runs for as long as the button's own animation, and a view hidden and shown

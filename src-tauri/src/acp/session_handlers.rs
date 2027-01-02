@@ -326,23 +326,23 @@ pub async fn interrupt_acp_turn(
 
     let msg = ServerRequest::InterruptTurn(InterruptTurnRequest {
         session_id: session_id.to_string(),
-        subagent_session_id: None,
+        target: None,
     });
     crate::acp::write_to_acp_session(&app_state, session_id, &msg).await
 }
 
-/// Stop one subagent of a session (its ACP child session), leaving the turn running.
+/// Stop one thing of a session, leaving the turn and everything else running.
 #[tauri::command]
-pub async fn stop_acp_subagent(
+pub async fn stop_acp_item(
     app_state: State<'_, Arc<AppState>>,
     session_id: &str,
-    subagent_session_id: &str,
+    target: maestro_protocol::InterruptTarget,
 ) -> Result<(), String> {
     use maestro_protocol::{InterruptTurnRequest, ServerRequest};
 
     let msg = ServerRequest::InterruptTurn(InterruptTurnRequest {
         session_id: session_id.to_string(),
-        subagent_session_id: Some(subagent_session_id.to_string()),
+        target: Some(target),
     });
     crate::acp::write_to_acp_session(&app_state, session_id, &msg).await
 }

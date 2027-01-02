@@ -8,7 +8,13 @@ import { taskQueryKeys } from "@/services/task.service";
 import { findEffortOption } from "@/lib/effort-option";
 import { useAnnotationStore } from "@/store/annotationStore";
 import type { ConfigOption } from "@/components/execution/activity/types";
-import type { ConnectionKey, ExternalFileRequest, Value, SessionRole } from "@/types/bindings";
+import type {
+  ConnectionKey,
+  ExternalFileRequest,
+  InterruptTarget,
+  Value,
+  SessionRole,
+} from "@/types/bindings";
 
 export const executionQueryKeys = {
   base: ["execution"] as const,
@@ -691,9 +697,9 @@ export const sendAcpPrompt = (sessionId: string, content: string) =>
 export const sendAcpPromptStructured = (sessionId: string, blocks: Value) =>
   api.sendAcpPromptStructured(sessionId, blocks);
 export const interruptAcpTurn = (sessionId: string) => api.interruptAcpTurn(sessionId);
-/** Stops one subagent of a session, leaving the turn and its other subagents running. */
-export const stopAcpSubagent = (sessionId: string, subagentSessionId: string) =>
-  api.stopAcpSubagent(sessionId, subagentSessionId);
+/** Stops one thing of a session, leaving the turn and everything else running. */
+export const stopAcpItem = (sessionId: string, target: InterruptTarget) =>
+  api.stopAcpItem(sessionId, target);
 export const respondAcpPermission = (
   sessionId: string,
   requestId: string,

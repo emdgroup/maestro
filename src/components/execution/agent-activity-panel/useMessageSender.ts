@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, type MutableRefObject } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { toast } from "sonner";
 import { useSessionActivityActions } from "@/store/sessionActivityStore";
 import {
   interruptAcpTurn,
@@ -42,6 +43,7 @@ function waitForTurnEnd(isTurnActiveRef: React.RefObject<boolean>): Promise<void
 export function useMessageSender({
   sessionId,
   isProcessing,
+  canJoinTurn = false,
   pendingPermission,
   pendingElicitation,
   handlePermissionRespond,
@@ -58,6 +60,8 @@ export function useMessageSender({
 }: {
   sessionId: string;
   isProcessing: boolean;
+  /** The agent takes a prompt while it works. */
+  canJoinTurn?: boolean;
   pendingPermission: PendingPermission | null;
   pendingElicitation: PendingElicitation | null;
   handlePermissionRespond: (requestId: string, optionId: string | null) => Promise<void>;
@@ -89,6 +93,26 @@ export function useMessageSender({
 
   const handleSend = useCallback(
     async (content: string, contentBlocks?: Value) => {
+      // It would end the turn this message is for.
+      if (cancelTimerRef.current != null) clearTimeout(cancelTimerRef.current);
+      if (isProcessing && canJoinTurn) {
+        // The agent reads it at its next step, and the daemon says when. Nothing about the turn
+        // that runs changes until then.
+        try {
+          if (contentBlocks) await sendAcpPromptStructured(sessionId, contentBlocks);
+          else await sendAcpPrompt(sessionId, content);
+        } catch (e) {
+          toast.error("Could not send the message", { description: String(e) });
+          composeBarRef.current?.seed(content);
+          return;
+        }
+        // A canvas wait holds the agent at its current step for as long as it stays open. Ended
+        // after the send, so that the message is there when the step is over.
+        for (const { requestId } of pendingCanvasAwaitsRef.current) {
+          await respondHostTool(sessionId, requestId, { timeout: true }).catch(() => {});
+        }
+        return;
+      }
       if (isProcessing) {
         // An agent holding `canvas_await` open is "busy" for as long as the user leaves the
         // surface alone, which without this would mean never being able to type again. Ending
@@ -135,6 +159,8 @@ export function useMessageSender({
     },
     [
       isProcessing,
+      canJoinTurn,
+      composeBarRef,
       sessionId,
       liveDispatch,
       setActivity,

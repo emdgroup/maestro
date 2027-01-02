@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_client_protocol as acp;
-use maestro_protocol::ServerResponse;
+use maestro_protocol::{InterruptTarget, ServerResponse};
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream};
 use tokio_util::compat::{TokioAsyncReadCompatExt, TokioAsyncWriteCompatExt};
@@ -242,6 +242,22 @@ impl Open {
         self.agent.is("running").await;
     }
 
+    /// Sends a prompt while the agent works, and gives the request and the id it waits under.
+    async fn prompt_into_the_turn(&mut self, text: &str) -> (Value, Value) {
+        let command = SessionCommand::Prompt(text.to_string());
+        self.session.cmd_tx.send(command).await.ok().unwrap();
+        let shown = self.window.update().await;
+        assert_eq!(shown["content"], text);
+        assert!(shown["waitingId"].is_string(), "{shown}");
+        let asked = self.agent.gets("session/prompt").await;
+        (asked, shown["waitingId"].clone())
+    }
+
+    async fn asks_to_stop(&self, target: InterruptTarget) {
+        let command = SessionCommand::CancelOne(target);
+        self.session.cmd_tx.send(command).await.ok().unwrap();
+    }
+
     fn busy(&self) -> bool {
         self.session.turn_active.load(Ordering::SeqCst)
     }
@@ -323,6 +339,76 @@ async fn cancelling_waits_for_the_agent_when_it_works() {
     // Nothing to cancel, so the agent is not asked and the window is told at once.
     open.session.cmd_tx.send(cancel()).await.ok().unwrap();
     assert_eq!(open.window.turn_ends().await.stop_reason, "cancelled");
+}
+
+#[tokio::test]
+async fn a_prompt_sent_into_a_turn_waits_until_the_agent_reads_it_or_lets_go_of_it() {
+    let mut open = open("v2-waiting").await;
+    open.works_on("hi").await;
+    let (asked, id) = open.prompt_into_the_turn("also this").await;
+    open.agent
+        .answers(&asked, json!({ "messageId": "u2" }))
+        .await;
+    let taken = open.window.update().await;
+    assert_eq!(taken["sessionUpdate"], "prompt_taken");
+    assert_eq!(taken["waitingId"], id);
+
+    // Taken back: the agent is asked to, and its refusal is what settles it.
+    let (asked, id) = open.prompt_into_the_turn("not this").await;
+    let target = InterruptTarget::Prompt(id.as_str().unwrap().to_string());
+    open.asks_to_stop(target).await;
+    let cancel = open.agent.gets("$/cancel_request").await;
+    assert_eq!(cancel["params"]["requestId"], asked["id"]);
+    open.agent
+        .refuses(&asked, -32800, "Request cancelled")
+        .await;
+    let dropped = open.window.update().await;
+    assert_eq!(dropped["sessionUpdate"], "prompt_dropped");
+    assert_eq!(dropped["waitingId"], id);
+
+    // Refused for a reason of the agent's, which the user is told without ending the session.
+    let (asked, _) = open.prompt_into_the_turn("nor this").await;
+    open.agent.refuses(&asked, -32602, "no").await;
+    let dropped = open.window.update().await;
+    assert_eq!(dropped["sessionUpdate"], "prompt_dropped");
+    assert_eq!(open.window.update().await["sessionUpdate"], "notice");
+
+    assert!(open.busy());
+    open.agent.idles("end_turn").await;
+    assert_eq!(open.window.turn_ends().await.stop_reason, "end_turn");
+}
+
+#[tokio::test]
+async fn background_work_is_listed_ahead_of_the_turn_s_end_and_stopped_one_by_one() {
+    let mut open = open("v2-background").await;
+    open.works_on("hi").await;
+    let listed = json!([{ "type": "terminal", "terminalId": "term-1" }]);
+    open.agent
+        .says(json!({
+            "sessionUpdate": "state_update", "state": "idle", "stopReason": "end_turn",
+            "background": listed,
+        }))
+        .await;
+    let update = open.window.update().await;
+    assert_eq!(update["sessionUpdate"], "background_update");
+    assert_eq!(update["protocolVersion"], 2);
+    assert_eq!(update["background"], listed);
+    assert_eq!(open.window.turn_ends().await.stop_reason, "end_turn");
+
+    open.asks_to_stop(InterruptTarget::Terminal("term-1".into()))
+        .await;
+    let asked = open.agent.gets("terminal/cancel").await;
+    assert_eq!(asked["params"]["terminalId"], "term-1");
+    open.agent.answers(&asked, json!({})).await;
+
+    open.asks_to_stop(InterruptTarget::ToolCall("t1".into()))
+        .await;
+    let asked = open.agent.gets("tool_call/cancel").await;
+    assert_eq!(asked["params"]["toolCallId"], "t1");
+    open.agent.refuses(&asked, -32602, "it has ended").await;
+    let notice = open.window.update().await;
+    assert_eq!(notice["sessionUpdate"], "notice");
+    assert_eq!(notice["severity"], "error");
 }
 
 fn asks(id: u32, subject: Value) -> Value {

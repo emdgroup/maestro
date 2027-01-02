@@ -3,9 +3,21 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { TooltipProvider } from "@/ui/tooltip";
 import { SendStopButton } from "./SendStopButton";
 
-const button = (stop: boolean, disabled = false, onSend = vi.fn(), onCancel = vi.fn()) => (
+const button = (
+  stop: boolean,
+  disabled = false,
+  onSend = vi.fn(),
+  onCancel = vi.fn(),
+  busy = stop,
+) => (
   <TooltipProvider>
-    <SendStopButton stop={stop} disabled={disabled} onSend={onSend} onCancel={onCancel} />
+    <SendStopButton
+      stop={stop}
+      busy={busy}
+      disabled={disabled}
+      onSend={onSend}
+      onCancel={onCancel}
+    />
   </TooltipProvider>
 );
 
@@ -31,6 +43,14 @@ describe("SendStopButton", () => {
 
     rerender(button(false));
     expect(node.dataset.play).toBe("return");
+  });
+
+  it("offers Send mid-turn without playing the turn's end, and says it is still running", () => {
+    const { rerender } = render(button(true));
+    rerender(button(false, false, vi.fn(), vi.fn(), true));
+    const node = screen.getByRole("button", { name: /^Send/ });
+    expect(node.dataset.play).toBeUndefined();
+    expect(node.dataset.busy).toBe("true");
   });
 
   it("sends or cancels by what it shows, and only Send can be disabled", () => {

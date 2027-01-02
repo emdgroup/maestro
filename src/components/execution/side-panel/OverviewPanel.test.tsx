@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { ConnectionKey } from "@/types/bindings";
 import type { SessionShipState } from "./useSessionShipState";
 
@@ -137,5 +137,31 @@ describe("OverviewPanel — Plan card", () => {
     renderCard();
     expect(screen.queryByText("Approved")).toBeNull();
     expect(screen.queryByText("Plan")).toBeNull();
+  });
+});
+
+describe("background work in the overview", () => {
+  it("stops one thing by its id, and offers no stop where the agent has none", () => {
+    const onStopItem = vi.fn();
+    const since = Date.now();
+    renderCard({
+      onStopItem,
+      background: [
+        {
+          key: "a",
+          since,
+          title: "bun run dev",
+          target: { Terminal: "s1" },
+          terminal: { output: "" },
+        },
+        { key: "b", since, title: "Watcher", target: null },
+      ],
+    });
+    expect(screen.queryByRole("button", { name: "Stop Watcher" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Stop bun run dev" }));
+    expect(onStopItem).toHaveBeenCalledWith({ Terminal: "s1" });
+    expect(screen.getByText("Stopping…")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "bun run dev" }));
+    expect(screen.getByText("No output yet")).toBeTruthy();
   });
 });

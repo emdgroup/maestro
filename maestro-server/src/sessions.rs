@@ -48,8 +48,8 @@ pub enum SessionCommand {
     /// `session/set_title`, for an agent that takes one.
     SetTitle(String),
     CancelTurn,
-    /// `session/cancel` to one subagent, leaving the turn and the other subagents running.
-    CancelSubagent(String),
+    /// Stops one subagent, command, tool call or waiting prompt, and leaves the rest running.
+    CancelOne(maestro_protocol::InterruptTarget),
     CloseSession,
 }
 
