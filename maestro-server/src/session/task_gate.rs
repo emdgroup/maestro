@@ -83,6 +83,10 @@ pub(crate) fn decide(
     if !matches!(role, Some(AgentRole::Coder | AgentRole::Worker)) {
         return Decision::Ask;
     }
+    // ACP v2 lets an agent ask about something that is no tool call, and only it knows what.
+    if payload.get("toolCall").is_none() {
+        return Decision::Ask;
+    }
     allow_option(payload).map_or(Decision::Ask, Decision::Allow)
 }
 
@@ -308,6 +312,21 @@ mod tests {
             decide(Some(AgentRole::Coder), None, &once),
             Decision::Allow("allow_once-id".into()),
             "a coder outside the pipeline is approved, as the app does"
+        );
+    }
+
+    /// As ACP v2 allows. Nothing says what is being approved, so a person has to read it.
+    #[test]
+    fn a_request_about_no_tool_call_is_never_approved() {
+        let mut asking = request(&["allow_always"], None);
+        asking.as_object_mut().unwrap().remove("toolCall");
+        assert_eq!(
+            decide(
+                Some(AgentRole::Coder),
+                Some(TaskPhase::Implementing),
+                &asking
+            ),
+            Decision::Ask
         );
     }
 

@@ -21,6 +21,9 @@ pub struct AuthMethodInfo {
     pub method_type: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub args: Vec<String>,
+    /// What a `terminal` method's program gets besides the environment the agent starts with.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub env: Vec<(String, String)>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub terminal_cmd: Option<String>,
 }

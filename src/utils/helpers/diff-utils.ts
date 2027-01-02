@@ -112,7 +112,7 @@ export function detectLanguage(fileName: string): DiffHighlighterLang {
  * UTF-8 encoding (`"caf\303\251.ts"`), so they have to be decoded as bytes, not characters.
  * A path that is not quoted is returned untouched.
  */
-function unquoteGitPath(path: string): string {
+export function unquoteGitPath(path: string): string {
   const quoted = path.match(/^"(.*)"$/);
   if (!quoted) return path;
   const body = quoted[1];

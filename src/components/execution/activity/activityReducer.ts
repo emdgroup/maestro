@@ -12,10 +12,11 @@ import type {
   NoticeItem,
 } from "./types";
 import type { CompactionFacts } from "./agentMeta";
-import { isMaestroHostTool } from "./utils";
 import {
   applyToolCallUpdate,
+  extractPlanTitle,
   finalizeStreaming,
+  hidesToolCall,
   replaceToolCall,
   toolCallFromPayload,
 } from "./reducerUtils";
@@ -26,6 +27,7 @@ import {
   subagentOfPromptMessage,
 } from "./subagentReducer";
 import { limitReachedNotice, parsePlanLimits } from "./planLimits";
+import { applyV2Event } from "./v2/reducer";
 
 export type ActivityAction =
   | { type: "event"; payload: SessionUpdatePayload; raw: Record<string, unknown> }
@@ -81,6 +83,7 @@ export function activityReducer(state: ActivityState, action: ActivityAction): A
   switch (action.type) {
     case "event":
       return (
+        applyV2Event(state, action.raw) ??
         applySubagentEvent(state, action.payload, action.raw) ??
         processEvent(state, action.payload, action.raw)
       );
@@ -182,7 +185,9 @@ function interruptStalledToolCalls(state: ActivityState, keepSubagents = false):
       }
       continue;
     }
-    if (tc.status !== "in_progress" && tc.status !== "pending") continue;
+    // A paused call waits for something other than the turn.
+    const open = tc.status === "in_progress" || tc.status === "pending";
+    if (!open && (keepSubagents || tc.status !== "paused")) continue;
     const owner = tc.parentToolCallId ? state.toolCallMap.get(tc.parentToolCallId) : undefined;
     if (keepSubagents && owner && isSubagentWorking(owner)) continue;
     changed.set(id, { ...tc, status: "interrupted" });
@@ -341,15 +346,7 @@ function processEvent(
       const toolCallMap = new Map(newState.toolCallMap);
       toolCallMap.set(payload.toolCallId, tc);
 
-      // AskUserQuestion is handled by the elicitation panel — suppress the generic tool card.
-      // Maestro's own MCP tools are suppressed for the same reason: the canvas surface and the
-      // created task are the visible result, and a row about the call adds nothing.
-      if (
-        tc.meta?.toolName === "AskUserQuestion" ||
-        isMaestroHostTool(tc.meta?.toolName, payload.title)
-      ) {
-        return { ...newState, items, toolCallMap };
-      }
+      if (hidesToolCall(tc)) return { ...newState, items, toolCallMap };
       return { ...newState, items: [...items, { type: "toolCall", item: tc }], toolCallMap };
     }
 
@@ -620,7 +617,9 @@ function compactionTrigger(items: ActivityItem[]): CompactionFacts["trigger"] {
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i];
     if (item.type === "userMessage") {
-      return /^\/compact\b/.test(item.item.content.trim()) ? "manual" : "auto";
+      // A prompt with attachments comes as an array of blocks, whatever its type says.
+      const { content } = item.item;
+      return typeof content === "string" && /^\/compact\b/.test(content.trim()) ? "manual" : "auto";
     }
   }
   return undefined;
@@ -663,15 +662,4 @@ function upsertCompaction(
     items: [...finalizeStreaming(next.items), { type: "toolCall", item: updated }],
     toolCallMap,
   };
-}
-
-function extractPlanTitle(payload: {
-  title?: string;
-  rawInput?: Record<string, unknown>;
-}): string | null {
-  if (payload.title !== "Ready to code?") return null;
-  const plan = payload.rawInput?.plan;
-  if (typeof plan !== "string") return null;
-  const match = plan.match(/^#\s+(.+)/m);
-  return match ? match[1].trim() : null;
 }

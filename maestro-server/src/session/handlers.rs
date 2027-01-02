@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use acp::v1::schema::{
     CreateElicitationRequest, CreateElicitationResponse, CreateTerminalRequest,
-    CreateTerminalResponse, PermissionOptionId, RequestPermissionOutcome, RequestPermissionRequest,
+    CreateTerminalResponse, PermissionOptionId, RequestPermissionOutcome,
     RequestPermissionResponse, SelectedPermissionOutcome, SessionNotification,
 };
 use agent_client_protocol as acp;
@@ -44,7 +44,18 @@ macro_rules! configure_acp_builder {
                           responder: acp::v1::Responder<RequestPermissionResponse>,
                           cx: acp::v1::ConnectionTo<acp::Agent>| {
                         let h = h.clone();
-                        async move { h.handle_permission(request, responder, cx).await }
+                        async move {
+                            let payload = serde_json::to_value(&request)
+                                .map_err(|e| acp::Error::new(-32603, e.to_string()))?;
+                            let acp_sid = request.session_id.to_string();
+                            h.handle_permission(
+                                acp_sid,
+                                payload,
+                                responder.into_raw(),
+                                cx.into_raw(),
+                            )
+                            .await
+                        }
                     }
                 },
                 acp::on_receive_request!(),
@@ -217,7 +228,10 @@ macro_rules! configure_acp_builder {
                           responder: acp::v1::Responder<serde_json::Value>,
                           cx: acp::v1::ConnectionTo<acp::Agent>| {
                         let h = h.clone();
-                        async move { h.handle_elicitation(request, responder, cx).await }
+                        async move {
+                            h.handle_elicitation(request, responder.into_raw(), cx.into_raw())
+                                .await
+                        }
                     }
                 },
                 acp::on_receive_request!(),
@@ -252,13 +266,16 @@ impl ConnectionHandlers {
         (handlers, router)
     }
 
+    /// For both ACP versions, so that one set of rules decides what is approved without a user.
+    /// `payload` is the request, and has its tool call under `toolCall`. The answer is the same
+    /// message in both.
     pub async fn handle_permission(
         &self,
-        request: RequestPermissionRequest,
-        responder: acp::v1::Responder<RequestPermissionResponse>,
-        cx: acp::v1::ConnectionTo<acp::Agent>,
+        acp_sid: String,
+        payload: serde_json::Value,
+        responder: acp::Responder<RequestPermissionResponse>,
+        cx: acp::ConnectionTo<acp::Agent>,
     ) -> acp::Result<()> {
-        let acp_sid = request.session_id.to_string();
         let (maestro_sid, state) = self
             .router
             .get_session(&acp_sid)
@@ -273,9 +290,6 @@ impl ConnectionHandlers {
             self.permission_counter.fetch_add(1, Ordering::Relaxed) + 1
         );
         let (tx, rx) = oneshot::channel::<Option<String>>();
-
-        let payload =
-            serde_json::to_value(&request).map_err(|e| acp::Error::new(-32603, e.to_string()))?;
 
         // A look-around is read-only, and nobody is there to ask: settled here, always.
         if crate::look_around::is(&maestro_sid) {
@@ -318,20 +332,30 @@ impl ConnectionHandlers {
         send_response(&self.stdout, &msg)
             .await
             .map_err(|e| acp::Error::new(-32603, e.to_string()))?;
+        let maestro_sid = request_out.session_id.clone();
         state
             .pending_permissions
             .lock()
             .await
-            .insert(request_id, (request_out, tx));
+            .insert(request_id.clone(), (request_out, tx));
 
         let stdout = Arc::clone(&self.stdout);
+        let withdrawn = responder.cancellation();
         cx.spawn(async move {
-            let answer = match rx.await {
-                Ok(answer) => {
+            let answer = tokio::select! {
+                answer = rx => match answer {
+                    Ok(answer) => {
+                        super::task_gate::unblock(&task, &stdout).await;
+                        answer
+                    }
+                    Err(_) => None,
+                },
+                () = withdrawn.cancelled() => {
+                    state.pending_permissions.lock().await.remove(&request_id);
+                    dismiss(&maestro_sid, &request_id, &stdout).await;
                     super::task_gate::unblock(&task, &stdout).await;
-                    answer
+                    None
                 }
-                Err(_) => None,
             };
             let _ = responder.respond(RequestPermissionResponse::new(outcome(answer)));
             Ok(())
@@ -387,7 +411,12 @@ impl ConnectionHandlers {
 
     /// A subagent appeared or changed: route its session here, follow whether it still works,
     /// and settle what it asked once it stops, since nothing will wait on the answer then.
-    async fn note_subagent(&self, acp_sid: &str, maestro_sid: &str, payload: &serde_json::Value) {
+    pub(super) async fn note_subagent(
+        &self,
+        acp_sid: &str,
+        maestro_sid: &str,
+        payload: &serde_json::Value,
+    ) {
         let Some(child) = payload.get("sessionId").and_then(|v| v.as_str()) else {
             return;
         };
@@ -431,8 +460,8 @@ impl ConnectionHandlers {
     pub async fn handle_elicitation(
         &self,
         request: acp::UntypedMessage,
-        responder: acp::v1::Responder<serde_json::Value>,
-        cx: acp::v1::ConnectionTo<acp::Agent>,
+        responder: acp::Responder<serde_json::Value>,
+        cx: acp::ConnectionTo<acp::Agent>,
     ) -> acp::Result<()> {
         if request.method() != "elicitation/create" {
             return responder.respond_with_error(
@@ -491,23 +520,35 @@ impl ConnectionHandlers {
         send_response(&self.stdout, &msg)
             .await
             .map_err(|e| acp::Error::new(-32603, e.to_string()))?;
+        let maestro_sid = request_out.session_id.clone();
         state
             .pending_elicitations
             .lock()
             .await
-            .insert(request_id, (request_out, tx));
+            .insert(request_id.clone(), (request_out, tx));
 
         let stdout = Arc::clone(&self.stdout);
+        let withdrawn = responder.cancellation();
         cx.spawn(async move {
-            let response = match rx.await {
-                Ok(r) => {
+            let response = tokio::select! {
+                answer = rx => match answer {
+                    Ok(r) => {
+                        super::task_gate::unblock(&task, &stdout).await;
+                        r
+                    }
+                    Err(_) => {
+                        let _ = responder.respond_with_error(acp::Error::new(
+                            -32603,
+                            "elicitation channel closed",
+                        ));
+                        return Ok(());
+                    }
+                },
+                () = withdrawn.cancelled() => {
+                    state.pending_elicitations.lock().await.remove(&request_id);
+                    dismiss(&maestro_sid, &request_id, &stdout).await;
                     super::task_gate::unblock(&task, &stdout).await;
-                    r
-                }
-                Err(_) => {
-                    let _ = responder
-                        .respond_with_error(acp::Error::new(-32603, "elicitation channel closed"));
-                    return Ok(());
+                    serde_json::json!({ "action": "cancel" })
                 }
             };
             match serde_json::from_value::<CreateElicitationResponse>(response.clone()) {
@@ -525,6 +566,19 @@ impl ConnectionHandlers {
         })?;
         Ok(())
     }
+}
+
+/// The agent took a request back with `$/cancel_request`, as it does when the turn it belongs to is
+/// stopped: tells the windows showing it to put it away.
+async fn dismiss(session_id: &str, request_id: &str, stdout: &crate::ClientOut) {
+    let msg = ServerResponse::SessionUpdate(SessionUpdate {
+        session_id: session_id.to_string(),
+        payload: serde_json::json!({
+            "sessionUpdate": "request_withdrawn",
+            "requestId": request_id,
+        }),
+    });
+    let _ = send_response(stdout, &msg).await;
 }
 
 /// Answers `cancelled` to whatever a stopped subagent was still waiting on. The window drops the

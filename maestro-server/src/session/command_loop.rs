@@ -19,7 +19,7 @@ use tokio::sync::mpsc;
 use crate::send_response;
 use crate::sessions::SessionCommand;
 
-pub(crate) async fn handle_prompt_result(
+async fn handle_prompt_result(
     result: Result<serde_json::Value, acp::Error>,
     session_id: String,
     stdout: &crate::ClientOut,
@@ -34,7 +34,10 @@ pub(crate) async fn handle_prompt_result(
     let _ = send_response(stdout, &ServerResponse::TurnEnded(ended)).await;
 }
 
-fn turn_ended(result: Result<serde_json::Value, acp::Error>, session_id: String) -> TurnEnded {
+pub(super) fn turn_ended(
+    result: Result<serde_json::Value, acp::Error>,
+    session_id: String,
+) -> TurnEnded {
     let parsed = result.and_then(|raw| {
         let resp: PromptResponse = serde_json::from_value(raw.clone())
             .map_err(|e| acp::Error::internal_error().data(e.to_string()))?;
@@ -111,7 +114,11 @@ fn prompt_request(
 
 /// The prompt itself, for the transcript. Sent here rather than where a client's prompt arrives,
 /// so the ones the daemon sends on its own, a task's or an automation's, are shown as well.
-async fn announce_prompt(stdout: &crate::ClientOut, session_id: &str, content: serde_json::Value) {
+pub(super) async fn announce_prompt(
+    stdout: &crate::ClientOut,
+    session_id: &str,
+    content: serde_json::Value,
+) {
     let sent_at = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
@@ -128,7 +135,7 @@ async fn announce_prompt(stdout: &crate::ClientOut, session_id: &str, content: s
 }
 
 /// Sent ahead of the prompt, so it reaches the host before anything the agent says in answer.
-async fn announce_turn(stdout: &crate::ClientOut, session_id: &str) {
+pub(super) async fn announce_turn(stdout: &crate::ClientOut, session_id: &str) {
     crate::usage_store::note_turn_started(session_id);
     let msg = ServerResponse::TurnStarted(TurnStarted {
         session_id: session_id.to_string(),

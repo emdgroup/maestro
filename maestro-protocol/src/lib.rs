@@ -10,7 +10,7 @@ pub mod profiles;
 pub mod skill_names;
 pub mod worktree_names;
 
-pub const PROTOCOL_VERSION: u32 = 25;
+pub const PROTOCOL_VERSION: u32 = 26;
 
 /// Whether this is a build of the experimental channel, which installs beside the stable app.
 ///

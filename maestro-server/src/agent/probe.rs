@@ -1,10 +1,11 @@
 //! Which ACP version an agent speaks, asked of a process of its own.
 //!
 //! An agent answers `initialize` with the highest version it supports up to the one it is asked for,
-//! and needs no account or session to do it. Sessions are not involved: they connect with v1, in
-//! `session::connection`, whatever this finds.
+//! and needs no account or session to do it. Starting an agent for its sessions
+//! (`session::pre_initialize_agent`) finds the same thing out, so the two share what they learn.
 
 use std::collections::{BTreeMap, HashMap};
+use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWriteExt, BufReader};
 
@@ -16,33 +17,51 @@ const EXIT_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// The command, arguments and environment an agent starts with. An `npx` package carries its version
 /// in the arguments, so an updated agent is asked again.
-type Launch = (String, Vec<String>, BTreeMap<String, String>);
+pub(crate) type Launch = (String, Vec<String>, BTreeMap<String, String>);
+
+pub(crate) fn launch(cmd: &str, args: &[String], env: &HashMap<String, String>) -> Launch {
+    let env = env.clone().into_iter().collect();
+    (cmd.to_string(), args.to_vec(), env)
+}
 
 // ponytail: an agent run from a plain binary and replaced in place keeps its old answer until this
 // server restarts. Add the file's modification time to the key if that bites.
-static ANSWERS: std::sync::LazyLock<tokio::sync::Mutex<HashMap<Launch, u16>>> =
-    std::sync::LazyLock::new(Default::default);
+static ANSWERS: LazyLock<Mutex<HashMap<Launch, u16>>> = LazyLock::new(Default::default);
+/// Held while asking.
+static ASKING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+fn answers() -> MutexGuard<'static, HashMap<Launch, u16>> {
+    ANSWERS.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The version an agent was found to speak since this server started.
+pub(crate) fn known(launch: &Launch) -> Option<u16> {
+    answers().get(launch).copied()
+}
+
+pub(crate) fn remember(launch: Launch, version: u16) {
+    answers().insert(launch, version);
+}
 
 /// The ACP version the agent answers when asked for 2.
 ///
-/// The lock is held while asking, so agents are started one at a time and two callers asking about
-/// the same agent start it once. An agent that fails to answer is not remembered.
+/// Agents are asked one at a time, and two callers asking about the same agent start it once. An
+/// agent that fails to answer is not remembered.
 pub(crate) async fn acp_version(
     cmd: &str,
     args: &[String],
     env: &HashMap<String, String>,
 ) -> Result<u16, String> {
-    let launch = (
-        cmd.to_string(),
-        args.to_vec(),
-        env.clone().into_iter().collect(),
-    );
-    let mut answers = ANSWERS.lock().await;
-    if let Some(version) = answers.get(&launch) {
-        return Ok(*version);
+    let launch = launch(cmd, args, env);
+    if let Some(version) = known(&launch) {
+        return Ok(version);
+    }
+    let _asking = ASKING.lock().await;
+    if let Some(version) = known(&launch) {
+        return Ok(version);
     }
     let version = ask(cmd, args, env).await?;
-    answers.insert(launch, version);
+    remember(launch, version);
     Ok(version)
 }
 

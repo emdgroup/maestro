@@ -125,6 +125,7 @@ function PipRow({ items }: { items: ToolCallItem[] }) {
           className={cn("w-1.5 h-1.5 rounded-full flex-shrink-0", {
             "bg-success": item.status === "completed",
             "bg-accent animate-pulse": item.status === "in_progress" || item.status === "pending",
+            "bg-muted-foreground": item.status === "paused",
             "bg-destructive": item.status === "error" || item.status === "interrupted",
           })}
         />

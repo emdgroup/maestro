@@ -894,6 +894,20 @@ describe("activityReducer — context compaction", () => {
     expect(state.compactionAwaitingUsage).toBeNull();
   });
 
+  it("is automatic in a turn whose prompt had attachments", () => {
+    // The daemon announces such a prompt as an array of blocks.
+    const content = [{ type: "text", text: "see this" }] as unknown as string;
+    const prompted = activityReducer(
+      makeState(),
+      event({ sessionUpdate: "user_message", content, sentAt: 1 }),
+    );
+    const state = activityReducer(
+      prompted,
+      event({ sessionUpdate: "compaction_update", compactionId: "c", status: "in_progress" }),
+    );
+    expect(state.toolCallMap.get("compaction:c")?.meta?.compaction?.trigger).toBe("auto");
+  });
+
   it("is manual when the turn was the user's /compact", () => {
     const state = run(
       event({ sessionUpdate: "user_message", content: "/compact", sentAt: 1 }),

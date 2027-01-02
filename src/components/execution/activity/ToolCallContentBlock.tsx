@@ -2,7 +2,10 @@ import { Component } from "react";
 import type { ReactNode } from "react";
 import { MarkdownBlock } from "@/components/common/markdown/MarkdownBlock";
 import { ZoomableContent } from "@/ui/zoomable-content";
+import { cn } from "@/lib/utils";
 import type { ToolCallContent } from "./types";
+import { AgentTerminalBlock } from "./v2/AgentTerminalBlock";
+import { exitNote } from "./v2/terminal";
 
 export class ContentErrorBoundary extends Component<
   { children: ReactNode },
@@ -77,7 +80,12 @@ export function isRenderableContent(content: ToolCallContent): boolean {
     case "diff":
       return content.newText != null;
     case "terminal":
-      return true;
+      return (
+        content.output === undefined ||
+        Boolean(content.command || content.output.trim() || exitNote(content.exit))
+      );
+    case "patch":
+      return content.files.length > 0;
     default:
       return false;
   }
@@ -125,7 +133,19 @@ export function ToolCallContentBlock({ content }: { content: ToolCallContent }) 
       return (
         <InlineDiffBlock path={content.path} oldText={content.oldText} newText={content.newText} />
       );
+    case "patch":
+      return (
+        <div className="space-y-1.5">
+          {content.files.map(({ path, note, lines }, i) => (
+            <DiffLines key={i} path={path} note={note} lines={lines.map(patchLine)} />
+          ))}
+        </div>
+      );
     case "terminal":
+      if (content.output !== undefined) {
+        const { output, command, exit } = content;
+        return <AgentTerminalBlock output={output} command={command} exit={exit} />;
+      }
       return (
         <div className="text-[11px] text-muted-foreground font-mono bg-muted/50 rounded px-2 py-1">
           Terminal output, see terminal tab
@@ -177,13 +197,12 @@ function parseDiffLines(oldText: string | null, newText: string): DiffLineItem[]
     ];
   }
 
-  if (result.length > DIFF_LINE_CAP) {
-    return [
-      ...result.slice(0, DIFF_LINE_CAP),
-      { type: "truncated", text: `… ${result.length - DIFF_LINE_CAP} more lines` },
-    ];
-  }
   return result;
+}
+
+/** One line of a unified diff, whose first character says what it is. */
+function patchLine(text: string): DiffLineItem {
+  return { type: text.startsWith("+") ? "add" : text.startsWith("-") ? "del" : "ctx", text };
 }
 
 function InlineDiffBlock({
@@ -195,12 +214,37 @@ function InlineDiffBlock({
   oldText: string | null;
   newText: string;
 }) {
-  const lines = parseDiffLines(oldText, newText);
+  return <DiffLines path={path} lines={parseDiffLines(oldText, newText)} />;
+}
+
+/** One file's change, whichever version of ACP it came by. */
+function DiffLines({
+  path,
+  note,
+  lines: all,
+}: {
+  path: string;
+  note?: string;
+  lines: DiffLineItem[];
+}) {
+  const lines =
+    all.length > DIFF_LINE_CAP
+      ? [
+          ...all.slice(0, DIFF_LINE_CAP),
+          { type: "truncated" as const, text: `… ${all.length - DIFF_LINE_CAP} more lines` },
+        ]
+      : all;
   return (
     <div className="rounded overflow-hidden border border-border font-mono text-[11px]">
       {path && (
-        <div className="px-2.5 py-0.5 bg-muted text-muted-foreground/70 text-[10px] border-b border-border">
-          {path}
+        <div
+          className={cn(
+            "flex gap-2 px-2.5 py-0.5 bg-muted text-muted-foreground/70 text-[10px]",
+            lines.length > 0 && "border-b border-border",
+          )}
+        >
+          <span className="min-w-0 break-all">{path}</span>
+          {note && <span className="ml-auto shrink-0">{note}</span>}
         </div>
       )}
       <div className="overflow-x-auto max-h-52 overflow-y-auto">

@@ -109,6 +109,28 @@ describe("sessionRuntime", () => {
     expect(getLifecycle(sid).configOptions).toEqual([]);
   });
 
+  it("drops a request the agent withdrew", async () => {
+    const sid = "request-withdrawn";
+    subscribeSession(sid, () => {});
+    await vi.advanceTimersByTimeAsync(0);
+    emit(`acp://permission-request/${sid}`, { request_id: "p1", payload: {} });
+    emit(`acp://permission-request/${sid}`, { request_id: "p2", payload: {} });
+    emit(`acp://session-update/${sid}`, { sessionUpdate: "request_withdrawn", requestId: "p1" });
+    await vi.advanceTimersByTimeAsync(60);
+    expect(getLifecycle(sid).pendingRequests.map((r) => r.requestId)).toEqual(["p2"]);
+  });
+
+  it("keeps the context size when an update leaves it out, as v2 does", async () => {
+    const sid = "partial-usage";
+    subscribeSession(sid, () => {});
+    await vi.advanceTimersByTimeAsync(0);
+    for (const fields of [{ used: 5, size: 10 }, { used: 7 }, { cost: { amount: 1 } }]) {
+      emit(`acp://session-update/${sid}`, { sessionUpdate: "usage_update", ...fields });
+    }
+    await vi.advanceTimersByTimeAsync(60);
+    expect(getLifecycle(sid).usageState).toMatchObject({ used: 7, size: 10, cost: { amount: 1 } });
+  });
+
   it("drops the requests of a subagent that stopped", async () => {
     const sid = "withdrawn";
     subscribeSession(sid, () => {});
