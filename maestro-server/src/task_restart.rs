@@ -306,7 +306,7 @@ async fn resume(
         row.meta.bot_id.as_deref(),
     )
     .await;
-    // A reloaded session comes up in the agent's defaults, so the stage's settings go with it.
+    // The stage's settings go with it, for what the session does not come back with itself.
     let task = crate::task_store::get(&*driver.store.lock().await, path, task_id)?
         .ok_or_else(|| "the task is gone".to_string())?;
     let loaded = crate::session::load_session_on_connection(

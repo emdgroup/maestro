@@ -373,6 +373,7 @@ impl ConnectionHandlers {
                 });
             }
             crate::usage_store::note_update(&maestro_sid, &payload);
+            crate::session_options::note_update(&acp_sid, &payload).await;
             crate::session_title::note_update(&acp_sid, &payload, &self.router, &self.stdout).await;
         }
         let msg = ServerResponse::SessionUpdate(SessionUpdate {
