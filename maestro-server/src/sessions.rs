@@ -283,10 +283,27 @@ pub struct AgentCapabilities {
     pub supports_options: bool,
 }
 
+/// A live connection, with what the ACP version its agent speaks needs of it.
+#[derive(Clone)]
+pub enum AgentLink {
+    V1(acp::v1::ConnectionTo<acp::Agent>),
+    V2(crate::session::v2::Link),
+}
+
+impl AgentLink {
+    /// The connection, for requests that are the same in both versions.
+    pub fn raw(&self) -> acp::ConnectionTo<acp::Agent> {
+        match self {
+            Self::V1(cx) => cx.clone().into_raw(),
+            Self::V2(link) => link.cx.clone().into_raw(),
+        }
+    }
+}
+
 /// Cloneable subset of `AgentConnection` used by spawned tasks that need to call ACP methods
 /// without holding the agent_connections lock for the duration of the async operation.
 pub struct AgentConnectionHandle {
-    pub connection: acp::v1::ConnectionTo<acp::Agent>,
+    pub connection: AgentLink,
     pub router: Arc<SessionRouter>,
     pub capabilities: AgentCapabilities,
     pub auth_status: Arc<crate::auth::AuthStatusCell>,
@@ -305,7 +322,7 @@ impl From<&AgentConnection> for AgentConnectionHandle {
 
 /// A long-lived agent process shared across multiple sessions.
 pub struct AgentConnection {
-    pub connection: acp::v1::ConnectionTo<acp::Agent>,
+    pub connection: AgentLink,
     pub router: Arc<SessionRouter>,
     pub capabilities: AgentCapabilities,
     pub auth_status: Arc<crate::auth::AuthStatusCell>,
@@ -317,7 +334,7 @@ pub struct AgentConnection {
 
 impl AgentConnection {
     pub fn new(
-        connection: acp::v1::ConnectionTo<acp::Agent>,
+        connection: AgentLink,
         router: Arc<SessionRouter>,
         capabilities: AgentCapabilities,
         auth_status: Arc<crate::auth::AuthStatusCell>,

@@ -6,6 +6,7 @@ import type {
   ToolCallUpdate,
 } from "./types";
 import { extractAgentMeta, mergeAgentMeta } from "./agentMeta";
+import { isMaestroHostTool } from "./utils";
 
 /**
  * Clears `isStreaming` on every item, not just the tail. Resuming a thought that a tool call
@@ -32,6 +33,25 @@ export function replaceToolCall(state: ActivityState, updated: ToolCallItem): Ac
     i.type === "toolCall" && i.item.toolCallId === updated.toolCallId ? { ...i, item: updated } : i,
   );
   return { ...state, items, toolCallMap };
+}
+
+/** The title of the plan a call presents, when it is the one that ends plan mode. */
+export function extractPlanTitle(payload: {
+  title?: string;
+  rawInput?: Record<string, unknown>;
+}): string | null {
+  if (payload.title !== "Ready to code?") return null;
+  const plan = payload.rawInput?.plan;
+  if (typeof plan !== "string") return null;
+  const match = plan.match(/^#\s+(.+)/m);
+  return match ? match[1].trim() : null;
+}
+
+/** Calls whose visible result is elsewhere, which a row would only repeat. */
+export function hidesToolCall(tc: ToolCallItem): boolean {
+  // AskUserQuestion is handled by the elicitation panel. For Maestro's own MCP tools the canvas
+  // surface and the created task are the visible result.
+  return tc.meta?.toolName === "AskUserQuestion" || isMaestroHostTool(tc.meta?.toolName, tc.title);
 }
 
 /** The card a `tool_call` frame creates, under the id given. */

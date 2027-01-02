@@ -2,6 +2,8 @@
 // The backend emits serde_json::Value payloads; these types narrow them.
 
 import type { AgentMeta } from "./agentMeta";
+import type { PatchFile } from "./v2/patch";
+import type { AgentTerminal } from "./v2/terminal";
 
 export type ConfigOptionValue = {
   name: string;
@@ -59,7 +61,17 @@ export type ToolCallContent =
         | { type: "image"; data: string; mimeType: string; uri?: string | null };
     }
   | { type: "diff"; path: string; oldText: string | null; newText: string }
-  | { type: "terminal"; terminalId: string }
+  /** What a v2 agent did to files, which replaces `diff` there. */
+  | { type: "patch"; files: PatchFile[] }
+  /** Without `output` it is v1's, whose output goes to a terminal tab of its own. */
+  | {
+      type: "terminal";
+      terminalId: string;
+      output?: string;
+      /** The command, when the row does not say it already. */
+      command?: string;
+      exit?: AgentTerminal["exit"];
+    }
   /** The subagent a call acts on, as Codex's `wait` and `closeAgent` name it. */
   | { type: "session"; sessionId: string };
 
@@ -289,13 +301,16 @@ export type UserMessageItem = {
   attachments?: string[];
   sentAt: number;
   messageId?: string;
+  /** The ACP blocks `content` was made from, for the next one to be added to. v2 only. */
+  blocks?: unknown[];
 };
 
 export type ToolCallItem = {
   toolCallId: string;
   title: string;
   kind: string;
-  status: "pending" | "in_progress" | "completed" | "error" | "interrupted";
+  /** `paused` is v2's: started, and waiting for something to go on. */
+  status: "pending" | "in_progress" | "paused" | "completed" | "error" | "interrupted";
   content: ToolCallContent[];
   locations: ToolCallLocation[];
   rawInput?: Record<string, unknown>;
@@ -305,6 +320,8 @@ export type ToolCallItem = {
   plan?: PlanEntry[];
   /** Everything the agent said about the call beyond title/kind/content. */
   meta?: AgentMeta;
+  /** The call as ACP v2 describes it, which each update patches. The fields above come from it. */
+  source?: Record<string, unknown>;
 };
 
 export type PermissionResponseItem = {
@@ -394,6 +411,8 @@ export type ActivityState = {
   suppressUserChunks: boolean;
   canvasMap: Map<string, CanvasSurface>;
   terminalBuffers: Map<string, string>;
+  /** The commands v2 agents run, which the tool call rows show. */
+  agentTerminals: Map<string, AgentTerminal>;
   /**
    * The context size from the last `usage_update`. ACP's compaction carries no token counts, so
    * a compaction row reads its "before" from here and its "after" from the next update.
@@ -423,6 +442,7 @@ export const INITIAL_ACTIVITY_STATE: ActivityState = {
   suppressUserChunks: false,
   canvasMap: new Map(),
   terminalBuffers: new Map(),
+  agentTerminals: new Map(),
   contextUsed: null,
   compactionAwaitingUsage: null,
 };

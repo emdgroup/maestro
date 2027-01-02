@@ -482,6 +482,9 @@ export function StatusWord({ tc }: { tc: ToolCallItem }) {
   if (tc.status === "interrupted") {
     return <span className="shrink-0 text-[10px] text-warning/70">Interrupted</span>;
   }
+  if (tc.status === "paused") {
+    return <span className="shrink-0 text-[10px] text-muted-foreground">Paused</span>;
+  }
   return null;
 }
 

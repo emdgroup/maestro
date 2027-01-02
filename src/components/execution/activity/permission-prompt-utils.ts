@@ -74,6 +74,10 @@ export function isAllowKind(kind: string): boolean {
   return kind === "allow_once" || kind === "allow_always";
 }
 
+export function isV2(payload: Record<string, unknown>): boolean {
+  return payload.protocolVersion === 2;
+}
+
 export function extractOptions(payload: Record<string, unknown>): PermissionOption[] | null {
   const opts = payload.options;
   if (!Array.isArray(opts) || opts.length === 0) return null;
@@ -110,6 +114,10 @@ export function toolCallItemFromPayload(payload: Record<string, unknown>): ToolC
  */
 export function extractTitle(payload: Record<string, unknown>): string {
   const item = toolCallItemFromPayload(payload);
+  // A v2 request asks in its own words, unless it only repeats the title of its tool call.
+  if (isV2(payload) && typeof payload.title === "string" && payload.title !== item?.title) {
+    return payload.title;
+  }
   const label = item ? rowLabel(item) : "";
   if (label) return label;
   const tool = payload.tool as string | undefined;
@@ -162,8 +170,14 @@ export function extractBodyText(payload: Record<string, unknown>): string | null
  */
 export function extractCommandText(payload: Record<string, unknown>): string | null {
   const item = toolCallItemFromPayload(payload);
-  if (!item || !isTerminalKind(item.kind) || !item.meta?.description) return null;
-  return item.title || null;
+  if (!item || !isTerminalKind(item.kind)) return null;
+  if (isV2(payload)) {
+    // The title is for reading and may be shortened, so the command as it will run comes first.
+    const command = item.rawInput?.command;
+    const text = typeof command === "string" ? command : item.title;
+    return text && text !== extractTitle(payload) ? text : null;
+  }
+  return item.meta?.description && item.title ? item.title : null;
 }
 
 /**

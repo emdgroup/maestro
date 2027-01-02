@@ -12,8 +12,10 @@ import {
   extractCommandText,
   isPlanPermission,
   isPlanToolCallItem,
+  isV2,
   toolCallItemFromPayload,
 } from "./permission-prompt-utils";
+import { PermissionDetails } from "./v2/PermissionDetails";
 import type { PermissionOption } from "./permission-prompt-utils";
 
 export { isAllowKind, extractBodyText, isPlanPermission, isPlanToolCallItem };
@@ -57,8 +59,9 @@ const TOOL_ICON_MAP: Record<string, React.ElementType> = {
 
 export function PermissionPrompt({ requestId, payload, onRespond }: PermissionPromptProps) {
   const title = extractTitle(payload);
-  const detailText = extractDetailText(payload);
-  const command = extractCommandText(payload);
+  const v2 = isV2(payload);
+  const detailText = v2 ? null : extractDetailText(payload);
+  const command = v2 ? null : extractCommandText(payload);
   const options = extractOptions(payload);
 
   // Same icon the stream row for this call will carry — `rowIcon` keys off kind, the
@@ -83,6 +86,8 @@ export function PermissionPrompt({ requestId, payload, onRespond }: PermissionPr
         </div>
         <div className="text-sm font-semibold text-foreground">{title}</div>
       </div>
+
+      {v2 && <PermissionDetails payload={payload} />}
 
       {/* Tall enough to read a heredoc: 80px cut one off after three lines. */}
       {command && (

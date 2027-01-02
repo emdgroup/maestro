@@ -16,7 +16,7 @@ use maestro_protocol::{AgentAuthState, AuthTerminalExitResponse, ErrorResponse, 
 
 use crate::agent;
 use crate::helpers::{resolve_agent_spawn_params, send_diag, send_response};
-use crate::sessions::SharedAgentConnections;
+use crate::sessions::{AgentLink, SharedAgentConnections};
 use maestro_protocol::command_ext::NoConsoleWindow;
 
 /// How long the user has to finish signing in before the attempt is abandoned.
@@ -125,7 +125,7 @@ impl AuthStatusCell {
     /// after the user signed in elsewhere must not lock them out of every new session.
     pub(crate) async fn signed_out(
         &self,
-        cx: &agent_client_protocol::v1::ConnectionTo<agent_client_protocol::Agent>,
+        cx: &agent_client_protocol::ConnectionTo<agent_client_protocol::Agent>,
         stdout: &Stdout,
     ) -> bool {
         use AgentAuthState::Unauthenticated;
@@ -168,7 +168,7 @@ pub(crate) fn status_from_acp(
 
 /// Ask the agent for its sign-in status now, and store the answer. `None` when it did not answer.
 pub(crate) async fn refresh_status(
-    cx: &agent_client_protocol::v1::ConnectionTo<agent_client_protocol::Agent>,
+    cx: &agent_client_protocol::ConnectionTo<agent_client_protocol::Agent>,
     cell: &AuthStatusCell,
     stdout: &Stdout,
 ) -> Option<maestro_protocol::AgentAuthStatus> {
@@ -200,6 +200,46 @@ fn error_response(message: String) -> ServerResponse {
         message,
         session_id: None,
     })
+}
+
+impl AgentLink {
+    /// `authenticate`, which ACP v2 calls `auth/login`.
+    async fn login(&self, method_id: &str) -> Result<(), agent_client_protocol::Error> {
+        use agent_client_protocol::{v1, v2};
+        match self {
+            Self::V1(cx) => cx
+                .send_request(v1::schema::AuthenticateRequest::new(
+                    v1::schema::AuthMethodId::new(method_id),
+                ))
+                .block_task()
+                .await
+                .map(drop),
+            Self::V2(link) => link
+                .cx
+                .send_request(v2::schema::LoginAuthRequest::new(method_id))
+                .block_task()
+                .await
+                .map(drop),
+        }
+    }
+
+    /// `logout`, which ACP v2 calls `auth/logout`.
+    async fn logout(&self) -> Result<(), agent_client_protocol::Error> {
+        use agent_client_protocol::{v1, v2};
+        match self {
+            Self::V1(cx) => cx
+                .send_request(v1::schema::LogoutRequest::new())
+                .block_task()
+                .await
+                .map(drop),
+            Self::V2(link) => link
+                .cx
+                .send_request(v2::schema::LogoutAuthRequest::new())
+                .block_task()
+                .await
+                .map(drop),
+        }
+    }
 }
 
 /// Run an agent's authentication method, either as a subprocess or over the ACP connection.
@@ -256,6 +296,7 @@ pub(crate) async fn authenticate(
             child_cmd
                 .args(&spawn_args)
                 .args(&method.args)
+                .envs(method.env)
                 .stdin(std::process::Stdio::null())
                 .stdout(std::process::Stdio::piped())
                 .stderr(std::process::Stdio::piped())
@@ -312,23 +353,15 @@ pub(crate) async fn authenticate(
             send_response(&stdout_task, &response).await.ok();
         });
     } else {
-        use agent_client_protocol::v1::schema::{AuthMethodId, AuthenticateRequest};
         let stdout_task = Arc::clone(stdout);
         tokio::spawn(async move {
-            let result = tokio::time::timeout(
-                AUTH_TIMEOUT,
-                conn.send_request(AuthenticateRequest::new(AuthMethodId::new(
-                    req.method_id.as_str(),
-                )))
-                .block_task(),
-            )
-            .await;
+            let result = tokio::time::timeout(AUTH_TIMEOUT, conn.login(&req.method_id)).await;
             let response = match result {
                 Ok(Ok(_)) => {
                     signed_in(&req.agent_id);
                     // So the windows show the account now rather than at the next report.
                     if let Some(cell) = &status_cell {
-                        refresh_status(&conn, cell, &stdout_task).await;
+                        refresh_status(&conn.raw(), cell, &stdout_task).await;
                     }
                     ServerResponse::AuthenticateOk
                 }
@@ -390,6 +423,7 @@ pub(crate) async fn spawn_auth_terminal(
         let mut child_cmd = tokio::process::Command::new(&spawn_cmd);
         child_cmd
             .args(&all_args)
+            .envs(method.env)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -551,10 +585,9 @@ pub(crate) async fn logout(
         .await
         .is_ok();
     };
-    use agent_client_protocol::v1::schema::LogoutRequest;
     let stdout_task = Arc::clone(stdout);
     tokio::spawn(async move {
-        let response = match conn.send_request(LogoutRequest::new()).block_task().await {
+        let response = match conn.logout().await {
             Ok(_) => ServerResponse::LogoutOk,
             Err(e) => error_response(format!("logout failed: {}", e)),
         };

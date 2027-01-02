@@ -120,7 +120,7 @@ and logic, so a feature touches one directory rather than three.
 
 **maestro-server (`maestro-server/src/`):**
 
-Separate binary, run as a resident daemon and downloaded by `acp/deploy.rs`. Acts as ACP intermediary between Tauri and AI agents. Communicates with Tauri via JSON-framed messages on stdin/stdout. Key files: `main.rs` (entry), `dispatch.rs` (message routing), `session/` (`handlers.rs` ACP session lifecycle, `connection.rs`, `command_loop.rs`), `sessions.rs` (session types), `agent/` (`spawn.rs` subprocess spawn, `detection.rs` agent discovery, `registry.rs` agent registry), `agent_restart.rs`, `terminal.rs` (terminal I/O), `file_ops.rs` (file operations), `mcp_gateway.rs` + `mcp_stdio.rs` (Maestro's own MCP server, see
+Separate binary, run as a resident daemon and downloaded by `acp/deploy.rs`. Acts as ACP intermediary between Tauri and AI agents. Communicates with Tauri via JSON-framed messages on stdin/stdout. Key files: `main.rs` (entry), `dispatch.rs` (message routing), `session/` (`handlers.rs` ACP session lifecycle, `connection.rs`, `command_loop.rs`, and `v2/` for agents that speak ACP v2), `sessions.rs` (session types), `agent/` (`spawn.rs` subprocess spawn, `detection.rs` agent discovery, `registry.rs` agent registry), `agent_restart.rs`, `terminal.rs` (terminal I/O), `file_ops.rs` (file operations), `mcp_gateway.rs` + `mcp_stdio.rs` (Maestro's own MCP server, see
 `maestro-server/AGENTS.md`), `tool_check.rs`, and the task pipeline: `scheduler.rs`, `task_runner.rs`, `task_turn.rs`, `session/task_gate.rs`, `task_restart.rs`, `pipeline_settings.rs` (see "The daemon drives the task pipeline" in `maestro-server/AGENTS.md`).
 
 **maestro-protocol (`maestro-protocol/src/`):**
@@ -272,7 +272,7 @@ prerelease as `releases/latest`, so stable users are not offered it; the experim
 
 - SQLite DB location managed by Tauri app data directory, overridable with `MAESTRO_DATA_DIR` (see `src-tauri/AGENTS.md`)
 - Schema version: 34 (`SCHEMA_VERSION` in `core/schema.rs`). Databases at v22 or later migrate in place and keep their data; only pre-v22 databases are dropped and recreated
-- `maestro-protocol` crate shared between maestro and maestro-server; `PROTOCOL_VERSION` is 25.
+- `maestro-protocol` crate shared between maestro and maestro-server; `PROTOCOL_VERSION` is 26.
   Bumping it redeploys `maestro-server` on every connection at first use, because `deploy.rs`
   compares `--app-version`, which embeds it
 - Two-phase startup: settings load → project selection → main UI

@@ -26,7 +26,7 @@ import {
 */
 
 export const subagentCardId = (sessionId: string) => `subagent:${sessionId}`;
-const childCallId = (sessionId: string, toolCallId: string) => `${sessionId}/${toolCallId}`;
+export const childCallId = (sessionId: string, toolCallId: string) => `${sessionId}/${toolCallId}`;
 
 export function isWorkingState(state: string | undefined): boolean {
   return state === "running" || state === "requires_action";
@@ -122,11 +122,12 @@ function upsertSubagent(
     } else {
       facts.canCancel = false;
       if (facts.state === "idle") {
-        facts.outcome = facts.error
-          ? "failed"
-          : facts.stopReason === "cancelled"
-            ? "stopped"
-            : "done";
+        facts.outcome =
+          facts.error || facts.stopReason === "error"
+            ? "failed"
+            : facts.stopReason === "cancelled"
+              ? "stopped"
+              : "done";
         facts.endedAt = live && facts.startedAt !== undefined ? Date.now() : undefined;
       }
     }
@@ -217,7 +218,7 @@ function applyChildUpdate(
 }
 
 /** The subagent's card, created on first mention. A nested subagent's hangs off its parent's. */
-function ensureCard(
+export function ensureCard(
   state: ActivityState,
   sessionId: string,
   owner: string | undefined,
@@ -259,7 +260,7 @@ function ensureCard(
 }
 
 /** Stores a card, and refreshes the cards it sits inside so their rows redraw. */
-function replaceCard(state: ActivityState, card: ToolCallItem): ActivityState {
+export function replaceCard(state: ActivityState, card: ToolCallItem): ActivityState {
   let next = replaceToolCall(state, card);
   let parentId = card.parentToolCallId;
   while (parentId) {
@@ -305,7 +306,11 @@ function statusOf(facts: SubagentFacts): ToolCallItem["status"] {
   }
 }
 
-function withReport(card: ToolCallItem, text: string, append: boolean): ToolCallItem["content"] {
+export function withReport(
+  card: ToolCallItem,
+  text: string,
+  append: boolean,
+): ToolCallItem["content"] {
   const previous = append
     ? card.content
         .map((c) => (c.type === "content" && c.content.type === "text" ? c.content.text : ""))

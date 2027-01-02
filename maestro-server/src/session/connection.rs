@@ -30,12 +30,13 @@ use super::command_loop::{
     modes_from_config_options, run_command_loop, serialize_config_options,
 };
 use super::handlers::{configure_acp_builder, ConnectionHandlers};
+use super::v2;
 use crate::agent;
 use crate::mcp_config::McpTransportSupport;
 use crate::send_response;
 use crate::sessions::{
-    ActiveSession, AgentCapabilities, AgentConnection, AgentConnectionHandle, SessionCommand,
-    SharedSessionState,
+    ActiveSession, AgentCapabilities, AgentConnection, AgentConnectionHandle, AgentLink,
+    SessionCommand, SharedSessionState,
 };
 
 pub(crate) struct SpawnResult {
@@ -52,6 +53,17 @@ pub(crate) struct SpawnResult {
     /// The initial settings the session opened with, see [`crate::sessions::applied_settings`].
     pub(crate) applied: Vec<String>,
 }
+
+/// A session that came back: itself, its models, modes, prompt capabilities and config options,
+/// and the initial settings it opened with.
+pub(crate) type LoadedSession = (
+    ActiveSession,
+    Option<ProtocolSessionModelState>,
+    Option<ProtocolSessionModeState>,
+    PromptCapabilitiesInfo,
+    Option<Vec<serde_json::Value>>,
+    Vec<String>,
+);
 
 /// `initial` as `session/new` and `session/load` carry it. Only for an agent that advertises
 /// `sessionCapabilities.options`, as the spec requires.
@@ -70,7 +82,7 @@ fn initial_options_for(
 
 /// Which initial settings took, each announced as setting it afterwards would have been: a window
 /// adopting a session the daemon started learns its options from nothing else.
-async fn announce_applied(
+pub(super) async fn announce_applied(
     stdout: &crate::ClientOut,
     maestro_session_id: &str,
     initial: &[(&'static str, String)],
@@ -102,8 +114,11 @@ pub(crate) async fn agent_options(
     if !conn.capabilities.supports_options {
         return Ok(None);
     }
-    let answer = conn
-        .connection
+    let cx = match &conn.connection {
+        AgentLink::V1(cx) => cx,
+        AgentLink::V2(link) => return v2::agent_options(link, cwd).await.map(Some),
+    };
+    let answer = cx
         .send_request(SessionOptionsRequest::new(std::path::PathBuf::from(cwd)))
         .block_task()
         .await
@@ -122,7 +137,7 @@ pub(crate) async fn agent_options(
 ///
 /// Shared by `session/new` and `session/load` so a resumed session sees the same servers as a
 /// fresh one — an agent that reconnects its MCP servers on load would otherwise lose them.
-async fn mcp_servers_for(
+pub(super) async fn mcp_servers_for(
     cwd: &str,
     support: McpTransportSupport,
     maestro_session_id: &str,
@@ -231,7 +246,10 @@ fn maestro_mcp_server(maestro_session_id: &str, bot_id: Option<&str>) -> Option<
 }
 
 /// Resolve the project's extra workspace roots and report what was dropped and why.
-async fn additional_directories_for(raw: &[String], supported: bool) -> Vec<std::path::PathBuf> {
+pub(super) async fn additional_directories_for(
+    raw: &[String],
+    supported: bool,
+) -> Vec<std::path::PathBuf> {
     let home = maestro_protocol::paths::home_dir()
         .ok()
         .map(|home| home.to_string_lossy().into_owned());
@@ -261,7 +279,8 @@ pub(crate) async fn session_list_on_connection(
     cwd: &str,
     cursor: Option<String>,
 ) -> Result<(Vec<SessionListEntry>, Option<String>), String> {
-    let cx = conn.connection.clone();
+    // Listing, closing and deleting are the same requests in both ACP versions.
+    let cx = conn.connection.raw();
     let mut entries: Vec<SessionListEntry> = Vec::new();
     let mut cursor = cursor;
     for _ in 0..SESSION_LIST_MAX_PAGES {
@@ -318,7 +337,7 @@ pub(crate) async fn session_close_on_connection(
     conn: &AgentConnectionHandle,
     session_id: String,
 ) -> Result<(), String> {
-    let cx = conn.connection.clone();
+    let cx = conn.connection.raw();
     cx.send_request(CloseSessionRequest::new(session_id))
         .block_task()
         .await
@@ -331,7 +350,7 @@ pub(crate) async fn session_delete_on_connection(
     conn: &AgentConnectionHandle,
     session_id: String,
 ) -> Result<(), String> {
-    let cx = conn.connection.clone();
+    let cx = conn.connection.raw();
     cx.send_request(DeleteSessionRequest::new(session_id))
         .block_task()
         .await
@@ -358,11 +377,26 @@ pub(crate) async fn create_session_on_connection(
     initial: &[(&'static str, String)],
     stdout: crate::ClientOut,
 ) -> Result<SpawnResult, String> {
-    let cx = conn.connection.clone();
     crate::send_diag(
         "info",
         format!("[session] session/new maestro_id={maestro_session_id}"),
     );
+    let cx = match &conn.connection {
+        AgentLink::V1(cx) => cx.clone(),
+        AgentLink::V2(link) => {
+            let opening = v2::Opening {
+                maestro_session_id,
+                agent_id,
+                cwd,
+                additional_directories,
+                system_prompt,
+                bot_id,
+                initial,
+                stdout,
+            };
+            return v2::create_session(conn, link, opening).await;
+        }
+    };
     let mcp_servers = mcp_servers_for(
         cwd,
         conn.capabilities.mcp_transports,
@@ -378,7 +412,8 @@ pub(crate) async fn create_session_on_connection(
     .await;
     // An agent that reports the user signed out is not asked for a session it would refuse: the
     // same `auth_required` comes back at once, and the window offers sign-in.
-    let answer = if conn.auth_status.signed_out(&cx, &stdout).await {
+    let raw = conn.connection.raw();
+    let answer = if conn.auth_status.signed_out(&raw, &stdout).await {
         Err(AUTH_REQUIRED_ERROR.to_string())
     } else {
         cx.send_request(
@@ -410,7 +445,7 @@ pub(crate) async fn create_session_on_connection(
         && conn.capabilities.supports_auth_status
         && !crate::auth::waits_for_sign_in(agent_id)
     {
-        crate::auth::refresh_status(&cx, &conn.auth_status, &stdout).await;
+        crate::auth::refresh_status(&raw, &conn.auth_status, &stdout).await;
     }
     let session_response = match answer {
         Ok(r) => r,
@@ -552,18 +587,23 @@ pub(crate) async fn load_session_on_connection(
     bot_id: Option<&str>,
     initial: &[(&'static str, String)],
     stdout: crate::ClientOut,
-) -> Result<
-    Option<(
-        ActiveSession,
-        Option<ProtocolSessionModelState>,
-        Option<ProtocolSessionModeState>,
-        PromptCapabilitiesInfo,
-        Option<Vec<serde_json::Value>>,
-        Vec<String>,
-    )>,
-    (),
-> {
-    let cx = conn.connection.clone();
+) -> Result<Option<LoadedSession>, ()> {
+    let cx = match &conn.connection {
+        AgentLink::V1(cx) => cx.clone(),
+        AgentLink::V2(link) => {
+            let opening = v2::Opening {
+                maestro_session_id,
+                agent_id,
+                cwd,
+                additional_directories,
+                system_prompt,
+                bot_id,
+                initial,
+                stdout,
+            };
+            return v2::load_session(conn, link, resume_session_id, opening).await;
+        }
+    };
 
     let (cmd_tx, cmd_rx) = mpsc::channel::<SessionCommand>(16);
     let pending_permissions: crate::sessions::PendingPermissions =
@@ -771,8 +811,12 @@ async fn startup_exit_message(stderr: Option<(StderrTail, tokio::task::JoinHandl
 }
 
 /// Spawn an agent process and run `initialize` only — no session created yet.
-/// The returned `AgentConnection` holds a live `ConnectionTo<Agent>` that can
-/// serve N sessions via `session/new` calls.
+/// The returned `AgentConnection` holds a live connection that can serve N sessions via
+/// `session/new` calls.
+///
+/// ACP v2 is tried first. An agent that does not speak it is started a second time and initialized
+/// with v1, as the spec asks, and what it speaks is remembered so that the next start goes straight
+/// there. One that failed is started with v1 as well, and that attempt reports why if it fails too.
 pub(crate) async fn pre_initialize_agent(
     agent_id: &str,
     spawn_cmd: &str,
@@ -781,6 +825,20 @@ pub(crate) async fn pre_initialize_agent(
     cwd: &str,
     stdout: crate::ClientOut,
 ) -> Option<AgentConnection> {
+    let launch = agent::probe::launch(spawn_cmd, spawn_args, spawn_env);
+    if agent::probe::known(&launch) != Some(1) {
+        match v2::start(agent_id, spawn_cmd, spawn_args, spawn_env, cwd, &stdout).await {
+            v2::Start::Ready(connection) => {
+                agent::probe::remember(launch, 2);
+                return Some(*connection);
+            }
+            v2::Start::Older => agent::probe::remember(launch, 1),
+            v2::Start::Failed(reason) => crate::send_diag(
+                "warn",
+                format!("[agent] could not start with ACP v2, trying v1: {reason}"),
+            ),
+        }
+    }
     let mut child = match agent::spawn_agent_subprocess(spawn_cmd, spawn_args, cwd, spawn_env).await
     {
         Ok(c) => c,
@@ -889,15 +947,13 @@ pub(crate) async fn pre_initialize_agent(
                     }
                 };
                 // An agent that cannot speak the version we asked for answers with the latest it
-                // supports. Continuing would send v1 requests to, say, a v2-only agent and fail
-                // later with unrelated parse errors, so stop here and say why.
+                // supports. Continuing would send it v1 requests and fail later with unrelated
+                // parse errors, so stop here and say why.
                 if init_response.protocol_version != ProtocolVersion::V1 {
                     let _ = ready_tx.send(Err(format!(
                         "This agent speaks ACP protocol version {}, but Maestro only supports \
-                         version {}. Update Maestro, or use an agent version that supports ACP v{}.",
+                         versions 1 and 2. Update Maestro, or use another version of the agent.",
                         init_response.protocol_version,
-                        ProtocolVersion::V1,
-                        ProtocolVersion::V1,
                     )));
                     return Ok(());
                 }
@@ -910,6 +966,7 @@ pub(crate) async fn pre_initialize_agent(
                             description: a.description.clone(),
                             method_type: "agent".to_string(),
                             args: Vec::new(),
+                            env: Vec::new(),
                             terminal_cmd: None,
                         }),
                         AuthMethod::Terminal(t) => {
@@ -924,6 +981,7 @@ pub(crate) async fn pre_initialize_agent(
                                 description: t.description.clone(),
                                 method_type: "terminal".to_string(),
                                 args: t.args.clone(),
+                                env: t.env.clone().into_iter().collect(),
                                 terminal_cmd,
                             })
                         },
@@ -979,7 +1037,8 @@ pub(crate) async fn pre_initialize_agent(
                 // Before the handle goes out, so the `PreInitializeOk` it answers already says
                 // whether the user has to sign in.
                 if caps.supports_auth_status {
-                    crate::auth::refresh_status(&cx, &auth_status_task, &stdout_task).await;
+                    let raw = cx.clone().into_raw();
+                    crate::auth::refresh_status(&raw, &auth_status_task, &stdout_task).await;
                 }
                 // Send the live connection handle out — caller uses it to create sessions.
                 let _ = ready_tx.send(Ok((caps, cx)));
@@ -1012,7 +1071,7 @@ pub(crate) async fn pre_initialize_agent(
 
     match ready_rx.await {
         Ok(Ok((capabilities, connection))) => Some(AgentConnection::new(
-            connection,
+            AgentLink::V1(connection),
             router,
             capabilities,
             auth_status,

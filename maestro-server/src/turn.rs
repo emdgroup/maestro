@@ -220,7 +220,8 @@ pub struct TurnFacts {
     pub usage_limited: bool,
     /// The last plan-limit reading the turn carried.
     pub plan_reading: Option<crate::agent_gate::PlanReading>,
-    /// The agent started the turn itself, see [`take_refused_self_started`].
+    /// The agent started the turn itself, see [`note_self_started`] and
+    /// [`take_refused_self_started`].
     pub self_started: bool,
 }
 
@@ -236,6 +237,8 @@ struct TurnState {
     prompted: bool,
     /// The last plan reading says the account's requests are refused.
     refused: bool,
+    /// See [`note_self_started`].
+    self_started: bool,
 }
 
 /// Per session, keyed by routing id. An entry is dropped when its turn's facts are taken, which
@@ -261,6 +264,32 @@ pub(crate) fn note_turn_started(session_id: &str) {
     }
 }
 
+/// The agent went to work with no prompt of ours. Only ACP v2 says so; for v1 see
+/// [`take_refused_self_started`].
+pub(crate) fn note_self_started(session_id: &str) {
+    if let Ok(mut turns) = TURNS.lock() {
+        let state = TurnState {
+            self_started: true,
+            ..Default::default()
+        };
+        turns.insert(session_id.to_string(), state);
+    }
+}
+
+/// The agent said `text`: look for the marker, and keep it as part of its closing words.
+pub(crate) fn note_spoke(session_id: &str, text: &str) {
+    with_state(session_id, |state| {
+        let (forward, found) = state.filter.process_chunk(text);
+        state.declared_complete |= found;
+        state.closing.push(&forward);
+    });
+}
+
+/// The agent did something other than speak, so what it said before was not its closing words.
+pub(crate) fn note_acted(session_id: &str) {
+    with_state(session_id, |state| state.closing.reset());
+}
+
 /// The user asked the session to stop its turn.
 pub(crate) fn note_interrupted(session_id: &str) {
     with_state(session_id, |state| state.user_interrupted = true);
@@ -279,15 +308,9 @@ pub(crate) fn note_update(session_id: &str, payload: &serde_json::Value) {
             else {
                 return;
             };
-            with_state(session_id, |state| {
-                let (forward, found) = state.filter.process_chunk(text);
-                state.declared_complete |= found;
-                state.closing.push(&forward);
-            });
+            note_spoke(session_id, text);
         }
-        Some("tool_call") | Some("user_message_chunk") => {
-            with_state(session_id, |state| state.closing.reset());
-        }
+        Some("tool_call") | Some("user_message_chunk") => note_acted(session_id),
         Some("usage_update") => {
             if let Some(reading) = crate::agent_gate::reading(payload) {
                 with_state(session_id, |state| {
@@ -344,7 +367,7 @@ pub(crate) fn take_turn_facts(session_id: &str) -> TurnFacts {
         closing_message: (!message.trim().is_empty()).then_some(message),
         usage_limited: state.usage_limited,
         plan_reading: state.plan_reading,
-        self_started: false,
+        self_started: state.self_started,
     }
 }
 

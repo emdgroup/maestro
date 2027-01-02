@@ -17,7 +17,12 @@ maestro-protocol = { path = "../maestro-protocol", features = ["image", "process
 # `agent_client_protocol::v1::schema` rather than as a dependency of its own: the SDK pins it with `=`.
 # `token_usage` and `cumulativeUsage` are still behind a flag upstream. Without it the typed updates drop
 # them before they are forwarded.
-agent-client-protocol = { version = "5.10.0", features = ["unstable_token_usage"] }
+# Pinned: the v2 types are behind an unstable flag, so a patch release may change them. Bump it together
+# with a check of `session/v2`.
+agent-client-protocol = { version = "=5.10.0", features = [
+  "unstable_token_usage",
+  "unstable_protocol_v2",
+] }
 tokio = { version = "1", features = [
   "rt",
   "io-util",

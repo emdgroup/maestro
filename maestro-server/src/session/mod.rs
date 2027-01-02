@@ -3,6 +3,7 @@ pub(crate) mod connection;
 pub(crate) mod handlers;
 pub(crate) mod requests;
 pub(crate) mod task_gate;
+pub(crate) mod v2;
 
 pub(crate) use connection::{
     agent_options, create_session_on_connection, load_session_on_connection, pre_initialize_agent,

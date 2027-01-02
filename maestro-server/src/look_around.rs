@@ -224,7 +224,11 @@ pub fn decide(payload: &Value) -> Option<String> {
     let allowed = match text("/kind") {
         Some("read" | "search" | "fetch" | "think") => true,
         Some("execute") => command.as_deref().is_some_and(read_only_command),
-        _ => maestro(text("/title")) || maestro(text("/_meta/claudeCode/toolName")),
+        _ => {
+            maestro(text("/title"))
+                || maestro(text("/name"))
+                || maestro(text("/_meta/claudeCode/toolName"))
+        }
     };
     let wanted = |kind: &str| {
         if allowed {

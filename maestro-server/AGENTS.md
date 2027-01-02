@@ -865,13 +865,38 @@ the same adapter with different environment variables — is user configuration 
 
 ## Which ACP version an agent speaks
 
-Sessions connect with ACP v1. `agent/probe.rs` answers a different question, for Settings: whether an
-agent could speak v2. It starts the agent on its own, asks `initialize` for version 2, and closes its
-input so it exits. Keep it apart from `pre_initialize_agent`, which every session goes through.
+`pre_initialize_agent` starts every agent with v2 first, and again with v1 when it answers anything
+else. The answer is kept in memory by launch command (`agent/probe.rs`), so a v1 agent pays for the
+extra start once in the daemon's life. An attempt that failed without an answer is not kept, and v1
+is tried all the same.
 
-The answer is kept in memory by launch command, one agent is asked at a time, and a failure is not
-kept. The app only asks about an agent Maestro has already run, because the first `npx` start of any
-other would download it.
+`agent/probe.rs` also asks the question on its own, for Settings, of a process it starts for that and
+lets go. The app only asks about an agent Maestro has already run, because the first `npx` start of
+any other would download it.
+
+## ACP v1 and v2 are two flows
+
+v2 is not v1 with new fields: a prompt is answered when the agent takes it in and not when the turn
+ends, one update serves for a new tool call and a changed one, and the client no longer runs
+terminals or reads files. So the wire code is written twice and nothing translates between the two.
+v1's is the rest of `session/`, and only gets fixes. v2's is `session/v2/`, with `turns.rs` working
+out from `state_update` when a turn is over, and `calls.rs` putting a tool call back together for
+the permission rules. In the frontend it is `src/components/execution/activity/v2/`. `AgentLink`
+says which one a connection uses.
+
+What an answer decides is shared and has to stay so: the router, `handle_permission` and
+`handle_elicitation`, `task_gate`, usage, titles, and the task pipeline.
+
+- **v2 payloads carry `protocolVersion: 2`**, which is how the frontend picks the reducer. Maestro's
+  own payloads (the announced prompt, canvases, `request_withdrawn`) carry none.
+- **Config options reach everything else under v1's names** (`convert.rs`), because the composer, usage
+  and automations all read them.
+- **A permission request about no tool call is always put to the user**, in a task too: nothing in it
+  says what would be approved.
+- **The agent can withdraw a request** (`$/cancel_request`). Both versions answer it, and tell the
+  windows with `request_withdrawn`.
+- The SDK's v2 is behind `unstable_protocol_v2`, which may change in any release, so
+  `agent-client-protocol` is pinned to one version.
 
 ## User-defined ACP agents (`~/.maestro/custom-agents.json`)
 

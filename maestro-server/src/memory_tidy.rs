@@ -219,7 +219,7 @@ pub fn decide(payload: &Value) -> Option<String> {
             .and_then(Value::as_str)
             .is_some_and(|name| name == "mcp__maestro__rewrite_memory")
     };
-    let allowed = names_it("/title") || names_it("/_meta/claudeCode/toolName");
+    let allowed = names_it("/title") || names_it("/name") || names_it("/_meta/claudeCode/toolName");
     payload
         .get("options")?
         .as_array()?

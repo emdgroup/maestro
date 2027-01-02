@@ -78,6 +78,7 @@ export function formatMcpToolName(name: string): string | null {
 const COMPACTION_LABEL: Record<ToolCallItem["status"], string> = {
   pending: "Compacting context",
   in_progress: "Compacting context",
+  paused: "Compacting context",
   completed: "Compacted context",
   error: "Compaction failed",
   interrupted: "Compaction stopped",

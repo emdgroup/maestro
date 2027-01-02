@@ -204,6 +204,10 @@ function applySessionUpdate(sessionId: string, rt: Runtime, raw: Record<string, 
   };
   // A subagent that stopped will wait on nothing it asked: the daemon answers those `cancelled`.
   if (p.sessionUpdate === "subagent_update") dropRequestsOfStoppedSubagent(rt, raw);
+  // The agent no longer waits for this one, and the daemon has answered it.
+  if (p.sessionUpdate === "request_withdrawn") {
+    dropRequests(rt, (r) => r.requestId === raw.requestId);
+  }
   // A subagent's model, mode, commands and usage describe it, never the session.
   if (typeof raw.childSessionId === "string") return;
   const l = rt.lifecycle;
@@ -227,10 +231,13 @@ function applySessionUpdate(sessionId: string, rt: Runtime, raw: Record<string, 
     const planLimits = parsePlanLimits(raw);
     if (planLimits) rt.lifecycle = { ...rt.lifecycle, planLimits };
     const l = rt.lifecycle;
-    if (typeof p.used === "number" && typeof p.size === "number") {
+    // v2 leaves out what has not changed since the last one.
+    const used = p.used ?? l.usageState?.used;
+    const size = p.size ?? l.usageState?.size;
+    if (typeof used === "number" && typeof size === "number") {
       const usageState: UsageState = {
-        used: p.used,
-        size: p.size,
+        used,
+        size,
         cost: p.cost ?? l.usageState?.cost ?? null,
         // `null` clears it, so only an absent one keeps the last.
         cumulative: p.cumulativeUsage === undefined ? l.usageState?.cumulative : p.cumulativeUsage,
@@ -260,14 +267,17 @@ function dropRequestsOfStoppedSubagent(rt: Runtime, raw: Record<string, unknown>
   const child = raw.sessionId;
   const state = (raw.state as { state?: unknown } | null | undefined)?.state;
   if (typeof child !== "string" || typeof state !== "string" || isWorkingState(state)) return;
-  const asked = (r: PendingRequest) => {
+  dropRequests(rt, (r) => {
     const payload = r.payload as { sessionId?: unknown; scope?: { sessionId?: unknown } };
     return payload.sessionId === child || payload.scope?.sessionId === child;
-  };
-  if (!rt.lifecycle.pendingRequests.some(asked)) return;
+  });
+}
+
+function dropRequests(rt: Runtime, which: (r: PendingRequest) => boolean) {
+  if (!rt.lifecycle.pendingRequests.some(which)) return;
   rt.lifecycle = {
     ...rt.lifecycle,
-    pendingRequests: rt.lifecycle.pendingRequests.filter((r) => !asked(r)),
+    pendingRequests: rt.lifecycle.pendingRequests.filter((r) => !which(r)),
   };
 }
 
