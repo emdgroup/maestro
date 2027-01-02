@@ -44,8 +44,17 @@ jobs:
         run: |
           gh release create "$TAG" --prerelease --verify-tag \
             --title "$TAG (experimental)" \
-            --notes "**Don't install experimental release unless you are aware of what it is !!!**\n Experimental releases are only made for testing purpose. \n They are completely separated from stable, so installing "experimental" won't get you ahead on stable.\n You may endup with a half working application and there is no bridge to go from an experimental to a stable install. \n Experimental build of $GITHUB_SHA."
+            --notes-file - <<EOF
+          **Don't install experimental release unless you are aware of what it is !!!**
 
+          Experimental releases are only made for testing purpose.
+
+          They are completely separated from stable, so installing "experimental" won't get you ahead on stable.
+
+          You may end up with a half working application and there is no bridge to go from an experimental to a stable install.
+
+          Experimental build of $GITHUB_SHA.
+          EOF
       # Pushing a tag with GITHUB_TOKEN starts no workflow, so the build is started explicitly.
       - name: Start the release build
         env:
