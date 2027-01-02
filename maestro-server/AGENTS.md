@@ -90,6 +90,12 @@ map, the `spawn_result_rx` arm of `main.rs`, and an automation's session gets on
 Nothing about open sessions is kept app-side: not in `.maestro/state.json`, and a session's name
 is `RenameSession` on the row rather than the app's `session_aliases` table.
 
+**A reloaded session comes back on the options it last ran on.** An agent loads a conversation on its
+own defaults, so `session_options.rs` keeps every option's value (model, effort, mode and the rest)
+in `session_options`, keyed by the agent's session id, at each change whoever made it.
+`load_session_on_connection` sets them again, the model first, before it answers. A value the agent
+no longer offers is skipped: the bot's or the task stage's setting applies, else the agent's default.
+
 **`projects.db` and `automations.db` migrate by `user_version`.** Each has `MIGRATIONS`, in
 `project_store.rs` and `automations.rs`, an append-only list, one frozen literal per version, run by
 `project_store::migrate`: each step in its own transaction with the version it reaches. A daemon
@@ -783,8 +789,8 @@ answers (`handoffs::colleagues`); `bots::for_session` returns the bot with its p
 (`project_store::bot_of`): reopening from history or from a run knows only the agent's ids. A
 `Spawn` with a bot also queues the bot's model, effort and mode (`sessions::settings_commands`),
 as a run does, so a Home chat from "Talk to" starts on the bot's settings with nothing set by the app.
-A load of a bot's session queues them again, since a loaded session starts on the agent's defaults:
-a model the user picked in the chat does not survive a reload.
+A load of a bot's session queues only those the session did not come back with itself (see
+`session_options.rs`), so a model the user picked in the chat survives a reload.
 
 `canvas_await` is a poll, not an open wait: MCP clients enforce tool timeouts, so it promises at
 most 60 seconds and the description tells the agent to call again. The canvas controls are live

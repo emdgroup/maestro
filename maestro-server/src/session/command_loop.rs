@@ -463,12 +463,15 @@ pub(crate) async fn run_command_loop(
                     .await;
                 let msg = match result {
                     Ok(response) => {
+                        let config_options = serialize_config_options(&response.config_options);
+                        crate::session_options::note(&session_id.to_string(), &config_options)
+                            .await;
                         crate::usage_store::note_model(&maestro_sid, &model_id);
                         ServerResponse::ConfigOptionUpdated(ConfigOptionUpdatedResponse {
                             session_id: maestro_sid.clone(),
                             config_id: "model".to_string(),
                             value: model_id,
-                            config_options: serialize_config_options(&response.config_options),
+                            config_options,
                         })
                     }
                     Err(e) => ServerResponse::Error(ErrorResponse {
@@ -489,11 +492,14 @@ pub(crate) async fn run_command_loop(
                     .await;
                 let msg = match result {
                     Ok(response) => {
+                        let config_options = serialize_config_options(&response.config_options);
+                        crate::session_options::note(&session_id.to_string(), &config_options)
+                            .await;
                         ServerResponse::ConfigOptionUpdated(ConfigOptionUpdatedResponse {
                             session_id: maestro_sid.clone(),
                             config_id: "mode".to_string(),
                             value: mode_id,
-                            config_options: serialize_config_options(&response.config_options),
+                            config_options,
                         })
                     }
                     Err(e) if e.code == acp::ErrorCode::METHOD_NOT_FOUND => {
@@ -541,6 +547,9 @@ pub(crate) async fn run_command_loop(
                     .await;
                 let msg = match result {
                     Ok(response) => {
+                        let config_options = serialize_config_options(&response.config_options);
+                        crate::session_options::note(&session_id.to_string(), &config_options)
+                            .await;
                         if config_id == "model" {
                             crate::usage_store::note_model(&maestro_sid, &value);
                         }
@@ -548,7 +557,7 @@ pub(crate) async fn run_command_loop(
                             session_id: maestro_sid.clone(),
                             config_id,
                             value,
-                            config_options: serialize_config_options(&response.config_options),
+                            config_options,
                         })
                     }
                     Err(e) => ServerResponse::Error(ErrorResponse {

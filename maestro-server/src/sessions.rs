@@ -78,8 +78,8 @@ pub(crate) fn effort_option_id(config_options: Option<&Vec<serde_json::Value>>) 
 /// run alike, sent ahead of a prompt. Each is a request the agent answers in order, and the prompt
 /// behind them cannot overtake them on one command channel, so none is waited on. The model goes
 /// first, so the effort and the mode are set on the model the session ends up on. Effort is
-/// dropped when the agent has no option for it. `applied` names the options the session already
-/// opened with, see [`initial_settings`].
+/// dropped when the agent has no option for it. `applied` names the options already settled:
+/// those the session opened with, see [`initial_settings`], or came back with on a load.
 pub(crate) fn settings_commands(
     model: Option<String>,
     effort: Option<String>,
@@ -92,6 +92,7 @@ pub(crate) fn settings_commands(
     let permission_mode = permission_mode.filter(|_| unset(MODE_OPTION));
     let effort = effort
         .zip(effort_option_id(config_options))
+        .filter(|(_, id)| unset(id))
         .map(|(value, config_id)| SessionCommand::SetConfigOption {
             config_id,
             value,

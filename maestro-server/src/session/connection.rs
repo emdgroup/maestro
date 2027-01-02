@@ -442,6 +442,11 @@ pub(crate) async fn create_session_on_connection(
         .map(serialize_config_options);
     let session_id = session_response.session_id.clone();
     let acp_session_id_str = session_id.to_string();
+    crate::session_options::note(
+        &acp_session_id_str,
+        config_options.as_deref().unwrap_or_default(),
+    )
+    .await;
 
     let (cmd_tx, cmd_rx) = mpsc::channel::<SessionCommand>(16);
     let pending_permissions: crate::sessions::PendingPermissions =
@@ -540,6 +545,8 @@ pub(crate) async fn create_session_on_connection(
 /// Registers the session route in the agent's router so shared handlers dispatch correctly.
 /// Ok(Some) = success; Ok(None) = ACP-level error (connection still alive, error already sent);
 /// Err(()) = transport failure (connection dead, error already sent).
+/// The session comes back on the options it last ran on, see [`crate::session_options`]. The last
+/// element names every option that is settled, for [`crate::sessions::settings_commands`].
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn load_session_on_connection(
     conn: &AgentConnectionHandle,
@@ -613,7 +620,8 @@ pub(crate) async fn load_session_on_connection(
                 initial,
                 conn.capabilities.supports_options,
             ));
-    let load_response = match cx.send_request(load_req).block_task().await {
+    let saved = crate::session_options::saved(&resume_session_id).await;
+    let mut load_response = match cx.send_request(load_req).block_task().await {
         Ok(r) => r,
         Err(e) => {
             conn.router.unregister(&resume_session_id).await;
@@ -656,6 +664,34 @@ pub(crate) async fn load_session_on_connection(
         ),
     );
 
+    let mut applied = announce_applied(
+        &stdout,
+        &maestro_session_id,
+        initial,
+        conn.capabilities.supports_options,
+        load_response
+            .config_options
+            .as_deref()
+            .map(serialize_config_options)
+            .as_ref(),
+    )
+    .await;
+    if let Some(options) = load_response.config_options.as_mut() {
+        // What the session last ran on wins over what it was first started with.
+        applied.extend(
+            crate::session_options::restore(
+                &cx,
+                &resume_session_id,
+                &maestro_session_id,
+                saved,
+                options,
+                &stdout,
+            )
+            .await,
+        );
+        crate::session_options::note(&resume_session_id, &serialize_config_options(options)).await;
+    }
+
     let models = load_response
         .config_options
         .as_deref()
@@ -686,14 +722,6 @@ pub(crate) async fn load_session_on_connection(
         true,
         models.as_ref().map(|m| m.current_model_id.clone()),
     );
-    let applied = announce_applied(
-        &stdout,
-        &maestro_session_id,
-        initial,
-        conn.capabilities.supports_options,
-        config_options.as_ref(),
-    )
-    .await;
 
     let so = Arc::clone(&stdout);
     let sid = maestro_session_id;

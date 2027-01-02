@@ -183,6 +183,7 @@ const MIGRATIONS: &[&str] = &[
     crate::agent_gate::V15_AGENT_SETTINGS,
     crate::session_title::V16_SESSION_TITLES,
     crate::asks::V17_BOTS,
+    crate::session_options::V18_SESSION_OPTIONS,
 ];
 
 /// Open, or create, the daemon's project database.
@@ -519,8 +520,8 @@ pub fn reset_on_start(conn: &Connection, now: DateTime<Utc>) -> Result<(), Strin
         "drop old closed sessions",
         "DELETE FROM sessions WHERE closed_at IS NOT NULL AND closed_at < ?1",
         params![(now - Duration::days(CLOSED_RETENTION_DAYS)).to_rfc3339()],
-    )
-    .map(|_| ())
+    )?;
+    crate::session_options::drop_orphans(conn)
 }
 
 /// A project's conversations, oldest first, each with the routing id its row holds. `live` is left

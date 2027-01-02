@@ -48,6 +48,7 @@ mod project_store;
 mod prompt_store;
 mod scheduler;
 mod session;
+mod session_options;
 mod session_title;
 mod sessions;
 mod skills;
